@@ -21,3 +21,4 @@ dist/
 *.local
 report.json
 !web/public/demo/report.json
+*.egg-info/
