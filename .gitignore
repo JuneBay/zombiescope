@@ -26,3 +26,6 @@ dist/
 report.json
 !web/public/demo/report.json
 *.egg-info/
+
+# drafts for the Devpost page and video (internal until final)
+_drafts/
