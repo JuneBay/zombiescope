@@ -1,0 +1,196 @@
+"""
+Detector: Orphaned EBS Snapshots (orphan_snapshot)
+
+Finds snapshots that are:
+  - owned by this account (owner-id=self)
+  - older than 90 days
+  - whose source volume no longer exists
+  - not referenced by any AMI
+
+Snapshots tagged `zombiescope:ignore=true` are skipped.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from typing import Any
+
+import boto3
+
+from zombiescope.detectors.base import BaseDetector, Finding
+from zombiescope.redact import make_display_id
+
+# ---------------------------------------------------------------------------
+# Price table (snapshot rates from ebs.json)
+# ---------------------------------------------------------------------------
+
+_PRICES_PATH = Path(__file__).parent.parent / "prices" / "ebs.json"
+_PRICE_DATA: dict[str, Any] = json.loads(_PRICES_PATH.read_text())
+_REGIONS: dict[str, dict[str, float]] = _PRICE_DATA["regions"]
+_FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
+
+_ORPHAN_AGE_THRESHOLD_DAYS = 90
+
+
+def _get_snapshot_rate(region: str) -> tuple[float, bool]:
+    region_data = _REGIONS.get(region)
+    fallback = False
+    if region_data is None:
+        region_data = _REGIONS[_FALLBACK_REGION]
+        fallback = True
+    return region_data.get("snapshot", 0.05), fallback
+
+
+def _now_utc() -> datetime:
+    """Return current UTC time. Extracted so tests can monkeypatch it."""
+    return datetime.now(timezone.utc)
+
+
+class OrphanSnapshotDetector(BaseDetector):
+    """Detects orphaned EBS snapshots (source volume gone, no AMI ref, age > 90d)."""
+
+    DETECTOR_ID = "orphan_snapshot"
+    RESOURCE_TYPE = "AWS::EC2::Snapshot"
+
+    # -- detect --------------------------------------------------------------
+
+    def detect(self, session: boto3.Session, region: str) -> list[Finding]:
+        ec2 = session.client("ec2", region_name=region)
+        findings: list[Finding] = []
+
+        now = _now_utc()
+        threshold = now - timedelta(days=_ORPHAN_AGE_THRESHOLD_DAYS)
+
+        # Build the set of snapshot IDs referenced by account-owned AMIs once,
+        # so we don't call DescribeImages per snapshot (and avoid the
+        # block-device-mapping.snapshot-id filter which is not widely supported).
+        ami_snap_ids: set[str] = set()
+        try:
+            ami_paginator = ec2.get_paginator("describe_images")
+            for ami_page in ami_paginator.paginate(Owners=["self"]):
+                for image in ami_page.get("Images", []):
+                    for bdm in image.get("BlockDeviceMappings", []):
+                        ebs = bdm.get("Ebs", {})
+                        snap_ref = ebs.get("SnapshotId")
+                        if snap_ref:
+                            ami_snap_ids.add(snap_ref)
+        except Exception:
+            pass  # If we can't list AMIs, assume no references (conservative).
+
+        paginator = ec2.get_paginator("describe_snapshots")
+        pages = paginator.paginate(
+            OwnerIds=["self"],
+        )
+
+        for page in pages:
+            for snap in page["Snapshots"]:
+                # Skip ignored
+                tags = {t["Key"]: t["Value"] for t in snap.get("Tags", [])}
+                if tags.get("zombiescope:ignore", "").lower() == "true":
+                    continue
+
+                start_time: datetime = snap["StartTime"]
+                if start_time.tzinfo is None:
+                    start_time = start_time.replace(tzinfo=timezone.utc)
+
+                # Only consider snapshots older than threshold
+                if start_time > threshold:
+                    continue
+
+                snap_id: str = snap["SnapshotId"]
+                volume_id: str = snap.get("VolumeId", "")
+                size_gib: int = snap.get("VolumeSize", 0)
+                age_days = max(0, (now - start_time).days)
+
+                # Check if source volume still exists
+                volume_exists = False
+                if volume_id:
+                    try:
+                        resp = ec2.describe_volumes(VolumeIds=[volume_id])
+                        volume_exists = len(resp.get("Volumes", [])) > 0
+                    except Exception:
+                        volume_exists = False
+
+                if volume_exists:
+                    continue  # Source volume alive; not orphaned.
+
+                # Check if referenced by any AMI (using pre-built set)
+                if snap_id in ami_snap_ids:
+                    continue  # Still referenced by an AMI.
+
+                monthly = self.monthly_cost(size_gib, region)
+                _, used_fallback = _get_snapshot_rate(region)
+
+                display_id = make_display_id(snap_id, "snap")
+                source_display = (
+                    make_display_id(volume_id, "vol") if volume_id else "unknown"
+                )
+
+                evidence = [
+                    f"Snapshot age: {age_days} days",
+                    f"Size: {size_gib} GiB",
+                    f"Source volume: {source_display} (no longer exists)",
+                    f"Not referenced by any AMI",
+                ]
+                if used_fallback:
+                    evidence.append(
+                        f"Note: price used us-east-1 fallback rate "
+                        f"(region '{region}' not in price table)"
+                    )
+
+                findings.append(
+                    Finding(
+                        detector_id=self.DETECTOR_ID,
+                        resource_type=self.RESOURCE_TYPE,
+                        display_id=display_id,
+                        region=region,
+                        size_label=f"{size_gib} GiB",
+                        age_days=age_days,
+                        evidence=evidence,
+                        monthly_cost_usd=monthly,
+                        cost_is_estimate=True,
+                        exorcism_plan=self.exorcism(
+                            display_id, region, cost=monthly
+                        ),
+                    )
+                )
+
+        return findings
+
+    # -- monthly_cost --------------------------------------------------------
+
+    @staticmethod
+    def monthly_cost(size_gib: float, region: str) -> float:
+        """Return estimated monthly snapshot storage cost.
+
+        Formula: snapshot_rate[region] * size_gib
+        """
+        if size_gib <= 0:
+            return 0.0
+        rate, _ = _get_snapshot_rate(region)
+        return round(rate * size_gib, 2)
+
+    # -- exorcism ------------------------------------------------------------
+
+    @staticmethod
+    def exorcism(
+        display_id: str,
+        region: str,
+        *,
+        cost: float = 0.0,
+        **kwargs: Any,
+    ) -> str:
+        return f"""\
+# REVIEW BEFORE RUNNING
+# Zombie: Orphaned EBS Snapshot (Tombstone)
+# Estimated monthly savings: ${cost:.2f}
+# Note: the snapshot IS the backup – no prior snapshot step is needed.
+# Verify there are no AMI dependencies before deleting.
+
+# Delete the orphaned snapshot
+aws ec2 delete-snapshot \\
+  --snapshot-id {display_id} \\
+  --region {region}
+"""

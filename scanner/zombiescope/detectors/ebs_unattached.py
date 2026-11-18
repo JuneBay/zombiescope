@@ -1,0 +1,153 @@
+"""
+Detector: Unattached EBS Volumes (ebs_unattached)
+
+Finds EBS volumes in `available` state (not attached to any instance).
+Volumes tagged `zombiescope:ignore=true` are skipped.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import boto3
+
+from zombiescope.detectors.base import BaseDetector, Finding
+from zombiescope.redact import make_display_id
+
+# ---------------------------------------------------------------------------
+# Price table
+# ---------------------------------------------------------------------------
+
+_PRICES_PATH = Path(__file__).parent.parent / "prices" / "ebs.json"
+_PRICE_DATA: dict[str, Any] = json.loads(_PRICES_PATH.read_text())
+_REGIONS: dict[str, dict[str, float]] = _PRICE_DATA["regions"]
+_FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
+
+# Default volume type rate when volume_type is not in the price table.
+_DEFAULT_VOLUME_TYPE = "gp3"
+
+
+def _get_rate(region: str, volume_type: str) -> tuple[float, bool]:
+    """Return (rate, used_fallback) for the given region and volume type."""
+    region_rates = _REGIONS.get(region)
+    fallback = False
+    if region_rates is None:
+        region_rates = _REGIONS[_FALLBACK_REGION]
+        fallback = True
+    rate = region_rates.get(volume_type, region_rates.get(_DEFAULT_VOLUME_TYPE, 0.08))
+    return rate, fallback
+
+
+class EbsUnattachedDetector(BaseDetector):
+    """Detects EBS volumes in `available` (unattached) state."""
+
+    DETECTOR_ID = "ebs_unattached"
+    RESOURCE_TYPE = "AWS::EC2::Volume"
+
+    # -- detect --------------------------------------------------------------
+
+    def detect(self, session: boto3.Session, region: str) -> list[Finding]:
+        ec2 = session.client("ec2", region_name=region)
+        findings: list[Finding] = []
+
+        paginator = ec2.get_paginator("describe_volumes")
+        pages = paginator.paginate(
+            Filters=[{"Name": "status", "Values": ["available"]}]
+        )
+
+        now = datetime.now(timezone.utc)
+        for page in pages:
+            for vol in page["Volumes"]:
+                # Skip ignored volumes
+                tags = {t["Key"]: t["Value"] for t in vol.get("Tags", [])}
+                if tags.get("zombiescope:ignore", "").lower() == "true":
+                    continue
+
+                raw_id: str = vol["VolumeId"]
+                vol_type: str = vol.get("VolumeType", "gp2")
+                size_gib: int = vol.get("Size", 0)
+                create_time: datetime = vol["CreateTime"]
+                if create_time.tzinfo is None:
+                    create_time = create_time.replace(tzinfo=timezone.utc)
+
+                age_days = max(0, (now - create_time).days)
+                cost, used_fallback = _get_rate(region, vol_type)
+                monthly = self.monthly_cost(size_gib, vol_type, region)
+
+                evidence = [
+                    f"Volume state: available (not attached to any instance)",
+                    f"Volume type: {vol_type}",
+                    f"Size: {size_gib} GiB",
+                    f"Age: {age_days} days since creation",
+                ]
+                if used_fallback:
+                    evidence.append(
+                        f"Note: price used us-east-1 fallback rate "
+                        f"(region '{region}' not in price table)"
+                    )
+
+                display_id = make_display_id(raw_id, "vol")
+
+                findings.append(
+                    Finding(
+                        detector_id=self.DETECTOR_ID,
+                        resource_type=self.RESOURCE_TYPE,
+                        display_id=display_id,
+                        region=region,
+                        size_label=f"{size_gib} GiB",
+                        age_days=age_days,
+                        evidence=evidence,
+                        monthly_cost_usd=monthly,
+                        cost_is_estimate=True,
+                        exorcism_plan=self.exorcism(
+                            display_id, region, cost=monthly, volume_type=vol_type
+                        ),
+                    )
+                )
+
+        return findings
+
+    # -- monthly_cost --------------------------------------------------------
+
+    @staticmethod
+    def monthly_cost(size_gib: float, volume_type: str, region: str) -> float:
+        """Return estimated monthly cost in USD.
+
+        Formula: price_per_gib_month[region][volume_type] * size_gib
+        Falls back to us-east-1 if region is not in the price table.
+        """
+        if size_gib <= 0:
+            return 0.0
+        rate, _ = _get_rate(region, volume_type)
+        return round(rate * size_gib, 2)
+
+    # -- exorcism ------------------------------------------------------------
+
+    @staticmethod
+    def exorcism(
+        display_id: str,
+        region: str,
+        *,
+        cost: float = 0.0,
+        volume_type: str = "gp3",
+        **kwargs: Any,
+    ) -> str:
+        return f"""\
+# REVIEW BEFORE RUNNING
+# Zombie: Unattached EBS Volume (Tombstone)
+# Estimated monthly savings: ${cost:.2f}
+
+# Step 1 – create a final snapshot before deleting (data safety)
+aws ec2 create-snapshot \\
+  --volume-id {display_id} \\
+  --description "ZombieScope pre-delete backup" \\
+  --region {region}
+
+# Step 2 – confirm snapshot is complete, then delete the volume
+aws ec2 delete-volume \\
+  --volume-id {display_id} \\
+  --region {region}
+"""

@@ -1,0 +1,79 @@
+{
+  "source_url": "https://aws.amazon.com/elasticloadbalancing/pricing/",
+  "captured_date": "2026-11-18",
+  "note": "Prices are estimates based on AWS on-demand public pricing. Verify current rates at the source URL before financial decisions. These are base hourly rates; actual costs include LCU/NLCU charges.",
+  "unit": "USD per hour",
+  "fallback_region": "us-east-1",
+  "regions": {
+    "us-east-1": {
+      "alb": 0.008,
+      "nlb": 0.008,
+      "clb": 0.028
+    },
+    "us-east-2": {
+      "alb": 0.008,
+      "nlb": 0.008,
+      "clb": 0.028
+    },
+    "us-west-1": {
+      "alb": 0.009,
+      "nlb": 0.009,
+      "clb": 0.028
+    },
+    "us-west-2": {
+      "alb": 0.008,
+      "nlb": 0.008,
+      "clb": 0.028
+    },
+    "eu-west-1": {
+      "alb": 0.009,
+      "nlb": 0.009,
+      "clb": 0.031
+    },
+    "eu-west-2": {
+      "alb": 0.0097,
+      "nlb": 0.0097,
+      "clb": 0.034
+    },
+    "eu-central-1": {
+      "alb": 0.0097,
+      "nlb": 0.0097,
+      "clb": 0.034
+    },
+    "ap-southeast-1": {
+      "alb": 0.009,
+      "nlb": 0.009,
+      "clb": 0.031
+    },
+    "ap-southeast-2": {
+      "alb": 0.009,
+      "nlb": 0.009,
+      "clb": 0.031
+    },
+    "ap-northeast-1": {
+      "alb": 0.0096,
+      "nlb": 0.0096,
+      "clb": 0.034
+    },
+    "ap-northeast-2": {
+      "alb": 0.0088,
+      "nlb": 0.0088,
+      "clb": 0.031
+    },
+    "ap-south-1": {
+      "alb": 0.0084,
+      "nlb": 0.0084,
+      "clb": 0.028
+    },
+    "sa-east-1": {
+      "alb": 0.0135,
+      "nlb": 0.0135,
+      "clb": 0.045
+    },
+    "ca-central-1": {
+      "alb": 0.0088,
+      "nlb": 0.0088,
+      "clb": 0.031
+    }
+  }
+}

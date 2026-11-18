@@ -1,0 +1,135 @@
+{
+  "source_url": "https://aws.amazon.com/ebs/pricing/",
+  "captured_date": "2026-11-18",
+  "note": "Prices are estimates based on AWS on-demand public pricing. Verify current rates at the source URL before financial decisions. This file mirrors EBS gp3 rates used for stopped-instance EBS storage cost estimation.",
+  "unit": "USD per GiB-month",
+  "fallback_region": "us-east-1",
+  "regions": {
+    "us-east-1": {
+      "gp2": 0.10,
+      "gp3": 0.08,
+      "io1": 0.125,
+      "io2": 0.125,
+      "st1": 0.045,
+      "sc1": 0.015,
+      "snapshot": 0.05
+    },
+    "us-east-2": {
+      "gp2": 0.10,
+      "gp3": 0.08,
+      "io1": 0.125,
+      "io2": 0.125,
+      "st1": 0.045,
+      "sc1": 0.015,
+      "snapshot": 0.05
+    },
+    "us-west-1": {
+      "gp2": 0.12,
+      "gp3": 0.096,
+      "io1": 0.138,
+      "io2": 0.138,
+      "st1": 0.054,
+      "sc1": 0.018,
+      "snapshot": 0.055
+    },
+    "us-west-2": {
+      "gp2": 0.10,
+      "gp3": 0.08,
+      "io1": 0.125,
+      "io2": 0.125,
+      "st1": 0.045,
+      "sc1": 0.015,
+      "snapshot": 0.05
+    },
+    "eu-west-1": {
+      "gp2": 0.11,
+      "gp3": 0.088,
+      "io1": 0.138,
+      "io2": 0.138,
+      "st1": 0.05,
+      "sc1": 0.017,
+      "snapshot": 0.055
+    },
+    "eu-west-2": {
+      "gp2": 0.116,
+      "gp3": 0.0928,
+      "io1": 0.145,
+      "io2": 0.145,
+      "st1": 0.052,
+      "sc1": 0.0174,
+      "snapshot": 0.058
+    },
+    "eu-central-1": {
+      "gp2": 0.119,
+      "gp3": 0.0952,
+      "io1": 0.149,
+      "io2": 0.149,
+      "st1": 0.054,
+      "sc1": 0.018,
+      "snapshot": 0.0595
+    },
+    "ap-southeast-1": {
+      "gp2": 0.114,
+      "gp3": 0.0912,
+      "io1": 0.142,
+      "io2": 0.142,
+      "st1": 0.051,
+      "sc1": 0.017,
+      "snapshot": 0.057
+    },
+    "ap-southeast-2": {
+      "gp2": 0.12,
+      "gp3": 0.096,
+      "io1": 0.138,
+      "io2": 0.138,
+      "st1": 0.054,
+      "sc1": 0.018,
+      "snapshot": 0.055
+    },
+    "ap-northeast-1": {
+      "gp2": 0.12,
+      "gp3": 0.096,
+      "io1": 0.142,
+      "io2": 0.142,
+      "st1": 0.054,
+      "sc1": 0.018,
+      "snapshot": 0.05
+    },
+    "ap-northeast-2": {
+      "gp2": 0.114,
+      "gp3": 0.0912,
+      "io1": 0.1265,
+      "io2": 0.1265,
+      "st1": 0.051,
+      "sc1": 0.017,
+      "snapshot": 0.05
+    },
+    "ap-south-1": {
+      "gp2": 0.114,
+      "gp3": 0.0912,
+      "io1": 0.131,
+      "io2": 0.131,
+      "st1": 0.051,
+      "sc1": 0.017,
+      "snapshot": 0.053
+    },
+    "sa-east-1": {
+      "gp2": 0.19,
+      "gp3": 0.152,
+      "io1": 0.238,
+      "io2": 0.238,
+      "st1": 0.086,
+      "sc1": 0.029,
+      "snapshot": 0.095
+    },
+    "ca-central-1": {
+      "gp2": 0.11,
+      "gp3": 0.088,
+      "io1": 0.138,
+      "io2": 0.138,
+      "st1": 0.05,
+      "sc1": 0.017,
+      "snapshot": 0.055
+    }
+  }
+}

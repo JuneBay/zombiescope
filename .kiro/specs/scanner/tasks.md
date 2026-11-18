@@ -20,27 +20,27 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ## Phase 2 – Price tables and cost helpers
 
-- [ ] **T06** – Create `scanner/zombiescope/prices/ebs.json` for EBS volume types (gp2, gp3, io1, io2, st1, sc1) and EBS snapshot storage, covering at least `us-east-1`, `us-west-2`, `eu-west-1`, `ap-southeast-1`. Include `source_url` and `captured_date`. *(R11)*
+- [x] **T06** – Create `scanner/zombiescope/prices/ebs.json` for EBS volume types (gp2, gp3, io1, io2, st1, sc1) and EBS snapshot storage, covering at least `us-east-1`, `us-west-2`, `eu-west-1`, `ap-southeast-1`. Include `source_url` and `captured_date`. *(R11)*
 
-- [ ] **T07** – Create `scanner/zombiescope/prices/eip.json` (EIP idle hourly rate), `elb.json` (ALB, NLB, CLB hourly rates per region), `nat.json` (NAT gateway hourly rate per region), `ec2.json` (EBS gp3 rates reused for stopped-instance storage, same as ebs.json structure). Include `source_url` and `captured_date`. *(R11)*
+- [x] **T07** – Create `scanner/zombiescope/prices/eip.json` (EIP idle hourly rate), `elb.json` (ALB, NLB, CLB hourly rates per region), `nat.json` (NAT gateway hourly rate per region), `ec2.json` (EBS gp3 rates reused for stopped-instance storage, same as ebs.json structure). Include `source_url` and `captured_date`. *(R11)*
 
-- [ ] **T08** – Write `tests/test_costs.py` with Hypothesis property tests P01–P03 and P08 for all six cost functions (functions can be stubs returning 0.0 at this stage; the tests will fail until detectors are implemented, which is expected). *(R11, P01–P03, P08)*
+- [x] **T08** – Write `tests/test_costs.py` with Hypothesis property tests P01–P03 and P08 for all six cost functions (functions can be stubs returning 0.0 at this stage; the tests will fail until detectors are implemented, which is expected). *(R11, P01–P03, P08)*
 
 ---
 
 ## Phase 3 – Detectors
 
-- [ ] **T09** – Write `scanner/zombiescope/detectors/ebs_unattached.py`: `detect()` calls `ec2.DescribeVolumes(Filters=[status=available])`, skips `zombiescope:ignore=true` tags, creates `Finding` with correct fields, calls the `monthly_cost` pure function, and generates `exorcism()` including a `create-snapshot` step. Write `tests/test_ebs_unattached.py` using moto; assert all Finding fields are populated and cost is non-negative. *(R04, R10, R11, R12, P01, P08, P09)*
+- [x] **T09** – Write `scanner/zombiescope/detectors/ebs_unattached.py`: `detect()` calls `ec2.DescribeVolumes(Filters=[status=available])`, skips `zombiescope:ignore=true` tags, creates `Finding` with correct fields, calls the `monthly_cost` pure function, and generates `exorcism()` including a `create-snapshot` step. Write `tests/test_ebs_unattached.py` using moto; assert all Finding fields are populated and cost is non-negative. *(R04, R10, R11, R12, P01, P08, P09)*
 
-- [ ] **T10** – Write `scanner/zombiescope/detectors/elastic_ip.py`: `detect()` calls `ec2.DescribeAddresses`, filters for missing `AssociationId`, skips ignored tags, creates Finding. `exorcism()` uses `ec2 release-address`. Write `tests/test_elastic_ip.py` with moto. *(R05, R10, R11, R12, P01, P09)*
+- [x] **T10** – Write `scanner/zombiescope/detectors/elastic_ip.py`: `detect()` calls `ec2.DescribeAddresses`, filters for missing `AssociationId`, skips ignored tags, creates Finding. `exorcism()` uses `ec2 release-address`. Write `tests/test_elastic_ip.py` with moto. *(R05, R10, R11, R12, P01, P09)*
 
-- [ ] **T11** – Write `scanner/zombiescope/detectors/stopped_instance.py`: `detect()` calls `ec2.DescribeInstances(Filters=[instance-state-name=stopped])`, sums EBS GiB from `BlockDeviceMappings`, skips ignored tags, creates Finding. `exorcism()` includes per-volume snapshot commands then `terminate-instances`. Write `tests/test_stopped_instance.py` with moto. *(R06, R10, R11, R12, P01, P09)*
+- [x] **T11** – Write `scanner/zombiescope/detectors/stopped_instance.py`: `detect()` calls `ec2.DescribeInstances(Filters=[instance-state-name=stopped])`, sums EBS GiB from `BlockDeviceMappings`, skips ignored tags, creates Finding. `exorcism()` includes per-volume snapshot commands then `terminate-instances`. Write `tests/test_stopped_instance.py` with moto. *(R06, R10, R11, R12, P01, P09)*
 
-- [ ] **T12** – Write `scanner/zombiescope/detectors/orphan_snapshot.py`: `detect()` calls `ec2.DescribeSnapshots(Filters=[owner-id=self])`, checks volume existence via `ec2.DescribeVolumes`, checks AMI references via `ec2.DescribeImages`, filters for age > 90 days, skips ignored tags. `exorcism()` uses `ec2 delete-snapshot` with no data-loss step (snapshot IS the backup). Write `tests/test_orphan_snapshot.py` with moto. *(R07, R10, R11, R12, P01, P09)*
+- [x] **T12** – Write `scanner/zombiescope/detectors/orphan_snapshot.py`: `detect()` calls `ec2.DescribeSnapshots(Filters=[owner-id=self])`, checks volume existence via `ec2.DescribeVolumes`, checks AMI references via `ec2.DescribeImages`, filters for age > 90 days, skips ignored tags. `exorcism()` uses `ec2 delete-snapshot` with no data-loss step (snapshot IS the backup). Write `tests/test_orphan_snapshot.py` with moto. *(R07, R10, R11, R12, P01, P09)*
 
-- [ ] **T13** – Write `scanner/zombiescope/detectors/load_balancer.py`: `detect()` calls `elbv2.DescribeLoadBalancers`, `elbv2.DescribeTargetGroups`, `elbv2.DescribeTargetHealth` for ALB/NLB; calls `elb.DescribeLoadBalancers` and `elb.DescribeInstanceHealth` for CLB; skips ignored tags; creates Finding per empty LB. `exorcism()` uses `elbv2 delete-load-balancer` or `elb delete-load-balancer`. Write `tests/test_load_balancer.py` with moto. *(R08, R10, R11, R12, P01, P09)*
+- [x] **T13** – Write `scanner/zombiescope/detectors/load_balancer.py`: `detect()` calls `elbv2.DescribeLoadBalancers`, `elbv2.DescribeTargetGroups`, `elbv2.DescribeTargetHealth` for ALB/NLB; calls `elb.DescribeLoadBalancers` and `elb.DescribeInstanceHealth` for CLB; skips ignored tags; creates Finding per empty LB. `exorcism()` uses `elbv2 delete-load-balancer` or `elb delete-load-balancer`. Write `tests/test_load_balancer.py` with moto. *(R08, R10, R11, R12, P01, P09)*
 
-- [ ] **T14** – Write `scanner/zombiescope/detectors/nat_gateway.py`: `detect()` calls `ec2.DescribeNatGateways(Filters=[state=available])`, then `cloudwatch.GetMetricData` for `NatGatewayBytesOutToDestination` over the past 14 days; creates Finding when total < 1 MiB; skips ignored tags. `exorcism()` uses `ec2 delete-nat-gateway`. Write `tests/test_nat_gateway.py` with moto and mocked CloudWatch. *(R09, R10, R11, R12, P01, P09)*
+- [x] **T14** – Write `scanner/zombiescope/detectors/nat_gateway.py`: `detect()` calls `ec2.DescribeNatGateways(Filters=[state=available])`, then `cloudwatch.GetMetricData` for `NatGatewayBytesOutToDestination` over the past 14 days; creates Finding when total < 1 MiB; skips ignored tags. `exorcism()` uses `ec2 delete-nat-gateway`. Write `tests/test_nat_gateway.py` with moto and mocked CloudWatch. *(R09, R10, R11, R12, P01, P09)*
 
 ---
 
