@@ -64,25 +64,25 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ## Phase 6 – Rule-based coroner
 
-- [ ] **T20** – Write `scanner/zombiescope/coroner/rule_based.py`: `RuleBasedCoroner` with `explain(finding: Finding) -> dict`. Implement templates for all six detector IDs. Write `tests/test_coroner.py` with unit tests for each detector ID and Hypothesis property P07. Confirm the coroner never reads `finding` attributes beyond the sanitised fields defined in R13. *(R13, P07)*
+- [x] **T20** – Write `scanner/zombiescope/coroner/rule_based.py`: `RuleBasedCoroner` with `explain(finding: Finding) -> dict`. Implement templates for all six detector IDs. Write `tests/test_coroner.py` with unit tests for each detector ID and Hypothesis property P07. Confirm the coroner never reads `finding` attributes beyond the sanitised fields defined in R13. *(R13, P07)*
 
 ---
 
 ## Phase 7 – Testing and validation
 
-- [ ] **T21** – Complete `tests/test_costs.py` now that all detectors exist: run all Hypothesis properties P01–P03, P08. Ensure each cost function is imported and exercised in isolation. *(R11, P01–P03, P08)*
+- [x] **T21** – Complete `tests/test_costs.py` now that all detectors exist: run all Hypothesis properties P01–P03, P08. Ensure each cost function is imported and exercised in isolation. *(R11, P01–P03, P08)*
 
-- [ ] **T22** – Write `tests/test_report.py`: test that `ReportBuilder` raises (does not write) on schema-invalid input; test that it writes correctly on valid input; test that `meta` never contains the string `"arn:"`, `"account"`, or looks like a 12-digit AWS account ID. *(R14, R16)*
+- [x] **T22** – Write `tests/test_report.py`: test that `ReportBuilder` raises (does not write) on schema-invalid input; test that it writes correctly on valid input; test that `meta` never contains the string `"arn:"`, `"account"`, or looks like a 12-digit AWS account ID. *(R14, R16)*
 
-- [ ] **T23** – Write an integration test `tests/test_integration.py` using moto to mock all six AWS service areas: run `scan_all` end-to-end, assert the report passes schema validation, and verify Hypothesis property P10 (age_days ≥ 0 for all findings). *(R10, P10)*
+- [x] **T23** – Write an integration test `tests/test_integration.py` using moto to mock all six AWS service areas: run `scan_all` end-to-end, assert the report passes schema validation, and verify Hypothesis property P10 (age_days ≥ 0 for all findings). *(R10, P10)*
 
 ---
 
 ## Phase 8 – Demo data and schema finalisation
 
-- [ ] **T24** – Write `web/public/demo/report.json` with at least one synthetic finding per detector (six total). All resource IDs follow `<type>-demo<4-digit-number>`. Validate the file against `schema/report.schema.json` and include that validation as a pytest test in `tests/test_demo.py`. *(R20)*
+- [x] **T24** – Write `web/public/demo/report.json` with at least one synthetic finding per detector (six total). All resource IDs follow `<type>-demo<4-digit-number>`. Validate the file against `schema/report.schema.json` and include that validation as a pytest test in `tests/test_demo.py`. *(R20)*
 
-- [ ] **T25** – Final schema review: confirm `schema/report.schema.json` has `additionalProperties: false` on all objects, the `$id` version matches `schema_version: "1.0.0"`, and both scanner and demo data pass validation. Bump `schema_version` if any field changed during implementation. *(R14)*
+- [x] **T25** – Final schema review: confirm `schema/report.schema.json` has `additionalProperties: false` on all objects, the `$id` version matches `schema_version: "1.0.0"`, and both scanner and demo data pass validation. Bump `schema_version` if any field changed during implementation. *(R14)*
 
 ---
 

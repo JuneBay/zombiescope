@@ -1,0 +1,195 @@
+"""
+Tests for the demo report (web/public/demo/report.json).
+
+Verifies that the demo report is valid, contains all six detector types,
+and represents realistic data.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+import jsonschema
+
+from zombiescope.report import _validate_against_schema
+
+
+DEMO_REPORT_PATH = Path(__file__).parent.parent.parent / "web" / "public" / "demo" / "report.json"
+
+
+@pytest.fixture
+def demo_report() -> dict:
+    """Load the demo report."""
+    if not DEMO_REPORT_PATH.exists():
+        pytest.skip(f"Demo report not found at {DEMO_REPORT_PATH}")
+    
+    return json.loads(DEMO_REPORT_PATH.read_text())
+
+
+class TestDemoReport:
+    """Tests for the demo report."""
+
+    def test_demo_report_exists(self):
+        """Demo report file exists."""
+        assert DEMO_REPORT_PATH.exists(), f"Demo report not found at {DEMO_REPORT_PATH}"
+
+    def test_demo_report_is_valid_json(self):
+        """Demo report is valid JSON."""
+        try:
+            demo_report = json.loads(DEMO_REPORT_PATH.read_text())
+            assert isinstance(demo_report, dict)
+        except json.JSONDecodeError as e:
+            pytest.fail(f"Demo report is not valid JSON: {e}")
+
+    def test_demo_report_passes_schema_validation(self, demo_report):
+        """Demo report passes schema validation."""
+        try:
+            _validate_against_schema(demo_report)
+        except jsonschema.ValidationError as e:
+            pytest.fail(f"Demo report fails schema validation: {e}")
+
+    def test_demo_report_has_required_fields(self, demo_report):
+        """Demo report has all required top-level fields."""
+        assert "schema_version" in demo_report
+        assert "meta" in demo_report
+        assert "findings" in demo_report
+
+    def test_demo_report_schema_version(self, demo_report):
+        """Demo report schema_version is correct."""
+        assert demo_report["schema_version"] == "1.0.0"
+
+    def test_demo_report_meta_fields(self, demo_report):
+        """Demo report meta has all required fields."""
+        meta = demo_report["meta"]
+        assert "scanned_at" in meta
+        assert "scanner_version" in meta
+        assert "regions_scanned" in meta
+        assert "regions_skipped" in meta
+        assert "coroner_enabled" in meta
+        assert "redacted" in meta
+
+    def test_demo_report_has_findings(self, demo_report):
+        """Demo report contains at least one finding."""
+        assert len(demo_report["findings"]) > 0
+
+    def test_demo_report_has_all_detector_types(self, demo_report):
+        """Demo report contains at least one finding from each detector type."""
+        detector_ids = set(f["detector_id"] for f in demo_report["findings"])
+        expected_detectors = {
+            "ebs_unattached",
+            "elastic_ip",
+            "stopped_instance",
+            "orphan_snapshot",
+            "load_balancer",
+            "nat_gateway",
+        }
+        missing = expected_detectors - detector_ids
+        assert not missing, f"Missing detector types in demo report: {missing}"
+
+    def test_demo_report_all_ids_are_demo_ids(self, demo_report):
+        """All resource IDs follow the demo pattern (type-demo####)."""
+        demo_patterns = {
+            "ebs_unattached": "vol-demo",
+            "elastic_ip": "eip-demo",
+            "stopped_instance": "i-demo",
+            "orphan_snapshot": "snap-demo",
+            "load_balancer": ("alb-demo", "nlb-demo", "clb-demo"),
+            "nat_gateway": "nat-demo",
+        }
+        
+        for finding in demo_report["findings"]:
+            detector_id = finding["detector_id"]
+            display_id = finding["display_id"]
+            
+            pattern = demo_patterns[detector_id]
+            patterns = pattern if isinstance(pattern, tuple) else (pattern,)
+            
+            matches = any(display_id.startswith(p) for p in patterns)
+            assert matches, (
+                f"Finding {display_id} (detector: {detector_id}) "
+                f"does not match expected demo pattern"
+            )
+
+    def test_demo_report_regions_include_required(self, demo_report):
+        """Demo report includes ap-northeast-2 and eu-west-1."""
+        regions = demo_report["meta"]["regions_scanned"]
+        assert "ap-northeast-2" in regions, "Demo report should include ap-northeast-2"
+        assert "eu-west-1" in regions, "Demo report should include eu-west-1"
+
+    def test_demo_report_has_multiple_regions(self, demo_report):
+        """Demo report spans at least 4 regions."""
+        regions = demo_report["meta"]["regions_scanned"]
+        assert len(regions) >= 4, f"Expected at least 4 regions, got {len(regions)}"
+
+    def test_demo_report_costs_are_positive(self, demo_report):
+        """All findings have positive or zero monthly cost."""
+        for finding in demo_report["findings"]:
+            assert finding["monthly_cost_usd"] >= 0, (
+                f"Finding {finding['display_id']} has negative cost: "
+                f"{finding['monthly_cost_usd']}"
+            )
+
+    def test_demo_report_costs_vary(self, demo_report):
+        """Demo report has findings with varied costs (under $1 to ~$50+)."""
+        costs = [f["monthly_cost_usd"] for f in demo_report["findings"]]
+        min_cost = min(costs)
+        max_cost = max(costs)
+        
+        # Should have findings under $1 and over $10
+        assert min_cost < 1.0, f"Min cost {min_cost} is too high; should have cheap findings"
+        assert max_cost > 10.0, f"Max cost {max_cost} is too low; should have expensive findings"
+
+    def test_demo_report_age_days_valid(self, demo_report):
+        """All findings have valid age_days (non-negative)."""
+        for finding in demo_report["findings"]:
+            assert finding["age_days"] >= 0, (
+                f"Finding {finding['display_id']} has negative age_days: "
+                f"{finding['age_days']}"
+            )
+
+    def test_demo_report_age_days_varied(self, demo_report):
+        """Demo report has findings with varied ages."""
+        ages = [f["age_days"] for f in demo_report["findings"]]
+        min_age = min(ages)
+        max_age = max(ages)
+        
+        # Should span a reasonable range
+        assert min_age >= 0
+        assert max_age > 30, "Max age should be > 30 days for realism"
+
+    def test_demo_report_coroner_enabled(self, demo_report):
+        """Demo report has coroner enabled."""
+        assert demo_report["meta"]["coroner_enabled"] is True
+
+    def test_demo_report_coroner_present_in_findings(self, demo_report):
+        """All findings have coroner object when coroner is enabled."""
+        for finding in demo_report["findings"]:
+            assert finding["coroner"] is not None, (
+                f"Finding {finding['display_id']} missing coroner object"
+            )
+            assert "cause_of_death" in finding["coroner"]
+            assert "risk" in finding["coroner"]
+            assert "check_first" in finding["coroner"]
+
+    def test_demo_report_evidence_present(self, demo_report):
+        """All findings have at least one evidence item."""
+        for finding in demo_report["findings"]:
+            assert len(finding["evidence"]) > 0, (
+                f"Finding {finding['display_id']} has no evidence"
+            )
+
+    def test_demo_report_no_account_ids_in_meta(self, demo_report):
+        """Meta does not contain account IDs or ARNs."""
+        meta_str = json.dumps(demo_report["meta"])
+        assert "arn:" not in meta_str.lower(), "Meta should not contain ARNs"
+        assert "account" not in meta_str.lower(), "Meta should not contain 'account'"
+
+    def test_demo_report_total_cost(self, demo_report):
+        """Demo report total cost is in a reasonable range."""
+        total = sum(f["monthly_cost_usd"] for f in demo_report["findings"])
+        # Expect around $100-$400 for a realistic demo
+        assert 50 < total < 500, (
+            f"Total cost ${total:.2f} seems outside expected range ($50-$500)"
+        )

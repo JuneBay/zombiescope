@@ -1,0 +1,173 @@
+"""
+Rule-based coroner that generates plain-English explanations for zombie resources.
+
+The RuleBasedCoroner class receives a Finding (sanitised view of a resource)
+and produces a coroner object with cause_of_death, risk, and check_first items.
+
+This coroner runs on the user's machine and never sees account IDs, ARNs, or
+raw resource identifiers – only the sanitised Finding fields.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from zombiescope.detectors.base import Finding
+
+
+class RuleBasedCoroner:
+    """Generates cause-of-death explanations for zombie resources.
+
+    Usage:
+        coroner = RuleBasedCoroner()
+        explanation = coroner.explain(finding)
+        # explanation is a dict with keys:
+        #   cause_of_death: str
+        #   risk: str
+        #   check_first: list[str]
+    """
+
+    # Explanation templates per detector_id
+    EXPLANATIONS: dict[str, dict[str, Any]] = {
+        "ebs_unattached": {
+            "cause_of_death": (
+                "This EBS volume has been unattached for {age_days} days. "
+                "It is storing {size_label} of data but serving no instance, "
+                "yet AWS charges you for the unused storage every month."
+            ),
+            "risk": (
+                "Deleting this volume permanently destroys its data if no snapshot "
+                "has been taken. Verify the data is no longer needed before proceeding."
+            ),
+            "check_first": [
+                "Confirm the volume is not needed for archival or compliance.",
+                "Check if a recent snapshot exists as a backup.",
+                "Verify no instance references this volume in tags or metadata.",
+            ],
+        },
+        "elastic_ip": {
+            "cause_of_death": (
+                "This Elastic IP address has been unassociated (not attached to any "
+                "instance) for at least {age_days} days. AWS charges for idle EIPs "
+                "whether they are in use or not."
+            ),
+            "risk": (
+                "Releasing an EIP is low-risk: no data is stored or lost. "
+                "However, the public IP is released and reassigned; if you need it "
+                "again, you must allocate a new address."
+            ),
+            "check_first": [
+                "Verify the IP is no longer used by any DNS records or external services.",
+                "Confirm no application depends on this specific IP address.",
+                "Check if this EIP is reserved for compliance or audit reasons.",
+            ],
+        },
+        "stopped_instance": {
+            "cause_of_death": (
+                "This EC2 instance has been stopped for {age_days} days, yet the "
+                "{size_label} of attached EBS storage is still reserved and charged "
+                "monthly. A stopped instance with data but no traffic is a common zombie."
+            ),
+            "risk": (
+                "Terminating a stopped instance destroys its EBS volumes unless you "
+                "create snapshots first. No data is lost if you capture snapshots before "
+                "deletion, but you cannot restart the instance afterward."
+            ),
+            "check_first": [
+                "Verify this instance is no longer part of your active infrastructure.",
+                "Review CloudWatch metrics to confirm no recent activity.",
+                "Check auto-scaling groups or launch templates for references.",
+            ],
+        },
+        "orphan_snapshot": {
+            "cause_of_death": (
+                "This EBS snapshot is over {age_days} days old, its source volume no "
+                "longer exists, and it is not referenced by any AMI. AWS will charge you "
+                "monthly for snapshot storage that serves no purpose."
+            ),
+            "risk": (
+                "Deleting a snapshot is permanent and unrecoverable. However, since the "
+                "source volume is gone and no AMI references this snapshot, it is safe to "
+                "delete if you have no other backups of the data it represents."
+            ),
+            "check_first": [
+                "Verify you have an alternative backup of this data.",
+                "Check if any non-standard tooling (custom backup scripts) might reference it.",
+                "Confirm the snapshot is older than your organization's retention policy.",
+            ],
+        },
+        "load_balancer": {
+            "cause_of_death": (
+                "This load balancer has no healthy targets and has likely been unused for "
+                "{age_days} days. AWS charges for the load balancer itself every hour, "
+                "regardless of traffic or targets."
+            ),
+            "risk": (
+                "Deleting a load balancer is low-risk if it has no active targets. "
+                "However, verify no external traffic is still routed to its DNS name "
+                "before deletion."
+            ),
+            "check_first": [
+                "Verify no auto-scaling group or external service is attached.",
+                "Check if any DNS records point to this load balancer.",
+                "Confirm the target groups have been intentionally emptied.",
+            ],
+        },
+        "nat_gateway": {
+            "cause_of_death": (
+                "This NAT Gateway has been idle or underutilized for {age_days} days and "
+                "processed virtually no outbound traffic in the past 14 days but is still "
+                "charged hourly. It is likely abandoned or temporarily idle pending cleanup."
+            ),
+            "risk": (
+                "Deleting a NAT Gateway is low-risk from a data perspective: it does not "
+                "store data. However, any instance relying on this NAT for outbound access "
+                "will lose connectivity."
+            ),
+            "check_first": [
+                "Verify no subnets are configured to use this NAT Gateway in their routes.",
+                "Check for auto-scaling groups that might create instances expecting this NAT.",
+                "Review logs to confirm there is no active outbound traffic.",
+            ],
+        },
+    }
+
+    def explain(self, finding: Finding) -> dict[str, Any]:
+        """Generate a coroner explanation for a finding.
+
+        Args:
+            finding: The sanitised Finding object (contains only detector_id,
+                    resource_type, size_label, age_days, evidence, region; never
+                    account IDs, ARNs, or raw resource identifiers).
+
+        Returns:
+            A dict with:
+                cause_of_death (str): Why the resource is dead.
+                risk (str): Data loss or operational risk.
+                check_first (list[str]): Pre-deletion checks.
+
+        Raises:
+            ValueError: If detector_id is unknown.
+        """
+        if finding.detector_id not in self.EXPLANATIONS:
+            raise ValueError(
+                f"Unknown detector_id: {finding.detector_id}. "
+                f"Cannot produce coroner explanation."
+            )
+
+        template = self.EXPLANATIONS[finding.detector_id]
+
+        # Format cause_of_death with available evidence
+        cause_of_death = template["cause_of_death"].format(
+            age_days=finding.age_days,
+            size_label=finding.size_label,
+        )
+
+        risk = template["risk"]
+        check_first = template["check_first"]
+
+        return {
+            "cause_of_death": cause_of_death,
+            "risk": risk,
+            "check_first": check_first,
+        }
