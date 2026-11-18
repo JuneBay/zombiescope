@@ -1,0 +1,23 @@
+# internal working files (not part of the submission)
+_driver/
+규정_요약.md
+일정.md
+*.jsonl
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.hypothesis/
+
+# node
+node_modules/
+dist/
+
+# local
+.env
+*.local
+report.json
+!web/public/demo/report.json

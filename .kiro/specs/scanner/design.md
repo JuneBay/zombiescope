@@ -1,0 +1,373 @@
+# Scanner – Design
+
+## 1. Architecture overview
+
+```
+zombiescope scan [options]
+        │
+        ▼
+   cli.py  ──── parses args, sets up logging
+        │
+        ├─── RegionDiscovery (R02)
+        │       └── ec2.DescribeRegions
+        │
+        ├─── ThreadPoolExecutor (max 5 workers) (R18)
+        │       └── scan_region(region)
+        │               │
+        │               ├── EbsUnattachedDetector   (R04)
+        │               ├── ElasticIpDetector        (R05)
+        │               ├── StoppedInstanceDetector  (R06)
+        │               ├── OrphanSnapshotDetector   (R07)
+        │               ├── LoadBalancerDetector     (R08)
+        │               └── NatGatewayDetector       (R09)
+        │
+        ├─── RuleBasedCoroner (R13)  [optional, --coroner]
+        │
+        ├─── ReportBuilder (R14, R16)
+        │       └── validates against schema/report.schema.json
+        │
+        └─── writes report.json
+```
+
+The scanner is **pure Python** (no server, no daemon). Every AWS call is wrapped in a retry decorator that handles throttling before bubbling up. Any exception that escapes a detector for a given region is caught at the `scan_region` boundary and converted into a `regions_skipped` entry.
+
+---
+
+## 2. Module layout
+
+```
+scanner/
+  zombiescope/
+    cli.py               # argparse entry point; orchestrates the scan
+    scan.py              # scan_region(); ThreadPoolExecutor coordination
+    report.py            # ReportBuilder, schema validation, file write
+    redact.py            # deterministic SHA-256 hash shortener
+    retry.py             # exponential back-off decorator for boto3 calls
+    coroner/
+      rule_based.py      # RuleBasedCoroner; produces coroner object from finding
+    detectors/
+      base.py            # BaseDetector ABC
+      ebs_unattached.py
+      elastic_ip.py
+      stopped_instance.py
+      orphan_snapshot.py
+      load_balancer.py
+      nat_gateway.py
+    prices/
+      ebs.json
+      ec2.json
+      eip.json
+      elb.json
+      nat.json
+  tests/
+    test_read_only.py      # static source scan; fails on non-Describe/List/Get calls
+    test_ebs_unattached.py
+    test_elastic_ip.py
+    test_stopped_instance.py
+    test_orphan_snapshot.py
+    test_load_balancer.py
+    test_nat_gateway.py
+    test_report.py
+    test_redact.py
+    test_coroner.py
+    test_costs.py          # Hypothesis property tests for all cost functions
+```
+
+---
+
+## 3. Report JSON schema
+
+Schema lives at `schema/report.schema.json`. The scanner validates its output before writing. The web app validates its input on load. Both uses share the same file; a schema change must bump `schema_version` in both.
+
+### Top-level structure
+
+```jsonc
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zombiescope.dev/schema/report/1.0.0",
+  "type": "object",
+  "required": ["schema_version", "meta", "findings"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "meta": { "$ref": "#/$defs/Meta" },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Finding" }
+    }
+  }
+}
+```
+
+### Meta object
+
+```jsonc
+{
+  "type": "object",
+  "required": [
+    "scanned_at", "scanner_version",
+    "regions_scanned", "regions_skipped",
+    "coroner_enabled", "redacted"
+  ],
+  "properties": {
+    "scanned_at":       { "type": "string", "format": "date-time" },
+    "scanner_version":  { "type": "string" },
+    "regions_scanned":  { "type": "array", "items": { "type": "string" } },
+    "regions_skipped":  {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["region", "reason"],
+        "properties": {
+          "region": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "coroner_enabled": { "type": "boolean" },
+    "redacted":        { "type": "boolean" }
+  },
+  "additionalProperties": false
+}
+```
+
+### Finding object
+
+```jsonc
+{
+  "type": "object",
+  "required": [
+    "detector_id", "resource_type", "display_id", "region",
+    "size_label", "age_days", "evidence",
+    "monthly_cost_usd", "cost_is_estimate",
+    "exorcism_plan", "coroner"
+  ],
+  "properties": {
+    "detector_id":       { "type": "string" },
+    "resource_type":     { "type": "string" },
+    "display_id":        { "type": "string" },
+    "region":            { "type": "string" },
+    "size_label":        { "type": "string" },
+    "age_days":          { "type": "integer", "minimum": 0 },
+    "evidence":          { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "monthly_cost_usd":  { "type": "number", "minimum": 0 },
+    "cost_is_estimate":  { "type": "boolean", "const": true },
+    "exorcism_plan":     { "type": "string" },
+    "coroner": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/Coroner" }
+      ]
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+### Coroner object
+
+```jsonc
+{
+  "type": "object",
+  "required": ["cause_of_death", "risk", "check_first"],
+  "properties": {
+    "cause_of_death": { "type": "string" },
+    "risk":           { "type": "string" },
+    "check_first":    { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+  },
+  "additionalProperties": false
+}
+```
+
+---
+
+## 4. Detector interface
+
+Every detector inherits from `BaseDetector` in `detectors/base.py`:
+
+```python
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from typing import Any
+
+@dataclass
+class Finding:
+    detector_id: str
+    resource_type: str
+    display_id: str
+    region: str
+    size_label: str
+    age_days: int
+    evidence: list[str]
+    monthly_cost_usd: float
+    cost_is_estimate: bool = True
+    exorcism_plan: str = ""
+    coroner: dict[str, Any] | None = None
+
+class BaseDetector(ABC):
+    DETECTOR_ID: str           # e.g. "ebs_unattached"
+    RESOURCE_TYPE: str         # e.g. "AWS::EC2::Volume"
+
+    @abstractmethod
+    def detect(self, session: boto3.Session, region: str) -> list[Finding]:
+        """
+        Run the detector against one region.
+        Must use only Describe/List/Get API operations.
+        Must skip resources tagged zombiescope:ignore=true.
+        """
+
+    @staticmethod
+    @abstractmethod
+    def monthly_cost(size_gib: float, region: str) -> float:
+        """
+        Pure function. No side effects. Used in property tests.
+        Returns non-negative USD cost rounded to 2 dp.
+        """
+
+    @staticmethod
+    @abstractmethod
+    def exorcism(display_id: str, region: str, **kwargs: Any) -> str:
+        """
+        Returns the AWS CLI cleanup script string.
+        Never executed by the scanner.
+        """
+```
+
+Detectors register themselves in `scan.py` as a list; `scan_region` calls each in sequence and merges results.
+
+---
+
+## 5. Price model
+
+### File format (`prices/<service>.json`)
+
+```jsonc
+{
+  "source_url": "https://aws.amazon.com/ebs/pricing/",
+  "captured_date": "2025-10-01",
+  "unit": "USD per GiB-month",
+  "regions": {
+    "us-east-1": { "gp3": 0.08, "gp2": 0.10, "io1": 0.125, "st1": 0.045, "sc1": 0.015 },
+    "eu-west-1": { "gp3": 0.088, "gp2": 0.11, "io1": 0.138, "st1": 0.05,  "sc1": 0.017 }
+    // …
+  },
+  "fallback_region": "us-east-1"
+}
+```
+
+### Cost function contract
+
+All cost functions must satisfy:
+
+1. **Non-negative**: `monthly_cost(x, r) >= 0` for all valid inputs.
+2. **Monotonic in size**: `size_a > size_b => monthly_cost(size_a, r) >= monthly_cost(size_b, r)`.
+3. **Region multiplier applied exactly once**: the per-region rate is looked up once; the fallback is `us-east-1`.
+4. **Deterministic**: same inputs always return the same output.
+
+### Cost functions by detector
+
+| Detector | Input | Formula |
+|---|---|---|
+| `ebs_unattached` | `size_gib`, `volume_type`, `region` | `price[region][volume_type] * size_gib` |
+| `elastic_ip` | `region` | `0.005 * 730` (EIP idle rate × hours/month) |
+| `stopped_instance` | `total_gib`, `volume_types`, `region` | sum of `ebs_cost(gib, type, region)` per volume |
+| `orphan_snapshot` | `size_gib`, `region` | `price[region]["snapshot"] * size_gib` |
+| `load_balancer` | `lb_type`, `region` | `hourly_rate[lb_type] * 730` |
+| `nat_gateway` | `region` | `hourly_rate[region] * 730` |
+
+---
+
+## 6. Redaction
+
+`redact.py` exports one function:
+
+```python
+def make_display_id(raw_id: str, prefix: str) -> str:
+    """
+    Returns e.g. "vol-a1b2c3d4".
+    SHA-256(raw_id).hexdigest()[:8] prefixed by `prefix` and a hyphen.
+    No salt; deterministic across runs.
+    """
+```
+
+When `--no-redact` is active, `display_id` is set to the raw AWS resource ID unchanged.
+
+---
+
+## 7. Exorcism plan templates
+
+Each detector's `exorcism()` static method returns a multi-line string. Example for `ebs_unattached`:
+
+```bash
+# REVIEW BEFORE RUNNING
+# Zombie: Unattached EBS Volume (Tombstone)
+# Estimated monthly savings: $<cost>
+
+# Step 1 – create a final snapshot before deleting (data safety)
+aws ec2 create-snapshot \
+  --volume-id <display_id> \
+  --description "ZombieScope pre-delete backup" \
+  --region <region>
+
+# Step 2 – confirm snapshot is complete, then delete the volume
+aws ec2 delete-volume \
+  --volume-id <display_id> \
+  --region <region>
+```
+
+Resources without data risk (EIP, NAT gateway) omit the snapshot step and document why.
+
+---
+
+## 8. Rule-based coroner
+
+`coroner/rule_based.py` contains a `RuleBasedCoroner` class with a `explain(finding: Finding) -> dict` method. It uses a lookup table keyed on `detector_id` to populate:
+
+- `cause_of_death`: template strings with `{age_days}`, `{size_label}`, `{evidence[0]}` slots.
+- `risk`: fixed per-type risk sentence (e.g. "Deleting this volume permanently destroys its data if no snapshot exists.").
+- `check_first`: list of check strings per type.
+
+The coroner receives only the `Finding` dataclass. It never receives raw ARNs, account IDs, or boto3 session objects.
+
+---
+
+## 9. Error handling
+
+| Error category | Detection | Action |
+|---|---|---|
+| No credentials | `botocore.exceptions.NoCredentialsError` at client creation | Exit code 1, message to stderr |
+| Region access denied | `ClientError` with code `AccessDenied`/`AuthFailure` | Append to `regions_skipped`; continue |
+| Endpoint unreachable | `EndpointResolutionError`, `ConnectTimeoutError` | Append to `regions_skipped`; continue |
+| Throttling | `ClientError` with code `ThrottlingException`/`RequestLimitExceeded` | Retry up to 5× with exponential back-off (1 s, 2 s, 4 s, 8 s, 32 s) |
+| Detector exception | Any unhandled exception inside `detect()` | Log warning; skip that detector for that region; do not crash |
+| Schema validation failure | `jsonschema.ValidationError` | Exit code 1; do not write file |
+
+---
+
+## 10. Concurrency model
+
+```
+ThreadPoolExecutor(max_workers=5)
+    submit(scan_region, region) for each region
+    as_completed: collect (region, findings | skipped)
+```
+
+Each `scan_region` call creates its own boto3 `Session` to avoid shared state. Detectors within a region run sequentially (not concurrently) to stay well within throttle limits.
+
+---
+
+## 11. Correctness properties (Hypothesis)
+
+These properties are implemented in `tests/test_costs.py` using `hypothesis.strategies` and enforced in CI.
+
+| Property ID | Property | Strategy |
+|---|---|---|
+| P01 | `monthly_cost(size, region) >= 0` for all detectors | `st.floats(min_value=0, max_value=65536)`, `st.sampled_from(REGIONS)` |
+| P02 | Cost is monotonically non-decreasing in `size_gib`: `size_a >= size_b => cost(size_a) >= cost(size_b)` | `st.floats(min_value=0)` × 2, ordered |
+| P03 | Region multiplier applied exactly once: `cost(size, r) != cost(size, r) * factor^2` for any factor ≠ 1 | Inject a doubled rate; assert result doubles exactly once |
+| P04 | `make_display_id` is deterministic: same input always returns same output | `st.text()` |
+| P05 | `make_display_id` output length is constant (prefix length + 1 + 8 chars) | `st.text()`, `st.text(min_size=1, max_size=10)` |
+| P06 | `make_display_id` output never contains the raw resource ID when raw ID ≥ 9 chars | `st.text(min_size=9)` |
+| P07 | `RuleBasedCoroner.explain` returns a dict with keys `cause_of_death`, `risk`, `check_first` for every `detector_id` | `st.sampled_from(DETECTOR_IDS)` with synthetic Finding |
+| P08 | `monthly_cost` for EBS: `cost(0, type, region) == 0.0` | Fixed zero size, all volume types, all regions |
+| P09 | Exorcism plan always starts with `# REVIEW BEFORE RUNNING` | All detectors, any display_id, any region |
+| P10 | Report `age_days` is non-negative for any Finding produced by any detector against moto mocks | Integration: moto-mocked resources created at various timestamps |

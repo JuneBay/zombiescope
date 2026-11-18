@@ -1,0 +1,259 @@
+# Scanner – Requirements
+
+## Requirement IDs
+
+| ID | Area |
+|----|------|
+| R01 | CLI entry point |
+| R02 | Region discovery |
+| R03 | Read-only enforcement |
+| R04 | Detector: unattached EBS volumes |
+| R05 | Detector: unassociated Elastic IPs |
+| R06 | Detector: stopped EC2 instances with EBS storage |
+| R07 | Detector: orphaned EBS snapshots |
+| R08 | Detector: load balancers with no healthy targets |
+| R09 | Detector: NAT gateways with low traffic |
+| R10 | Finding fields |
+| R11 | Cost estimation |
+| R12 | Exorcism plan |
+| R13 | Rule-based coroner |
+| R14 | Report output and schema validation |
+| R15 | Redaction / ID sanitisation |
+| R16 | Scan metadata |
+| R17 | Error handling per region |
+| R18 | API throttle handling |
+| R19 | Credential handling |
+| R20 | Demo data |
+
+---
+
+## R01 – CLI entry point
+
+**US-01** As a user I want to run a single command that scans my AWS account and writes a report file, so that I can open the results in the web UI without writing any code.
+
+- WHEN the user runs `zombiescope scan` THEN THE SYSTEM SHALL accept `--regions` (comma-separated region names or the literal `all`), `--out` (output file path, default `report.json`), `--coroner` (flag to attach rule-based coroner notes), and `--redact` (flag to hash resource IDs, on by default).
+- WHEN `--regions all` is supplied THEN THE SYSTEM SHALL query EC2 `DescribeRegions` with `Filters=[{"Name":"opt-in-status","Values":["opt-in-not-required","opted-in"]}]` to build the region list.
+- WHEN `--regions` lists one or more explicit region names THEN THE SYSTEM SHALL scan only those regions and skip the auto-discovery call.
+- WHEN the scan completes without fatal error THEN THE SYSTEM SHALL exit with code 0 and print the output file path to stdout.
+- WHEN the scan fails fatally (e.g. no credentials found) THEN THE SYSTEM SHALL exit with a non-zero code and print a human-readable error message to stderr.
+
+---
+
+## R02 – Region discovery
+
+**US-02** As a user I want all enabled regions scanned by default, so that I do not miss idle resources created in a region I forgot about.
+
+- WHEN region discovery is requested THEN THE SYSTEM SHALL call `ec2.DescribeRegions` once and derive the list from the response, never from a hardcoded list.
+- WHEN a region in the discovered list fails during scanning THEN THE SYSTEM SHALL record it as skipped (see R17) and continue with the remaining regions.
+
+---
+
+## R03 – Read-only enforcement
+
+**US-03** As a user I want confidence that the scanner cannot modify or delete any resource, so that I can safely run it on a production account.
+
+- WHEN any detector or helper function makes a boto3 call THEN THE SYSTEM SHALL use only operation names that begin with `Describe`, `List`, or `Get`.
+- WHEN the test suite runs THEN THE SYSTEM SHALL include a test that statically scans all Python source files under `scanner/zombiescope/` and fails if any boto3 client call uses an operation name outside the allowed prefixes.
+- THE SYSTEM SHALL NOT accept AWS credentials with write permissions; the scanner must work with a read-only IAM policy.
+
+---
+
+## R04 – Detector: unattached EBS volumes
+
+**US-04** As a user I want to find EBS volumes that are not attached to any instance, so that I can stop paying for storage nobody uses.
+
+- WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeVolumes` with filter `status=available` to find volumes in the `available` state.
+- WHEN a volume tagged `zombiescope:ignore=true` is found THEN THE SYSTEM SHALL skip it.
+- WHEN an unattached volume is found THEN THE SYSTEM SHALL record evidence including: volume state (`available`), volume type, size in GiB, and the number of days since `CreateTime`.
+- WHEN calculating age THEN THE SYSTEM SHALL use `CreateTime` from the volume as the "death date".
+
+---
+
+## R05 – Detector: unassociated Elastic IPs
+
+**US-05** As a user I want to find Elastic IP addresses not associated with any resource, so that I can stop the per-hour idle charge.
+
+- WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeAddresses` and filter for addresses where `AssociationId` is absent.
+- WHEN an unassociated EIP is found THEN THE SYSTEM SHALL record evidence including: allocation ID, public IP (redacted if `--redact`), and domain (`vpc` or `standard`).
+- WHEN the EIP has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
+
+---
+
+## R06 – Detector: stopped EC2 instances with EBS storage
+
+**US-06** As a user I want to find EC2 instances that are stopped but still holding EBS volumes, so that I can recover the storage cost.
+
+- WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeInstances` with filter `instance-state-name=stopped`.
+- WHEN a stopped instance is found THEN THE SYSTEM SHALL enumerate its attached EBS volumes via the `BlockDeviceMappings` field and sum their total GiB.
+- WHEN the total attached storage is greater than 0 GiB THEN THE SYSTEM SHALL create a finding with evidence including: instance state (`stopped`), number of attached volumes, total storage GiB, and days since the instance was last stopped (`StateTransitionReason` or `StateReason`).
+- WHEN the instance has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
+
+---
+
+## R07 – Detector: orphaned EBS snapshots
+
+**US-07** As a user I want to find EBS snapshots whose source volume no longer exists and that are not referenced by any AMI, so that I can avoid paying indefinitely for stale backups.
+
+- WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeSnapshots` with filter `owner-id=self` to restrict to account-owned snapshots.
+- WHEN evaluating a snapshot THEN THE SYSTEM SHALL call `ec2.DescribeVolumes` to check whether the `VolumeId` in the snapshot still exists.
+- WHEN evaluating a snapshot THEN THE SYSTEM SHALL call `ec2.DescribeImages` with filter `block-device-mapping.snapshot-id=<snapshot-id>` to check for AMI references.
+- WHEN a snapshot is older than 90 days AND its source volume does not exist AND it is not referenced by any AMI THEN THE SYSTEM SHALL create a finding with evidence including: snapshot age in days, size in GiB, and source volume ID (redacted).
+- WHEN the snapshot has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
+
+---
+
+## R08 – Detector: load balancers with no healthy targets
+
+**US-08** As a user I want to find load balancers that have no registered or healthy targets, so that I can recover the per-hour LB charge.
+
+- WHEN scanning a region THEN THE SYSTEM SHALL call `elbv2.DescribeLoadBalancers` to list ALBs and NLBs, and `elb.DescribeLoadBalancers` to list CLBs.
+- FOR EACH ALB or NLB THEN THE SYSTEM SHALL call `elbv2.DescribeTargetGroups` and then `elbv2.DescribeTargetHealth` for each target group; if all target groups have zero healthy targets THE SYSTEM SHALL create a finding.
+- FOR EACH CLB THEN THE SYSTEM SHALL call `elb.DescribeInstanceHealth`; if no instances are `InService` THE SYSTEM SHALL create a finding.
+- WHEN a load balancer finding is created THEN THE SYSTEM SHALL record evidence including: LB type (ALB/NLB/CLB), number of target groups (ALB/NLB) or registered instances (CLB), and healthy target count.
+- WHEN the load balancer has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
+
+---
+
+## R09 – Detector: NAT gateways with low traffic
+
+**US-09** As a user I want to find NAT gateways that have processed almost no traffic in the past 14 days, so that I can remove the per-hour idle charge.
+
+- WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeNatGateways` with filter `state=available` to list running NAT gateways.
+- FOR EACH NAT gateway THEN THE SYSTEM SHALL call `cloudwatch.GetMetricData` for the metric `NatGatewayBytesOutToDestination` in the `AWS/NATGateway` namespace, summed over the past 14 days.
+- WHEN total bytes out over 14 days is below 1 MB (1 048 576 bytes) THEN THE SYSTEM SHALL create a finding with evidence including: total bytes transferred, observation window in days (14), and NAT gateway state.
+- WHEN the NAT gateway has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
+
+---
+
+## R10 – Finding fields
+
+**US-10** As a user I want every finding to carry a consistent set of fields, so that the web app can render tombstones without special-casing each detector.
+
+- WHEN a detector creates a finding THEN THE SYSTEM SHALL include exactly these fields:
+
+  | Field | Type | Description |
+  |---|---|---|
+  | `detector_id` | string | Unique detector identifier (e.g. `ebs_unattached`) |
+  | `resource_type` | string | AWS resource type (e.g. `AWS::EC2::Volume`) |
+  | `display_id` | string | Sanitised (hashed or shortened) resource identifier |
+  | `region` | string | AWS region code |
+  | `size_label` | string | Human-readable size (e.g. `100 GiB`, `N/A`) |
+  | `age_days` | integer | Days since resource became idle |
+  | `evidence` | array of strings | List of plain-English evidence items |
+  | `monthly_cost_usd` | number | Estimated monthly cost, rounded to 2 decimal places |
+  | `cost_is_estimate` | boolean | Always `true` |
+  | `exorcism_plan` | string | AWS CLI cleanup script (never executed by the scanner) |
+  | `coroner` | object or null | Present when `--coroner` is used; see R13 |
+
+- WHEN `--redact` is active (default) THEN `display_id` MUST NOT contain the raw AWS resource ID; it SHALL be a stable hash of that ID prefixed with the resource type short code (e.g. `vol-a1b2c3d4`).
+
+---
+
+## R11 – Cost estimation
+
+**US-11** As a user I want to see an estimated monthly cost for each zombie, so that I can prioritise which ones to clean up first.
+
+- WHEN computing cost THEN THE SYSTEM SHALL use prices from `scanner/zombiescope/prices/*.json` and never call a live pricing API.
+- WHEN a price table entry for a region is absent THEN THE SYSTEM SHALL fall back to the `us-east-1` price for the same resource type.
+- WHEN a cost function returns a value THEN THE SYSTEM SHALL ensure it is non-negative and rounded to 2 decimal places.
+- THE SYSTEM SHALL document the price table source URL and capture date inside each `prices/*.json` file.
+- WHEN displaying costs in the report THEN THE SYSTEM SHALL set `cost_is_estimate: true` on every finding.
+
+---
+
+## R12 – Exorcism plan
+
+**US-12** As a user I want a reviewable AWS CLI cleanup script for each zombie, so that I can safely clean up without having to look up the right commands.
+
+- WHEN creating an exorcism plan for a resource that holds data (EBS volume, EC2 instance with EBS, EBS snapshot) THEN THE SYSTEM SHALL prepend an AWS CLI snapshot or backup command to the plan before any delete command.
+- WHEN creating an exorcism plan THEN THE SYSTEM SHALL use only AWS CLI `describe`/`list`/`get`/`create-snapshot` commands plus the minimum delete/release/terminate command for the resource type.
+- THE SYSTEM SHALL NEVER include any command that calls a mutating AWS API other than the single cleanup action for the specific resource (create-snapshot before delete is the only permitted mutation reference in the plan text).
+- WHEN the exorcism plan is emitted in the report THEN THE SYSTEM SHALL include a comment `# REVIEW BEFORE RUNNING` at the top of the script.
+- WHEN generating the exorcism plan THEN THE SYSTEM SHALL substitute the sanitised `display_id`, not the raw ARN or resource ID.
+
+---
+
+## R13 – Rule-based coroner
+
+**US-13** As a user I want a plain-English explanation of why each zombie is dead and what risk I take deleting it, so that I can make an informed decision before running the cleanup script.
+
+- WHEN `--coroner` is passed THEN THE SYSTEM SHALL attach a `coroner` object to each finding containing:
+  - `cause_of_death`: one or two sentences derived from the finding's `detector_id`, `evidence`, and `age_days`.
+  - `risk`: one sentence describing data-loss or operational risk specific to the resource type.
+  - `check_first`: one bullet point per check the user should perform before deleting (e.g. check recent CloudWatch alarms, verify no AMI references).
+- WHEN producing coroner output THEN THE SYSTEM SHALL use only the sanitised finding fields; it MUST NOT receive or embed account IDs, ARNs, or raw resource IDs.
+- WHEN `--coroner` is not passed THEN `coroner` SHALL be `null` in every finding.
+
+---
+
+## R14 – Report output and schema validation
+
+**US-14** As a developer I want the scanner to validate its own output against the shared JSON schema before writing the file, so that the web app never receives a malformed report.
+
+- WHEN writing the report THEN THE SYSTEM SHALL validate the constructed report object against `schema/report.schema.json` using `jsonschema`.
+- WHEN validation fails THEN THE SYSTEM SHALL abort with a non-zero exit code and print the validation error to stderr; it MUST NOT write the invalid report file.
+- WHEN validation succeeds THEN THE SYSTEM SHALL write the report to the path specified by `--out`.
+- THE SYSTEM SHALL include `schema_version` in the report and in the schema; the scanner MUST refuse to write a report whose `schema_version` does not match the schema's `$id` version segment.
+
+---
+
+## R15 – Redaction / ID sanitisation
+
+**US-15** As a user I want resource IDs in the report to be hashed by default, so that I can share the report without exposing account-specific identifiers.
+
+- WHEN `--redact` is active (the default) THEN THE SYSTEM SHALL replace each raw AWS resource ID with a deterministic short hash: SHA-256 of the raw ID, truncated to 8 hex characters, prefixed with the resource type short code.
+- WHEN `--no-redact` is passed THEN THE SYSTEM SHALL use the raw AWS resource ID as `display_id`.
+- WHEN hashing THEN THE SYSTEM SHALL use the same salt-free hash for the same input so that the same resource always maps to the same `display_id` within a report and across repeated scans.
+
+---
+
+## R16 – Scan metadata
+
+**US-16** As a user I want the report to record when it was generated and which regions were scanned, so that I know how fresh the data is.
+
+- WHEN writing the report THEN THE SYSTEM SHALL include a top-level `meta` object with:
+  - `scanned_at`: ISO 8601 UTC timestamp of scan start.
+  - `scanner_version`: package version string.
+  - `regions_scanned`: list of region codes that completed successfully.
+  - `regions_skipped`: list of objects `{"region": str, "reason": str}` for regions that failed.
+  - `coroner_enabled`: boolean.
+  - `redacted`: boolean.
+- THE SYSTEM SHALL NEVER include the AWS account ID or any credential value in the metadata.
+
+---
+
+## R17 – Error handling per region
+
+**US-17** As a user I want a failed region to be recorded in the report rather than crashing the whole scan, so that I still get results for all healthy regions.
+
+- WHEN any AWS API call within a region raises an exception THEN THE SYSTEM SHALL catch it, log the region and reason to stderr, append a `regions_skipped` entry to the report metadata, and continue scanning other regions.
+- WHEN an `AccessDenied` or `AuthFailure` error occurs for a region THEN THE SYSTEM SHALL record `"reason": "access denied"` and continue.
+- WHEN an `EndpointResolutionError` or connection error occurs THEN THE SYSTEM SHALL record `"reason": "endpoint unreachable"` and continue.
+
+---
+
+## R18 – API throttle handling
+
+**US-18** As a user I want the scanner to handle AWS API throttling gracefully, so that it does not fail when the account has many resources.
+
+- WHEN a boto3 call raises a `ThrottlingException` or `RequestLimitExceeded` error THEN THE SYSTEM SHALL retry with exponential back-off (base 1 s, max 5 retries, cap 32 s) before recording the region as skipped.
+- WHEN scanning across regions THEN THE SYSTEM SHALL limit concurrent region goroutines to no more than 5 (using `concurrent.futures.ThreadPoolExecutor(max_workers=5)`).
+
+---
+
+## R19 – Credential handling
+
+**US-19** As a user I want the scanner to use my existing AWS credentials without any extra configuration, so that I do not have to copy secrets into a config file.
+
+- WHEN initialising boto3 clients THEN THE SYSTEM SHALL rely solely on the boto3 default credential chain (environment variables, `~/.aws/credentials`, instance profile, etc.) and MUST NOT accept credentials as CLI arguments or read them from any other source.
+- WHEN no credentials are found THEN THE SYSTEM SHALL exit with code 1 and print `"No AWS credentials found. Configure via environment variables or ~/.aws/credentials."` to stderr.
+
+---
+
+## R20 – Demo data
+
+**US-20** As a judge or evaluator I want to try the full experience without an AWS account, so that I can evaluate the product quickly.
+
+- THE SYSTEM SHALL ship a synthetic demo report at `web/public/demo/report.json` that contains at least one finding for each of the six detector types.
+- WHEN generating demo data THEN all resource IDs MUST follow the pattern `<type>-demo<4-digit-number>` (e.g. `vol-demo0001`).
+- WHEN generating demo data THEN the report MUST pass schema validation against `schema/report.schema.json`.
