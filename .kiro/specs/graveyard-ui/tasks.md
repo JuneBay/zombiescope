@@ -210,7 +210,8 @@ drive every data transformation and are covered by fast-check property-based tes
 - [ ] 13. Demo report integration and smoke tests
   - [ ] 13.1 Add or verify `web/public/demo/report.json` as a valid synthetic report (19 findings,
     fake IDs following `vol-demo0001` pattern); ensure "Load demo graveyard" fetches it.
-    - Modify `web/src/App.tsx` to call `fetch("/demo/report.json")` and pipe to `parseReport`.
+    - Modify `web/src/App.tsx` to call `fetch(`${import.meta.env.BASE_URL}demo/report.json`)` (never a
+      root-absolute `/demo/...` path, which breaks under the GitHub Pages sub-path) and pipe to `parseReport`.
     - _Satisfies: REQ-GU-002, REQ-GU-003_
   - [ ]* 13.2 Write integration smoke tests.
     - Load demo report through `parseReport`; assert `ok: true` and `findings.length === 19`.

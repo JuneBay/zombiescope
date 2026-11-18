@@ -21,7 +21,7 @@ Vitest + fast-check.
 | Property-based tests | [fast-check](https://fast-check.dev/) | Required by tech rules (Vitest + fast-check) |
 | Resurrect persistence | `localStorage` | Simple, browser-native, no server needed |
 | Sound effects | Web Audio API | Required by product rules (no pre-recorded audio) |
-| Routing | Hash-based (`/#/graveyard`) | No server needed; works from `file://` and CDN |
+| Routing | Hash-based (`/#/graveyard`) | No server needed; works on GitHub Pages sub-paths and any static host |
 | Styling | CSS Modules + CSS custom properties | Keeps theming variables in one place |
 
 ---
@@ -79,7 +79,7 @@ flowchart TD
     end
 
     FileDialog -->|raw File| FileAPI
-    DemoButton -->|fetch /demo/report.json| AjvValidate
+    DemoButton -->|fetch BASE_URL + demo/report.json| AjvValidate
     FileAPI -->|raw text| AjvValidate
     AjvValidate --> ParseResult
     ParseResult -->|valid Report| RootState

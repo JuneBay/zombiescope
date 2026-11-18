@@ -43,8 +43,10 @@ GitHub Pages, so that no server is needed and hosting is free.
    containing only HTML, CSS, JavaScript, and asset files.
 2. THE App SHALL accept a configurable `base` path at build time so that the deployment path on
    GitHub Pages can be changed without modifying source code.
-3. WHEN the static build is opened directly from the filesystem or served from a CDN, THE App SHALL
-   render correctly without contacting any backend server.
+3. WHEN the static build is served from GitHub Pages under a project sub-path (for example
+   `/<repo>/`) or from any static host, THE App SHALL render correctly without contacting any
+   backend server. Opening `index.html` directly from the filesystem is not supported, because
+   browsers block module scripts and `fetch` on `file://`.
 
 ---
 

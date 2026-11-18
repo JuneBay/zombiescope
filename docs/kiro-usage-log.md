@@ -19,3 +19,8 @@ Every implementation run below was executed by Kiro CLI 3.4.0 (Kiro Free plan), 
 2. Hand-written numbers are a risk. The fix was to make the spec require generated data and to add a property plus known-value tests.
 3. Cheaper models are fine for well-specified tasks, but their "done" claims must be checked; every review finding became a regression test.
 4. Spec mode costs more credits than a plain prompt (run 9 used sub-agents), and produced a more detailed task plan.
+
+## Human spec review before implementation (2026-11-19, no Kiro credits)
+The `graveyard-ui` spec was reviewed by hand before any code was generated. Two fixes:
+1. The demo report was loaded from a root-absolute path (`/demo/report.json`), which breaks when GitHub Pages serves the app under `/<repo>/`. The task now requires `import.meta.env.BASE_URL`.
+2. A requirement said the build must work when `index.html` is opened from the filesystem. Browsers block module scripts and `fetch` on `file://`, so the requirement was replaced with "works on GitHub Pages sub-paths and any static host".
