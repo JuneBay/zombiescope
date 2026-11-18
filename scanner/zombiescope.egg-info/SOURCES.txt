@@ -1,0 +1,11 @@
+pyproject.toml
+zombiescope/__init__.py
+zombiescope/cli.py
+zombiescope.egg-info/PKG-INFO
+zombiescope.egg-info/SOURCES.txt
+zombiescope.egg-info/dependency_links.txt
+zombiescope.egg-info/entry_points.txt
+zombiescope.egg-info/requires.txt
+zombiescope.egg-info/top_level.txt
+zombiescope/coroner/__init__.py
+zombiescope/detectors/__init__.py

@@ -6,15 +6,15 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ## Phase 1 – Foundations
 
-- [ ] **T01** – Create the Python package skeleton: `scanner/zombiescope/__init__.py`, `pyproject.toml` (or `setup.cfg`) declaring the `zombiescope` package and the `zombiescope` console script entry point pointing to `cli.py`. Add `pytest`, `hypothesis`, `boto3`, `moto[ec2,elbv2,cloudwatch]`, `jsonschema` to dev dependencies. *(R01)*
+- [x] **T01** – Create the Python package skeleton: `scanner/zombiescope/__init__.py`, `pyproject.toml` (or `setup.cfg`) declaring the `zombiescope` package and the `zombiescope` console script entry point pointing to `cli.py`. Add `pytest`, `hypothesis`, `boto3`, `moto[ec2,elbv2,cloudwatch]`, `jsonschema` to dev dependencies. *(R01)*
 
-- [ ] **T02** – Write `schema/report.schema.json` with the full JSON Schema (draft 2020-12) covering `schema_version`, `meta`, and `findings` as specified in `design.md` §3. Confirm the schema is valid JSON and contains no account-identifying fields. *(R14, R16)*
+- [x] **T02** – Write `schema/report.schema.json` with the full JSON Schema (draft 2020-12) covering `schema_version`, `meta`, and `findings` as specified in `design.md` §3. Confirm the schema is valid JSON and contains no account-identifying fields. *(R14, R16)*
 
-- [ ] **T03** – Write `scanner/zombiescope/redact.py` with `make_display_id(raw_id, prefix) -> str`. Write `tests/test_redact.py` with unit tests for determinism, output format, and the Hypothesis properties P04, P05, P06. *(R15)*
+- [x] **T03** – Write `scanner/zombiescope/redact.py` with `make_display_id(raw_id, prefix) -> str`. Write `tests/test_redact.py` with unit tests for determinism, output format, and the Hypothesis properties P04, P05, P06. *(R15)*
 
-- [ ] **T04** – Write `scanner/zombiescope/retry.py` with an exponential back-off decorator (parameters: base 1 s, max retries 5, cap 32 s) that retries on `ThrottlingException` and `RequestLimitExceeded`. Write a unit test that patches `time.sleep` and asserts correct retry counts and delays. *(R18)*
+- [x] **T04** – Write `scanner/zombiescope/retry.py` with an exponential back-off decorator (parameters: base 1 s, max retries 5, cap 32 s) that retries on `ThrottlingException` and `RequestLimitExceeded`. Write a unit test that patches `time.sleep` and asserts correct retry counts and delays. *(R18)*
 
-- [ ] **T05** – Write `scanner/zombiescope/detectors/base.py` defining the `Finding` dataclass and `BaseDetector` ABC exactly as specified in `design.md` §4. No tests needed beyond import smoke test. *(R10)*
+- [x] **T05** – Write `scanner/zombiescope/detectors/base.py` defining the `Finding` dataclass and `BaseDetector` ABC exactly as specified in `design.md` §4. No tests needed beyond import smoke test. *(R10)*
 
 ---
 

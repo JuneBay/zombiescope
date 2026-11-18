@@ -1,0 +1,134 @@
+"""
+Base classes for ZombieScope detectors.
+
+Every detector inherits from BaseDetector and must implement:
+  - detect(session, region) -> list[Finding]
+  - monthly_cost(...) -> float          (pure function, property-tested)
+  - exorcism(display_id, region, **kw) -> str  (never executed by scanner)
+
+The Finding dataclass mirrors the JSON schema Finding object 1-to-1.
+"""
+
+from __future__ import annotations
+
+import boto3
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass
+class Finding:
+    """A single zombie resource found during a region scan.
+
+    All fields map directly to the JSON schema Finding object.
+    ``cost_is_estimate`` is always ``True`` – the field exists so the report
+    is self-documenting without relying on out-of-band knowledge.
+    """
+
+    detector_id: str
+    """Unique detector identifier, e.g. 'ebs_unattached'."""
+
+    resource_type: str
+    """AWS CloudFormation resource type, e.g. 'AWS::EC2::Volume'."""
+
+    display_id: str
+    """Sanitised (hashed or raw) resource identifier shown to users."""
+
+    region: str
+    """AWS region code, e.g. 'us-east-1'."""
+
+    size_label: str
+    """Human-readable size, e.g. '100 GiB' or 'N/A'."""
+
+    age_days: int
+    """Days since resource became idle (must be ≥ 0)."""
+
+    evidence: list[str]
+    """Plain-English evidence items; at least one item required."""
+
+    monthly_cost_usd: float
+    """Estimated monthly cost in USD, rounded to 2 decimal places."""
+
+    cost_is_estimate: bool = True
+    """Always True – costs are estimates from static price tables."""
+
+    exorcism_plan: str = ""
+    """AWS CLI cleanup script. The scanner never executes this."""
+
+    coroner: dict[str, Any] | None = None
+    """Rule-based explanation; None unless --coroner was passed."""
+
+
+class BaseDetector(ABC):
+    """Abstract base class for all ZombieScope resource detectors.
+
+    Subclasses declare two class-level constants:
+
+    ``DETECTOR_ID``
+        A short snake_case identifier used as ``Finding.detector_id``,
+        e.g. ``"ebs_unattached"``.
+
+    ``RESOURCE_TYPE``
+        The AWS CloudFormation resource type string,
+        e.g. ``"AWS::EC2::Volume"``.
+    """
+
+    DETECTOR_ID: str
+    RESOURCE_TYPE: str
+
+    @abstractmethod
+    def detect(self, session: boto3.Session, region: str) -> list[Finding]:
+        """Scan *region* for zombie resources and return a list of findings.
+
+        Contract:
+        - Use only Describe/List/Get API operations.
+        - Skip resources tagged ``zombiescope:ignore=true``.
+        - On any API error, let the exception propagate; ``scan_region`` in
+          ``scan.py`` will catch it and record the region as skipped.
+
+        Args:
+            session: A boto3 Session scoped to this region.
+            region:  AWS region code, e.g. ``"us-east-1"``.
+
+        Returns:
+            A (possibly empty) list of :class:`Finding` objects.
+        """
+
+    @staticmethod
+    @abstractmethod
+    def monthly_cost(*args: Any, **kwargs: Any) -> float:
+        """Return the estimated monthly USD cost for a resource of this type.
+
+        Contract:
+        - Pure function: no side effects, no I/O.
+        - Non-negative: must return ≥ 0.
+        - Monotonic in size (where applicable).
+        - Region multiplier applied exactly once.
+        - Result rounded to 2 decimal places.
+
+        The signature varies per detector; see each subclass for details.
+        """
+
+    @staticmethod
+    @abstractmethod
+    def exorcism(display_id: str, region: str, **kwargs: Any) -> str:
+        """Return an AWS CLI cleanup script for this resource type.
+
+        The script is embedded in the report for the user to review and
+        run manually. The scanner itself never executes it.
+
+        Contract:
+        - First line must be ``# REVIEW BEFORE RUNNING``.
+        - Use only describe/list/get/create-snapshot commands plus the
+          minimum single delete/release/terminate command for the resource.
+        - Substitute ``display_id``, not the raw ARN or resource ID.
+
+        Args:
+            display_id: The sanitised resource identifier from the Finding.
+            region:     AWS region code.
+            **kwargs:   Detector-specific extras (e.g. ``cost``, ``volumes``).
+
+        Returns:
+            A multi-line bash/CLI script string.
+        """

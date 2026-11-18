@@ -1,0 +1,2 @@
+[console_scripts]
+zombiescope = zombiescope.cli:main
