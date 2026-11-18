@@ -61,40 +61,57 @@ def scan_region(
 
     Returns:
         A tuple (findings_list, skipped_entry or None).
-        - findings_list is a list of Finding objects.
+        - findings_list is a list of Finding objects (may be partial if some
+          detectors failed).
         - skipped_entry is None if scan succeeded, or a dict {"region": ..., "reason": ...}
-          if the region should be skipped due to an error.
+          if the entire region should be skipped due to a fatal error.
 
     Errors:
-        Any exception raised during detector execution is caught and converted
-        into a skipped_entry. The exception is logged and scanning continues.
+        Fatal errors (no credentials, endpoint unreachable) cause the entire
+        region to be skipped. Per-detector errors are logged and that detector
+        is skipped, but other detectors' findings are retained.
     """
     findings: list[Finding] = []
     skipped: dict[str, str] | None = None
 
-    try:
-        for detector in detectors:
+    for detector in detectors:
+        try:
             detector_findings = detector.detect(session, region)
             findings.extend(detector_findings)
-    except ClientError as exc:
-        code = exc.response.get("Error", {}).get("Code", "")
-        if code in ("AccessDenied", "AuthFailure"):
-            reason = "access denied"
-        else:
-            reason = f"ClientError: {code}"
-        skipped = {"region": region, "reason": reason}
-        logger.warning("Region %s skipped: %s", region, reason)
-    except EndpointResolutionError as exc:
-        reason = "endpoint unreachable"
-        skipped = {"region": region, "reason": reason}
-        logger.warning("Region %s skipped: %s", region, reason)
-    except NoCredentialsError as exc:
-        # Credentials missing entirely; propagate as fatal
-        raise
-    except Exception as exc:
-        reason = f"unexpected error: {type(exc).__name__}: {exc}"
-        skipped = {"region": region, "reason": reason}
-        logger.warning("Region %s skipped: %s", region, reason)
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code", "")
+            if code in ("AccessDenied", "AuthFailure"):
+                # Fatal: no access to this region at all
+                reason = "access denied"
+                skipped = {"region": region, "reason": reason}
+                logger.warning("Region %s skipped: %s", region, reason)
+                return findings, skipped
+            else:
+                # Non-fatal: just this detector failed; log and continue
+                logger.warning(
+                    "Region %s, detector %s skipped: ClientError %s",
+                    region,
+                    detector.DETECTOR_ID,
+                    code,
+                )
+        except EndpointResolutionError as exc:
+            # Fatal: region endpoint unreachable
+            reason = "endpoint unreachable"
+            skipped = {"region": region, "reason": reason}
+            logger.warning("Region %s skipped: %s", region, reason)
+            return findings, skipped
+        except NoCredentialsError as exc:
+            # Fatal: credentials completely missing; propagate as fatal
+            raise
+        except Exception as exc:
+            # Non-fatal: just this detector failed; log and continue
+            logger.warning(
+                "Region %s, detector %s skipped: %s: %s",
+                region,
+                detector.DETECTOR_ID,
+                type(exc).__name__,
+                exc,
+            )
 
     return findings, skipped
 

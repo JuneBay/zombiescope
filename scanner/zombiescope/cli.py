@@ -1,7 +1,61 @@
-"""ZombieScope CLI entry point (stub – implemented in T18)."""
+"""ZombieScope CLI entry point."""
 
 import argparse
+import logging
 import sys
+from pathlib import Path
+from typing import Any
+
+import boto3
+from botocore.exceptions import NoCredentialsError
+
+from zombiescope.detectors.ebs_unattached import EbsUnattachedDetector
+from zombiescope.detectors.elastic_ip import ElasticIpDetector
+from zombiescope.detectors.stopped_instance import StoppedInstanceDetector
+from zombiescope.detectors.orphan_snapshot import OrphanSnapshotDetector
+from zombiescope.detectors.load_balancer import LoadBalancerDetector
+from zombiescope.detectors.nat_gateway import NatGatewayDetector
+from zombiescope.scan import scan_all
+from zombiescope.report import ReportBuilder
+
+# Set up logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(levelname)s: %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+# All six detectors in order
+DETECTORS = [
+    EbsUnattachedDetector(),
+    ElasticIpDetector(),
+    StoppedInstanceDetector(),
+    OrphanSnapshotDetector(),
+    LoadBalancerDetector(),
+    NatGatewayDetector(),
+]
+
+
+def _discover_regions() -> list[str]:
+    """Discover all enabled regions using EC2 DescribeRegions.
+
+    Returns:
+        List of region codes that are enabled (opt-in-not-required or opted-in).
+    """
+    try:
+        ec2 = boto3.client("ec2", region_name="us-east-1")
+        response = ec2.describe_regions(
+            Filters=[
+                {
+                    "Name": "opt-in-status",
+                    "Values": ["opt-in-not-required", "opted-in"],
+                }
+            ]
+        )
+        return sorted([r["RegionName"] for r in response["Regions"]])
+    except Exception as exc:
+        logger.error(f"Failed to discover regions: {exc}")
+        raise
 
 
 def main() -> None:
@@ -54,10 +108,76 @@ def main() -> None:
 
 
 def _run_scan(args: argparse.Namespace) -> None:
-    """Orchestrate a scan run (full implementation in T18)."""
-    # Stub: will be wired up in T18 once scan.py and report.py exist.
-    print("scan command not yet fully implemented – see T18", file=sys.stderr)
-    sys.exit(1)
+    """Orchestrate a scan run per the design spec (R01, R02, R14, R16, R19)."""
+    try:
+        # Determine regions to scan
+        if args.regions.lower() == "all":
+            logger.info("Discovering enabled regions...")
+            regions = _discover_regions()
+        else:
+            regions = [r.strip() for r in args.regions.split(",")]
+        
+        logger.info(f"Scanning {len(regions)} region(s): {', '.join(regions)}")
+
+        # Run the scan
+        scan_result = scan_all(regions, DETECTORS)
+
+        # Optionally apply coroner
+        coroner = None
+        if args.coroner:
+            # T20: when implemented, import and initialize the coroner here
+            # For now, coroner is None and findings will have coroner=null
+            logger.info(
+                "--coroner requested but not yet implemented (see T20). "
+                "Proceeding without coroner."
+            )
+
+        # Build and validate report
+        builder = ReportBuilder(
+            findings=scan_result.findings,
+            regions_scanned=scan_result.regions_scanned,
+            regions_skipped=scan_result.regions_skipped,
+            coroner=coroner,
+            redacted=args.redact,
+        )
+        builder.validate()
+
+        # Write report
+        out_path = Path(args.out)
+        builder.write(out_path)
+
+        # Print summary to stdout (output file path is printed by builder.write)
+        print(f"Scan complete.", file=sys.stderr)
+        print(
+            f"  Zombies found: {len(scan_result.findings)}",
+            file=sys.stderr,
+        )
+        total_cost = sum(f.monthly_cost_usd for f in scan_result.findings)
+        print(
+            f"  Estimated monthly total: ${total_cost:.2f}",
+            file=sys.stderr,
+        )
+        print(
+            f"  Regions scanned: {len(scan_result.regions_scanned)}",
+            file=sys.stderr,
+        )
+        if scan_result.regions_skipped:
+            print(
+                f"  Regions skipped: {len(scan_result.regions_skipped)}",
+                file=sys.stderr,
+            )
+
+        sys.exit(0)
+
+    except NoCredentialsError:
+        print(
+            "No AWS credentials found. Configure via environment variables or ~/.aws/credentials.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    except Exception as exc:
+        logger.error(f"Fatal error: {exc}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

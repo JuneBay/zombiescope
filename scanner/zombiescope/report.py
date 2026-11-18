@@ -21,12 +21,12 @@ from zombiescope.detectors.base import Finding
 from . import __version__
 
 # Path to the shared schema
-_SCHEMA_PATH = Path(__file__).parent.parent.parent.parent / "schema" / "report.schema.json"
+_SCHEMA_PATH = Path(__file__).parent.parent.parent / "schema" / "report.schema.json"
 
 
 def _load_schema() -> dict[str, Any]:
     """Load and return the JSON schema."""
-    return json.loads(_SCHEMA_PATH.read_text())
+    return json.loads(_SCHEMA_PATH.read_text(encoding='utf-8'))
 
 
 def _validate_against_schema(report: dict[str, Any]) -> None:
