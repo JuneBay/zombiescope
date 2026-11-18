@@ -4,6 +4,10 @@ _driver/
 일정.md
 *.jsonl
 
+# price-refresh download cache
+scanner/tools/.cache/
+!scanner/tools/.cache/.gitkeep
+
 # python
 __pycache__/
 *.pyc

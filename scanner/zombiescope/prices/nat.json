@@ -1,23 +1,51 @@
 {
-  "source_url": "https://aws.amazon.com/vpc/pricing/",
+  "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json",
   "captured_date": "2026-11-18",
   "note": "Prices are estimates based on AWS on-demand public pricing. Verify current rates at the source URL before financial decisions. These are hourly rates only; actual costs include data processing charges.",
   "unit": "USD per hour",
   "fallback_region": "us-east-1",
   "regions": {
-    "us-east-1": { "per_hour": 0.045 },
-    "us-east-2": { "per_hour": 0.045 },
-    "us-west-1": { "per_hour": 0.045 },
-    "us-west-2": { "per_hour": 0.045 },
-    "eu-west-1": { "per_hour": 0.048 },
-    "eu-west-2": { "per_hour": 0.052 },
-    "eu-central-1": { "per_hour": 0.052 },
-    "ap-southeast-1": { "per_hour": 0.059 },
-    "ap-southeast-2": { "per_hour": 0.059 },
-    "ap-northeast-1": { "per_hour": 0.062 },
-    "ap-northeast-2": { "per_hour": 0.059 },
-    "ap-south-1": { "per_hour": 0.045 },
-    "sa-east-1": { "per_hour": 0.081 },
-    "ca-central-1": { "per_hour": 0.052 }
+    "us-east-1": {
+      "per_hour": 0.045
+    },
+    "us-east-2": {
+      "per_hour": 0.045
+    },
+    "us-west-1": {
+      "per_hour": 0.048
+    },
+    "us-west-2": {
+      "per_hour": 0.045
+    },
+    "eu-west-1": {
+      "per_hour": 0.048
+    },
+    "eu-west-2": {
+      "per_hour": 0.05
+    },
+    "eu-central-1": {
+      "per_hour": 0.052
+    },
+    "ap-southeast-1": {
+      "per_hour": 0.059
+    },
+    "ap-southeast-2": {
+      "per_hour": 0.059
+    },
+    "ap-northeast-1": {
+      "per_hour": 0.062
+    },
+    "ap-northeast-2": {
+      "per_hour": 0.059
+    },
+    "ap-south-1": {
+      "per_hour": 0.056
+    },
+    "sa-east-1": {
+      "per_hour": 0.093
+    },
+    "ca-central-1": {
+      "per_hour": 0.05
+    }
   }
 }

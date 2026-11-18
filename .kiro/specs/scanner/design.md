@@ -371,3 +371,50 @@ These properties are implemented in `tests/test_costs.py` using `hypothesis.stra
 | P08 | `monthly_cost` for EBS: `cost(0, type, region) == 0.0` | Fixed zero size, all volume types, all regions |
 | P09 | Exorcism plan always starts with `# REVIEW BEFORE RUNNING` | All detectors, any display_id, any region |
 | P10 | Report `age_days` is non-negative for any Finding produced by any detector against moto mocks | Integration: moto-mocked resources created at various timestamps |
+| P11 | Every price table file: all price values are `> 0` and every region contains every expected key | Load each `prices/*.json`; iterate regions and keys |
+
+---
+
+## 12. Price table generator (`tools/refresh_prices.py`)
+
+The generator lives at `scanner/tools/refresh_prices.py` and is **not** part of the installed package. It is a maintenance script run by developers when prices need to be refreshed.
+
+### How it works
+
+```
+refresh_prices.py
+    |
+    +-- for each (ServiceCode, region):
+    |       fetch https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/
+    |                   <ServiceCode>/current/<region>/index.json
+    |       cache to scanner/tools/.cache/<ServiceCode>/<region>.json
+    |
+    +-- parse products[] and terms[].OnDemand[]:
+    |       filter by productFamily, usagetype suffix, volumeApiName
+    |       extract USD price per unit from PriceDimensions[].pricePerUnit.USD
+    |
+    +-- overwrite scanner/zombiescope/prices/*.json
+            keeping structure: source_url, captured_date, unit, fallback_region, regions{}
+```
+
+### Service codes and filters
+
+| Output file | ServiceCode | Filter | Key extracted |
+|---|---|---|---|
+| `ebs.json` / `ec2.json` | `AmazonEC2` | `productFamily=Storage`, `volumeApiName` in (gp2, gp3, io1, io2, st1, sc1) | GiB-month price per type |
+| `ebs.json` / `ec2.json` | `AmazonEC2` | `productFamily=Storage Snapshot`, `usagetype` ends with `EBS:SnapshotUsage` | snapshot GiB-month price |
+| `eip.json` | `AmazonEC2` | `productFamily=IP Address`, `usagetype` ends with `ElasticIP:IdleAddress` | idle hour price |
+| `elb.json` | `AWSELB` | `productFamily=Load Balancer-Application`, `usagetype=LoadBalancerUsage`, `locationType=AWS Region` | ALB hour price |
+| `elb.json` | `AWSELB` | `productFamily=Load Balancer-Network`, `usagetype=LoadBalancerUsage`, `locationType=AWS Region` | NLB hour price |
+| `elb.json` | `AWSELB` | `productFamily=Load Balancer`, `usagetype=LoadBalancerUsage`, `locationType=AWS Region` | CLB hour price |
+| `nat.json` | `AmazonVPC` | `productFamily=NAT Gateway`, `usagetype` ends with `NatGateway-Hours` | NAT gateway hour price |
+
+### Caching
+
+Downloaded JSON files are cached at `scanner/tools/.cache/<ServiceCode>/<region>.json`. A cached file is used if it already exists; pass `--refresh` to force re-download. The `.cache/` directory is gitignored.
+
+### Output invariants (P11)
+
+After the generator runs, every `prices/*.json` must satisfy:
+- All price values are `> 0`.
+- Every region key contains all expected sub-keys for that file.

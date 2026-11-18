@@ -1,79 +1,79 @@
 {
-  "source_url": "https://aws.amazon.com/elasticloadbalancing/pricing/",
+  "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/us-east-1/index.json",
   "captured_date": "2026-11-18",
   "note": "Prices are estimates based on AWS on-demand public pricing. Verify current rates at the source URL before financial decisions. These are base hourly rates; actual costs include LCU/NLCU charges.",
   "unit": "USD per hour",
   "fallback_region": "us-east-1",
   "regions": {
     "us-east-1": {
-      "alb": 0.008,
-      "nlb": 0.008,
-      "clb": 0.028
+      "alb": 0.0225,
+      "nlb": 0.0225,
+      "clb": 0.025
     },
     "us-east-2": {
-      "alb": 0.008,
-      "nlb": 0.008,
-      "clb": 0.028
+      "alb": 0.0225,
+      "nlb": 0.0225,
+      "clb": 0.025
     },
     "us-west-1": {
-      "alb": 0.009,
-      "nlb": 0.009,
+      "alb": 0.0252,
+      "nlb": 0.0252,
       "clb": 0.028
     },
     "us-west-2": {
-      "alb": 0.008,
-      "nlb": 0.008,
-      "clb": 0.028
+      "alb": 0.0225,
+      "nlb": 0.0225,
+      "clb": 0.025
     },
     "eu-west-1": {
-      "alb": 0.009,
-      "nlb": 0.009,
-      "clb": 0.031
-    },
-    "eu-west-2": {
-      "alb": 0.0097,
-      "nlb": 0.0097,
-      "clb": 0.034
-    },
-    "eu-central-1": {
-      "alb": 0.0097,
-      "nlb": 0.0097,
-      "clb": 0.034
-    },
-    "ap-southeast-1": {
-      "alb": 0.009,
-      "nlb": 0.009,
-      "clb": 0.031
-    },
-    "ap-southeast-2": {
-      "alb": 0.009,
-      "nlb": 0.009,
-      "clb": 0.031
-    },
-    "ap-northeast-1": {
-      "alb": 0.0096,
-      "nlb": 0.0096,
-      "clb": 0.034
-    },
-    "ap-northeast-2": {
-      "alb": 0.0088,
-      "nlb": 0.0088,
-      "clb": 0.031
-    },
-    "ap-south-1": {
-      "alb": 0.0084,
-      "nlb": 0.0084,
+      "alb": 0.0252,
+      "nlb": 0.0252,
       "clb": 0.028
     },
+    "eu-west-2": {
+      "alb": 0.02646,
+      "nlb": 0.02646,
+      "clb": 0.0294
+    },
+    "eu-central-1": {
+      "alb": 0.027,
+      "nlb": 0.027,
+      "clb": 0.03
+    },
+    "ap-southeast-1": {
+      "alb": 0.0252,
+      "nlb": 0.0252,
+      "clb": 0.028
+    },
+    "ap-southeast-2": {
+      "alb": 0.0252,
+      "nlb": 0.0252,
+      "clb": 0.028
+    },
+    "ap-northeast-1": {
+      "alb": 0.0243,
+      "nlb": 0.0243,
+      "clb": 0.027
+    },
+    "ap-northeast-2": {
+      "alb": 0.0225,
+      "nlb": 0.0225,
+      "clb": 0.025
+    },
+    "ap-south-1": {
+      "alb": 0.0239,
+      "nlb": 0.0239,
+      "clb": 0.0266
+    },
     "sa-east-1": {
-      "alb": 0.0135,
-      "nlb": 0.0135,
-      "clb": 0.045
+      "alb": 0.034,
+      "nlb": 0.034,
+      "clb": 0.034
     },
     "ca-central-1": {
-      "alb": 0.0088,
-      "nlb": 0.0088,
-      "clb": 0.031
+      "alb": 0.02475,
+      "nlb": 0.02475,
+      "clb": 0.0275
     }
   }
 }
