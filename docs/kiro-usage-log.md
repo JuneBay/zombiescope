@@ -1,0 +1,21 @@
+# Kiro usage log (raw notes for the "How we used Kiro" write-up)
+
+Every implementation run below was executed by Kiro CLI 3.4.0 (Kiro Free plan), driven over ACP (Agent Client Protocol) from a small orchestration script. Credits are taken from the `credits` field Kiro reports at the end of each run.
+
+| # | Date | Kiro mode / model | What Kiro did | Credits | Result after independent review |
+|---|---|---|---|---|---|
+| 1 | 2026-11-18 | vibe / auto | Wrote the `scanner` spec (20 requirements, 10 properties, 25 tasks) from hand-written steering docs | 1.77 | Accepted |
+| 2 | 2026-11-18 | vibe / auto | Phase 1: package, report schema, redaction, retry, detector base | 2.93 | 24 tests pass |
+| 3 | 2026-11-18 | vibe / auto | Phases 2-3: price tables, six detectors with moto tests | 7.89 | 88 tests pass, but review found wrong ELB prices (LCU rate used as hourly rate) |
+| 4 | 2026-11-18 | vibe / auto | Added requirement + task T26 and built a generator that rebuilds every price table from the public AWS Price List Bulk API | 12.54 | 108 tests pass, ELB prices now match the price list |
+| 5 | 2026-11-18 | vibe / qwen3-coder-next | Phases 4-5: scan orchestration, report builder, CLI, read-only AST test | 3.10 | Review found T18 marked done while the CLI was still a stub, and one failing detector discarded a whole region |
+| 6 | 2026-11-18 | vibe / claude-haiku-4.5 | Fixed the CLI, isolated detector failures, added scan/report/CLI tests | 2.85 | 126 tests pass |
+| 7 | 2026-11-18 | vibe / claude-haiku-4.5 | T20-T25: rule-based coroner, integration test, demo report generator | 4.58 | 159 tests pass; review found empty exorcism plans in demo data and CLI coroner not wired |
+| 8 | 2026-11-18 | vibe / claude-haiku-4.5 | Fixed both, added tests that guard them | 2.14 | 163 tests pass |
+| 9 | 2026-11-18 | spec / auto | Wrote the `graveyard-ui` spec (20 requirements, 13 properties, 15 tasks) | 9.90 | Accepted |
+
+## Lessons so far
+1. Steering docs written first (product, tech, structure) kept every run inside the same rules: read-only AWS, provider-swappable AI adapter, no real account data.
+2. Hand-written numbers are a risk. The fix was to make the spec require generated data and to add a property plus known-value tests.
+3. Cheaper models are fine for well-specified tasks, but their "done" claims must be checked; every review finding became a regression test.
+4. Spec mode costs more credits than a plain prompt (run 9 used sub-agents), and produced a more detailed task plan.
