@@ -119,9 +119,9 @@ class TestDemoReport:
         assert "eu-west-1" in regions, "Demo report should include eu-west-1"
 
     def test_demo_report_has_multiple_regions(self, demo_report):
-        """Demo report spans at least 4 regions."""
+        """Demo report spans at least 5 regions."""
         regions = demo_report["meta"]["regions_scanned"]
-        assert len(regions) >= 4, f"Expected at least 4 regions, got {len(regions)}"
+        assert len(regions) >= 5, f"Expected at least 5 regions, got {len(regions)}"
 
     def test_demo_report_costs_are_positive(self, demo_report):
         """All findings have positive or zero monthly cost."""
@@ -193,3 +193,32 @@ class TestDemoReport:
         assert 50 < total < 500, (
             f"Total cost ${total:.2f} seems outside expected range ($50-$500)"
         )
+
+    def test_demo_report_exorcism_plans_not_empty(self, demo_report):
+        """All demo findings have non-empty exorcism_plan."""
+        for finding in demo_report["findings"]:
+            assert finding["exorcism_plan"], (
+                f"Finding {finding['display_id']} ({finding['detector_id']}) "
+                f"has empty exorcism_plan"
+            )
+
+    def test_demo_report_exorcism_plans_have_review_warning(self, demo_report):
+        """All exorcism plans start with the review warning."""
+        for finding in demo_report["findings"]:
+            plan = finding["exorcism_plan"]
+            assert plan.startswith("# REVIEW BEFORE RUNNING"), (
+                f"Finding {finding['display_id']} exorcism plan does not start "
+                f"with '# REVIEW BEFORE RUNNING'"
+            )
+
+    def test_demo_report_data_bearing_resources_have_snapshot_step(self, demo_report):
+        """Exorcism plans for EBS and stopped instances include snapshot step."""
+        data_bearing_detectors = {"ebs_unattached", "stopped_instance"}
+        
+        for finding in demo_report["findings"]:
+            if finding["detector_id"] in data_bearing_detectors:
+                plan = finding["exorcism_plan"]
+                assert "snapshot" in plan.lower(), (
+                    f"Finding {finding['display_id']} ({finding['detector_id']}) "
+                    f"is data-bearing but exorcism plan has no snapshot step"
+                )

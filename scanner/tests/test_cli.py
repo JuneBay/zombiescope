@@ -231,5 +231,54 @@ def test_cli_summary_output(capsys, monkeypatch):
         assert "Scan complete" in summary or "zombies found" in summary.lower()
 
 
+@mock_aws
+def test_cli_with_coroner(capsys, monkeypatch):
+    """CLI with --coroner: coroner is applied to all findings."""
+    ec2 = boto3.client("ec2", region_name="us-east-1")
+    
+    # Create resources
+    ec2.create_volume(Size=100, AvailabilityZone="us-east-1a")
+    ec2.allocate_address(Domain="vpc")
+    
+    with tempfile.TemporaryDirectory() as tmpdir:
+        report_path = Path(tmpdir) / "report.json"
+        
+        test_args = [
+            "zombiescope",
+            "scan",
+            "--regions",
+            "us-east-1",
+            "--out",
+            str(report_path),
+            "--coroner",
+        ]
+        
+        with monkeypatch.context() as m:
+            m.setattr("sys.argv", test_args)
+            try:
+                main()
+            except SystemExit as exc:
+                assert exc.code == 0
+        
+        report = json.loads(report_path.read_text())
+        
+        # Coroner should be enabled in metadata
+        assert report["meta"]["coroner_enabled"] is True
+        
+        # Every finding should have a non-null coroner object
+        for finding in report["findings"]:
+            assert finding["coroner"] is not None, (
+                f"Finding {finding['display_id']} has null coroner"
+            )
+            assert "cause_of_death" in finding["coroner"]
+            assert "risk" in finding["coroner"]
+            assert "check_first" in finding["coroner"]
+            
+            # cause_of_death should be non-empty
+            assert finding["coroner"]["cause_of_death"]
+            assert finding["coroner"]["risk"]
+            assert len(finding["coroner"]["check_first"]) > 0
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

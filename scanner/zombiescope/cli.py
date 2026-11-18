@@ -17,6 +17,7 @@ from zombiescope.detectors.load_balancer import LoadBalancerDetector
 from zombiescope.detectors.nat_gateway import NatGatewayDetector
 from zombiescope.scan import scan_all
 from zombiescope.report import ReportBuilder
+from zombiescope.coroner.rule_based import RuleBasedCoroner
 
 # Set up logging
 logging.basicConfig(
@@ -125,12 +126,8 @@ def _run_scan(args: argparse.Namespace) -> None:
         # Optionally apply coroner
         coroner = None
         if args.coroner:
-            # T20: when implemented, import and initialize the coroner here
-            # For now, coroner is None and findings will have coroner=null
-            logger.info(
-                "--coroner requested but not yet implemented (see T20). "
-                "Proceeding without coroner."
-            )
+            coroner = RuleBasedCoroner()
+            logger.info("Rule-based coroner enabled.")
 
         # Build and validate report
         builder = ReportBuilder(

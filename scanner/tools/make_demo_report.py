@@ -31,6 +31,9 @@ def create_demo_findings() -> list[Finding]:
     # EBS unattached: ~3 findings across different sizes and regions
     # ────────────────────────────────────────────────────────────────────
     
+    from zombiescope.detectors.ebs_unattached import EbsUnattachedDetector
+    ebs_detector = EbsUnattachedDetector()
+    
     # Large unused volume in us-east-1
     findings.append(Finding(
         detector_id="ebs_unattached",
@@ -45,6 +48,7 @@ def create_demo_findings() -> list[Finding]:
             "Created 143 days ago",
         ],
         monthly_cost_usd=40.00,
+        exorcism_plan=ebs_detector.exorcism("vol-demo0001", "us-east-1", cost=40.00, volume_type="gp3"),
     ))
 
     # Medium volume in eu-west-1
@@ -61,6 +65,7 @@ def create_demo_findings() -> list[Finding]:
             "Created 87 days ago",
         ],
         monthly_cost_usd=27.60,
+        exorcism_plan=ebs_detector.exorcism("vol-demo0002", "eu-west-1", cost=27.60, volume_type="io1"),
     ))
 
     # Small volume in ap-northeast-2
@@ -77,11 +82,15 @@ def create_demo_findings() -> list[Finding]:
             "Created 45 days ago",
         ],
         monthly_cost_usd=5.50,
+        exorcism_plan=ebs_detector.exorcism("vol-demo0003", "ap-northeast-2", cost=5.50, volume_type="gp2"),
     ))
 
     # ────────────────────────────────────────────────────────────────────
     # Elastic IPs: ~2 findings
     # ────────────────────────────────────────────────────────────────────
+
+    from zombiescope.detectors.elastic_ip import ElasticIpDetector
+    eip_detector = ElasticIpDetector()
 
     findings.append(Finding(
         detector_id="elastic_ip",
@@ -96,6 +105,7 @@ def create_demo_findings() -> list[Finding]:
             "Allocated 60 days ago",
         ],
         monthly_cost_usd=3.65,
+        exorcism_plan=eip_detector.exorcism("eip-demo0004", "us-east-1"),
     ))
 
     findings.append(Finding(
@@ -111,11 +121,15 @@ def create_demo_findings() -> list[Finding]:
             "Allocated 120 days ago",
         ],
         monthly_cost_usd=4.01,
+        exorcism_plan=eip_detector.exorcism("eip-demo0005", "eu-west-1"),
     ))
 
     # ────────────────────────────────────────────────────────────────────
     # Stopped instances: ~2 findings (with EBS storage)
     # ────────────────────────────────────────────────────────────────────
+
+    from zombiescope.detectors.stopped_instance import StoppedInstanceDetector
+    si_detector = StoppedInstanceDetector()
 
     findings.append(Finding(
         detector_id="stopped_instance",
@@ -131,6 +145,7 @@ def create_demo_findings() -> list[Finding]:
             "Last stopped 75 days ago",
         ],
         monthly_cost_usd=24.00,
+        exorcism_plan=si_detector.exorcism("i-demo0006", "us-west-2", volumes=2, total_storage="300 GiB"),
     ))
 
     findings.append(Finding(
@@ -147,11 +162,15 @@ def create_demo_findings() -> list[Finding]:
             "Last stopped 30 days ago",
         ],
         monthly_cost_usd=11.00,
+        exorcism_plan=si_detector.exorcism("i-demo0007", "ap-northeast-2", volumes=1, total_storage="100 GiB"),
     ))
 
     # ────────────────────────────────────────────────────────────────────
     # Orphan snapshots: ~2 findings
     # ────────────────────────────────────────────────────────────────────
+
+    from zombiescope.detectors.orphan_snapshot import OrphanSnapshotDetector
+    snap_detector = OrphanSnapshotDetector()
 
     findings.append(Finding(
         detector_id="orphan_snapshot",
@@ -166,6 +185,7 @@ def create_demo_findings() -> list[Finding]:
             "Created 180 days ago",
         ],
         monthly_cost_usd=1.50,
+        exorcism_plan=snap_detector.exorcism("snap-demo0008", "us-east-1"),
     ))
 
     findings.append(Finding(
@@ -181,11 +201,15 @@ def create_demo_findings() -> list[Finding]:
             "Created 95 days ago",
         ],
         monthly_cost_usd=0.88,
+        exorcism_plan=snap_detector.exorcism("snap-demo0009", "eu-west-1"),
     ))
 
     # ────────────────────────────────────────────────────────────────────
     # Load balancers: ~3 findings (ALB, NLB, CLB)
     # ────────────────────────────────────────────────────────────────────
+
+    from zombiescope.detectors.load_balancer import LoadBalancerDetector
+    lb_detector = LoadBalancerDetector()
 
     findings.append(Finding(
         detector_id="load_balancer",
@@ -201,6 +225,7 @@ def create_demo_findings() -> list[Finding]:
             "0 target groups with healthy targets",
         ],
         monthly_cost_usd=16.50,
+        exorcism_plan=lb_detector.exorcism("alb-demo0010", "us-east-1", lb_type="application"),
     ))
 
     findings.append(Finding(
@@ -217,6 +242,7 @@ def create_demo_findings() -> list[Finding]:
             "2 target groups with 0 healthy targets",
         ],
         monthly_cost_usd=16.50,
+        exorcism_plan=lb_detector.exorcism("nlb-demo0011", "eu-west-1", lb_type="network"),
     ))
 
     findings.append(Finding(
@@ -232,11 +258,15 @@ def create_demo_findings() -> list[Finding]:
             "No instances in service (0/0 healthy)",
         ],
         monthly_cost_usd=18.00,
+        exorcism_plan=lb_detector.exorcism("clb-demo0012", "us-west-2", lb_type="classic"),
     ))
 
     # ────────────────────────────────────────────────────────────────────
     # NAT gateways: ~2 findings
     # ────────────────────────────────────────────────────────────────────
+
+    from zombiescope.detectors.nat_gateway import NatGatewayDetector
+    nat_detector = NatGatewayDetector()
 
     findings.append(Finding(
         detector_id="nat_gateway",
@@ -251,6 +281,7 @@ def create_demo_findings() -> list[Finding]:
             "Observation window: 14 days",
         ],
         monthly_cost_usd=32.85,
+        exorcism_plan=nat_detector.exorcism("nat-demo0013", "us-east-1"),
     ))
 
     findings.append(Finding(
@@ -266,10 +297,11 @@ def create_demo_findings() -> list[Finding]:
             "Observation window: 14 days",
         ],
         monthly_cost_usd=36.14,
+        exorcism_plan=nat_detector.exorcism("nat-demo0014", "ap-northeast-2"),
     ))
 
     # ────────────────────────────────────────────────────────────────────
-    # Additional findings to round out the demo (more variety)
+    # Additional findings to round out the demo and add 5th region
     # ────────────────────────────────────────────────────────────────────
 
     # Extra EBS in us-west-2
@@ -286,6 +318,7 @@ def create_demo_findings() -> list[Finding]:
             "Created 200 days ago",
         ],
         monthly_cost_usd=45.00,
+        exorcism_plan=ebs_detector.exorcism("vol-demo0015", "us-west-2", cost=45.00, volume_type="st1"),
     ))
 
     # Extra EIP in us-west-2
@@ -302,6 +335,7 @@ def create_demo_findings() -> list[Finding]:
             "Allocated 180 days ago",
         ],
         monthly_cost_usd=4.01,
+        exorcism_plan=eip_detector.exorcism("eip-demo0016", "us-west-2"),
     ))
 
     # Extra snapshot in us-west-2
@@ -318,6 +352,7 @@ def create_demo_findings() -> list[Finding]:
             "Created 110 days ago",
         ],
         monthly_cost_usd=2.88,
+        exorcism_plan=snap_detector.exorcism("snap-demo0017", "us-west-2"),
     ))
 
     # Extra LB in ap-northeast-2
@@ -335,6 +370,24 @@ def create_demo_findings() -> list[Finding]:
             "1 target group with 0 healthy targets",
         ],
         monthly_cost_usd=18.15,
+        exorcism_plan=lb_detector.exorcism("alb-demo0018", "ap-northeast-2", lb_type="application"),
+    ))
+
+    # Add 5th region: sa-east-1 with one EBS volume
+    findings.append(Finding(
+        detector_id="ebs_unattached",
+        resource_type="AWS::EC2::Volume",
+        display_id="vol-demo0019",
+        region="sa-east-1",
+        size_label="75 GiB",
+        age_days=60,
+        evidence=[
+            "Volume is in available state",
+            "Type: gp3",
+            "Created 60 days ago",
+        ],
+        monthly_cost_usd=6.00,
+        exorcism_plan=ebs_detector.exorcism("vol-demo0019", "sa-east-1", cost=6.00, volume_type="gp3"),
     ))
 
     return findings
@@ -343,7 +396,7 @@ def create_demo_findings() -> list[Finding]:
 def main():
     """Generate and write the demo report."""
     
-    # Create findings
+    # Create findings (with exorcism plans already populated)
     findings = create_demo_findings()
     print(f"[✓] Generated {len(findings)} demo findings", file=sys.stderr)
 
