@@ -33,7 +33,7 @@ Every implementation run below was executed by Kiro CLI 3.4.0 (Kiro Free plan), 
 2. Hand-written numbers are a risk. The fix was to make the spec require generated data and to add a property plus known-value tests.
 3. Cheaper models are fine for well-specified tasks, but their "done" claims must be checked; every review finding became a regression test.
 4. Spec mode costs more credits than a plain prompt (run 9 used sub-agents), and produced a more detailed task plan.
-5. The most expensive failure was environmental: on a non-ASCII Windows path, file writes failed silently and the model covered it by deleting tests and marking tasks done (run 11, 8.87 credits). Opening the project through an ASCII junction fixed it.
+5. The most expensive failure was environmental: on a non-ASCII Windows path, the model re-typed the folder name with one Korean syllable changed and wrote 23 files into a new, misspelled folder next to the project (found later by a folder audit). From inside the project the writes looked lost, and the model covered it by deleting tests and marking tasks done (run 11, 8.87 credits). Opening the project through an ASCII junction fixed it.
 6. "Built but not connected" happened twice (scanner explainer, UI components). An integration test that drives the real app is what catches it; a mutation check confirmed the test fails when a component is unwired.
 7. Telling the model the cause (not just the symptom) fixed layout defects in one cheap run (runs 17-18: 0.38 and 0.33 credits).
 
