@@ -44,7 +44,7 @@ function textColour(selector: string): string {
   return m[1];
 }
 
-const stoneRules = ['.stone', '.fresh .stone', '.weathered .stone', '.mossy .stone', '.ancient .stone'];
+const stoneRules = ['.stone', '.fresh .stone', '.weathered .stone', '.mossy .stone', '.ancient .stone', '.ageUnknown .stone'];
 const epitaphTextRules = ['.stone', '.resourceType', '.displayId', '.region', '.cost'];
 
 describe('contrast (REQ-GU-051): epitaph text on stone gradients', () => {
@@ -193,4 +193,75 @@ describe('contrast (task 11.1): all text colours outside tombstones', () => {
       expect(contrast(hex, BG_HOVER), hex).toBeGreaterThanOrEqual(4.5);
     }
   });
+});
+
+// ---------------------------------------------------------------------------
+// Review 7, item 2: the notices panels are opaque, so the fixed moon behind
+// them cannot lower the contrast. Text is checked on the panel's own background.
+// ---------------------------------------------------------------------------
+const noticesCss = readFileSync(resolve(componentsDir, 'ReportNotices.module.css'), 'utf8').replace(
+  /\/\*[\s\S]*?\*\//g,
+  '',
+);
+
+function noticesRule(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp(`(?:^|[}])\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(noticesCss);
+  if (!m) throw new Error(`rule not found in ReportNotices.module.css: ${selector}`);
+  return m[1];
+}
+
+/** The rule's background as an opaque hex colour; fails on any transparency. */
+function opaqueBackground(selector: string): string {
+  const body = noticesRule(selector);
+  const decl = /(?:^|[;\s])background(?:-color)?:\s*([^;]+);/.exec(body);
+  if (!decl) throw new Error(`${selector} has no background`);
+  return parseOpaqueColour(selector, decl[1]);
+}
+
+function parseOpaqueColour(selector: string, raw: string): string {
+  const value = raw.trim().toLowerCase();
+  const hex = /^#([0-9a-f]{6}|[0-9a-f]{3})$/.exec(value);
+  if (hex) return value;
+  const rgba = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([0-9.]+%?))?\s*\)$/.exec(value);
+  if (!rgba) throw new Error(`${selector}: background ${value} is not a plain colour`);
+  const alpha = rgba[4] === undefined ? 1 : rgba[4].endsWith('%') ? Number(rgba[4].slice(0, -1)) / 100 : Number(rgba[4]);
+  if (alpha !== 1) throw new Error(`${selector}: background ${value} is transparent (alpha ${alpha})`);
+  return '#' + [rgba[1], rgba[2], rgba[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('');
+}
+
+describe('contrast (review 7, item 2): scan notices on their own opaque panel', () => {
+  it('.warning and .info have an opaque background (alpha 1)', () => {
+    expect(() => opaqueBackground('.warning')).not.toThrow();
+    expect(() => opaqueBackground('.info')).not.toThrow();
+  });
+
+  it('the opacity check rejects see-through and non-colour backgrounds', () => {
+    expect(() => parseOpaqueColour('.old', 'rgba(255, 193, 7, 0.08)')).toThrow(/transparent/);
+    expect(() => parseOpaqueColour('.x', 'transparent')).toThrow();
+    expect(() => parseOpaqueColour('.x', '#1f1c1280')).toThrow();
+    expect(parseOpaqueColour('.x', 'rgb(31, 28, 18)')).toBe('#1f1c12');
+    expect(parseOpaqueColour('.x', 'rgba(31, 28, 18, 1)')).toBe('#1f1c12');
+  });
+
+  it('.warning keeps its amber left border', () => {
+    const body = noticesRule('.warning');
+    expect(body).toMatch(/border:\s*1px solid #ffc107/);
+    expect(body).toMatch(/border-left-width:\s*6px/);
+  });
+
+  const pairs: Array<[string, string]> = [
+    ['.title', '.warning'],
+    ['.text', '.warning'],
+    ['.list', '.warning'],
+    ['.info', '.info'],
+  ];
+  for (const [text, panel] of pairs) {
+    it(`${text} is >= 4.5:1 on the ${panel} background`, () => {
+      const fg = /(?:^|[;\s])color:\s*(#[0-9a-fA-F]{3,6})\s*;/.exec(noticesRule(text));
+      expect(fg, `${text} has no hex colour`).not.toBeNull();
+      const bg = opaqueBackground(panel);
+      expect(contrast(fg![1], bg), `${text} ${fg![1]} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });

@@ -45,6 +45,22 @@ def _get_lb_rate(lb_type: str, region: str) -> tuple[float, bool]:
     return rate, fallback
 
 
+_STATIC_ACTION_TYPES = ("redirect", "fixed-response")
+
+
+def _target_in_use(health: dict[str, Any]) -> bool:
+    """True if a registered target counts as in use.
+
+    Besides "healthy", a target whose health check is disabled reports State
+    "unavailable" with Reason "Target.HealthCheckDisabled". That is the default
+    for Lambda target groups, so it must not count as idle.
+    """
+    state = health.get("State")
+    if state == "healthy":
+        return True
+    return state == "unavailable" and health.get("Reason") == "Target.HealthCheckDisabled"
+
+
 class LoadBalancerDetector(BaseDetector):
     """Detects load balancers (ALB/NLB/CLB) with no healthy targets."""
 
@@ -75,6 +91,12 @@ class LoadBalancerDetector(BaseDetector):
                 lb_arn: str = lb["LoadBalancerArn"]
                 lb_name: str = lb["LoadBalancerName"]
                 lb_type_raw: str = lb.get("Type", "application").lower()
+                if lb_type_raw == "gateway":
+                    # No Gateway Load Balancer rate in the price table, so
+                    # these are not reported (pricing them as NLB would be wrong).
+                    continue
+                if lb.get("State", {}).get("Code") == "provisioning":
+                    continue  # Not ready yet; too new to judge.
                 lb_type = "alb" if lb_type_raw == "application" else "nlb"
 
                 # Check tags for ignore flag. A failed lookup must not turn an
@@ -104,27 +126,27 @@ class LoadBalancerDetector(BaseDetector):
                     tg_arn = tg["TargetGroupArn"]
                     health_resp = aws_call(elbv2.describe_target_health, TargetGroupArn=tg_arn)
                     for desc in health_resp.get("TargetHealthDescriptions", []):
-                        if desc.get("TargetHealth", {}).get("State") == "healthy":
+                        if _target_in_use(desc.get("TargetHealth", {})):
                             total_healthy += 1
 
                 if total_healthy > 0:
                     continue  # Has healthy targets; not a zombie.
 
+                # An ALB with no target groups may still answer requests with
+                # redirect or fixed-response actions. Failures here propagate.
+                if (
+                    num_tgs == 0
+                    and lb_type == "alb"
+                    and self._serves_redirect_or_fixed_response(elbv2, lb_arn)
+                ):
+                    continue
+
                 monthly = self.monthly_cost(lb_type, region)
-                _, used_fallback = _get_lb_rate(lb_type, region)
                 display_id = resolve_display_id(lb_arn, lb_type, redact)
 
-                evidence = [
-                    f"Load balancer type: {lb_type.upper()}",
-                    f"Target groups: {num_tgs}",
-                    f"Healthy targets: 0",
-                    f"Load balancer state: {lb.get('State', {}).get('Code', 'unknown')}",
-                ]
-                if used_fallback:
-                    evidence.append(
-                        f"Note: price used us-east-1 fallback rate "
-                        f"(region '{region}' not in price table)"
-                    )
+                evidence = self.build_elbv2_evidence(
+                    region, lb_type, num_tgs, lb.get("State", {}).get("Code", "unknown")
+                )
 
                 findings.append(
                     Finding(
@@ -151,6 +173,29 @@ class LoadBalancerDetector(BaseDetector):
                 )
 
         return findings
+
+    @staticmethod
+    def _serves_redirect_or_fixed_response(elbv2: Any, lb_arn: str) -> bool:
+        """True if any listener default action or rule action is a redirect
+        or fixed-response. Errors propagate (no false zombie)."""
+        listeners: list[dict[str, Any]] = []
+        for page in paginate_all(
+            elbv2.get_paginator("describe_listeners"), LoadBalancerArn=lb_arn
+        ):
+            listeners.extend(page.get("Listeners", []))
+        for listener in listeners:
+            for action in listener.get("DefaultActions", []):
+                if action.get("Type") in _STATIC_ACTION_TYPES:
+                    return True
+            for page in paginate_all(
+                elbv2.get_paginator("describe_rules"),
+                ListenerArn=listener["ListenerArn"],
+            ):
+                for rule in page.get("Rules", []):
+                    for action in rule.get("Actions", []):
+                        if action.get("Type") in _STATIC_ACTION_TYPES:
+                            return True
+        return False
 
     # ---- CLB (classic) -------------------------------------------------------
 
@@ -189,7 +234,6 @@ class LoadBalancerDetector(BaseDetector):
                     continue  # Has healthy instances; not a zombie.
 
                 monthly = self.monthly_cost("clb", region)
-                _, used_fallback = _get_lb_rate("clb", region)
                 # Classic LB names are only unique per region, so the region is
                 # part of the display id (hashed when redacting).
                 if redact:
@@ -199,16 +243,7 @@ class LoadBalancerDetector(BaseDetector):
                     display_id = f"{lb_name}@{region}"
                     cmd_name = lb_name
 
-                evidence = [
-                    f"Load balancer type: CLB (Classic)",
-                    f"Registered instances: {num_registered}",
-                    f"Healthy instances (InService): 0",
-                ]
-                if used_fallback:
-                    evidence.append(
-                        f"Note: price used us-east-1 fallback rate "
-                        f"(region '{region}' not in price table)"
-                    )
+                evidence = self.build_clb_evidence(region, num_registered)
 
                 findings.append(
                     Finding(
@@ -236,6 +271,41 @@ class LoadBalancerDetector(BaseDetector):
                 )
 
         return findings
+
+    # -- evidence ------------------------------------------------------------
+
+    @staticmethod
+    def _fallback_note(lb_type: str, region: str) -> list[str]:
+        _, used_fallback = _get_lb_rate(lb_type, region)
+        if not used_fallback:
+            return []
+        return [
+            f"Note: price used us-east-1 fallback rate "
+            f"(region '{region}' not in price table)"
+        ]
+
+    @staticmethod
+    def build_elbv2_evidence(
+        region: str, lb_type: str, num_tgs: int, state: str
+    ) -> list[str]:
+        """Evidence lines for an idle ALB/NLB (also used by the demo)."""
+        return [
+            f"Load balancer type: {lb_type.upper()}",
+            f"Target groups: {num_tgs}",
+            "Healthy targets: 0",
+            f"Load balancer state: {state}",
+            *LoadBalancerDetector._fallback_note(lb_type, region),
+        ]
+
+    @staticmethod
+    def build_clb_evidence(region: str, num_registered: int) -> list[str]:
+        """Evidence lines for an idle Classic load balancer (also used by the demo)."""
+        return [
+            "Load balancer type: CLB (Classic)",
+            f"Registered instances: {num_registered}",
+            "Healthy instances (InService): 0",
+            *LoadBalancerDetector._fallback_note("clb", region),
+        ]
 
     # -- monthly_cost --------------------------------------------------------
 
@@ -265,13 +335,15 @@ class LoadBalancerDetector(BaseDetector):
             cmd = (
                 f"aws elbv2 delete-load-balancer \\\n"
                 f"  --load-balancer-arn {display_id} \\\n"
-                f"  --region {region}"
+                f"  --region {region} \\\n"
+                f"  --no-cli-pager"
             )
         else:
             cmd = (
                 f"aws elb delete-load-balancer \\\n"
                 f"  --load-balancer-name {resource_name or display_id} \\\n"
-                f"  --region {region}"
+                f"  --region {region} \\\n"
+                f"  --no-cli-pager"
             )
 
         return (

@@ -306,6 +306,21 @@ def test_detector_reads_delete_on_termination_false() -> None:
     assert f"Estimated monthly savings: ${finding.monthly_cost_usd:.2f}" in finding.exorcism_plan
 
 
+def _demo_inventory_volume_ids(instance_id: str) -> list[str]:
+    """Volume ids of a demo stopped instance, from make_demo_report.STOPPED_INSTANCES."""
+    import importlib.util
+
+    tools = REPO / "scanner" / "tools" / "make_demo_report.py"
+    spec = importlib.util.spec_from_file_location("make_demo_report_r6", tools)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for iid, _region, _age, volumes in mod.STOPPED_INSTANCES:
+        if iid == instance_id:
+            return [vid for vid, _sz, _vt, _dot in volumes]
+    return []
+
+
 def test_demo_stopped_instances_snapshot_every_volume_before_destructive_commands() -> None:
     demo = json.loads((REPO / "web/public/demo/report.json").read_text(encoding="utf-8"))
     stopped = [f for f in demo["findings"] if f["detector_id"] == "stopped_instance"]
@@ -313,7 +328,9 @@ def test_demo_stopped_instances_snapshot_every_volume_before_destructive_command
     saw_kept = False
     for f in stopped:
         plan = f["exorcism_plan"]
-        vols = [m for e in f["evidence"] for m in re.findall(r"^Volume (vol-\S+):", e)]
+        # The scanner writes no per-volume evidence lines (review 7, item 12),
+        # so the volume ids come from the demo generator's inventory.
+        vols = _demo_inventory_volume_ids(f["display_id"])
         assert vols
         destructive = [
             plan.index(c) for c in ("terminate-instances", "delete-volume") if c in plan

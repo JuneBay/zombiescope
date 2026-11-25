@@ -51,6 +51,27 @@ def type_rate_missing_note(region: str, volume_type: str) -> str | None:
     return f"Note: rate for {volume_type} not in table; gp3 rate used"
 
 
+PROVISIONED_PERF_NOTE = "Note: provisioned IOPS/throughput charges are not included"
+
+
+def provisioned_perf_note(
+    volume_type: str, iops: int | None, throughput: int | None
+) -> str | None:
+    """Return an evidence line when the estimate leaves out performance charges.
+
+    The estimate prices storage only. io1/io2 always carry provisioned IOPS,
+    and gp3 is billed extra above 3000 IOPS or 125 MiB/s.
+    """
+    if volume_type in ("io1", "io2"):
+        return PROVISIONED_PERF_NOTE
+    if volume_type == "gp3" and (
+        (iops is not None and iops > 3000)
+        or (throughput is not None and throughput > 125)
+    ):
+        return PROVISIONED_PERF_NOTE
+    return None
+
+
 class EbsUnattachedDetector(BaseDetector):
     """Detects EBS volumes in `available` (unattached) state."""
 
@@ -86,23 +107,16 @@ class EbsUnattachedDetector(BaseDetector):
                     create_time = create_time.replace(tzinfo=timezone.utc)
 
                 age_days = max(0, (now - create_time).days)
-                cost, used_fallback = _get_rate(region, vol_type)
                 monthly = self.monthly_cost(size_gib, vol_type, region)
 
-                evidence = [
-                    f"Volume state: available (not attached to any instance)",
-                    f"Volume type: {vol_type}",
-                    f"Size: {size_gib} GiB",
-                    f"Age: {age_days} days since creation",
-                ]
-                if used_fallback:
-                    evidence.append(
-                        f"Note: price used us-east-1 fallback rate "
-                        f"(region '{region}' not in price table)"
-                    )
-                type_note = type_rate_missing_note(region, vol_type)
-                if type_note:
-                    evidence.append(type_note)
+                evidence = self.build_evidence(
+                    region,
+                    vol_type,
+                    size_gib,
+                    age_days,
+                    iops=vol.get("Iops"),
+                    throughput=vol.get("Throughput"),
+                )
 
                 display_id = resolve_display_id(raw_id, "vol", redact)
 
@@ -127,6 +141,38 @@ class EbsUnattachedDetector(BaseDetector):
                 )
 
         return findings
+
+    # -- evidence ------------------------------------------------------------
+
+    @staticmethod
+    def build_evidence(
+        region: str,
+        vol_type: str,
+        size_gib: int,
+        age_days: int,
+        *,
+        iops: int | None = None,
+        throughput: int | None = None,
+    ) -> list[str]:
+        """Evidence lines for an unattached volume (also used by the demo)."""
+        evidence = [
+            "Volume state: available (not attached to any instance)",
+            f"Volume type: {vol_type}",
+            f"Size: {size_gib} GiB",
+            f"Age: {age_days} days since creation",
+        ]
+        if region not in _REGIONS:
+            evidence.append(
+                f"Note: price used us-east-1 fallback rate "
+                f"(region '{region}' not in price table)"
+            )
+        type_note = type_rate_missing_note(region, vol_type)
+        if type_note:
+            evidence.append(type_note)
+        perf_note = provisioned_perf_note(vol_type, iops, throughput)
+        if perf_note:
+            evidence.append(perf_note)
+        return evidence
 
     # -- monthly_cost --------------------------------------------------------
 
@@ -159,20 +205,23 @@ set -euo pipefail
 # Zombie: Unattached EBS Volume (Tombstone)
 # Estimated monthly savings: ${cost:.2f}
 
-# Step 1 – create a final snapshot before deleting (data safety)
+# Step 1 - create a final snapshot before deleting (data safety)
 SNAPSHOT_ID=$(aws ec2 create-snapshot \\
   --volume-id {display_id} \\
   --description "ZombieScope pre-delete backup" \\
   --region {region} \\
+  --no-cli-pager \\
   --query SnapshotId --output text)
 
-# Step 2 – wait until the snapshot is complete
+# Step 2 - wait until the snapshot is complete
 aws ec2 wait snapshot-completed \\
   --snapshot-ids "$SNAPSHOT_ID" \\
-  --region {region}
+  --region {region} \\
+  --no-cli-pager
 
-# Step 3 – delete the volume
+# Step 3 - delete the volume
 aws ec2 delete-volume \\
   --volume-id {display_id} \\
-  --region {region}
+  --region {region} \\
+  --no-cli-pager
 """

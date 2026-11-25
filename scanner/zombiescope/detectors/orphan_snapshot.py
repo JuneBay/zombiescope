@@ -35,6 +35,11 @@ _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 
 _ORPHAN_AGE_THRESHOLD_DAYS = 90
 
+SNAPSHOT_COST_NOTE = (
+    "Note: estimate uses the full source volume size; AWS bills only the "
+    "blocks stored, so the real cost may be lower"
+)
+
 
 def _get_snapshot_rate(region: str) -> tuple[float, bool]:
     region_data = _REGIONS.get(region)
@@ -126,7 +131,6 @@ class OrphanSnapshotDetector(BaseDetector):
                     continue  # Still referenced by an AMI.
 
                 monthly = self.monthly_cost(size_gib, region)
-                _, used_fallback = _get_snapshot_rate(region)
 
                 display_id = resolve_display_id(snap_id, "snap", redact)
                 source_display = (
@@ -135,17 +139,7 @@ class OrphanSnapshotDetector(BaseDetector):
                     else "unknown"
                 )
 
-                evidence = [
-                    f"Snapshot age: {age_days} days",
-                    f"Size: {size_gib} GiB",
-                    f"Source volume: {source_display} (no longer exists)",
-                    f"Not referenced by any AMI",
-                ]
-                if used_fallback:
-                    evidence.append(
-                        f"Note: price used us-east-1 fallback rate "
-                        f"(region '{region}' not in price table)"
-                    )
+                evidence = self.build_evidence(region, age_days, size_gib, source_display)
 
                 findings.append(
                     Finding(
@@ -165,6 +159,28 @@ class OrphanSnapshotDetector(BaseDetector):
                 )
 
         return findings
+
+    # -- evidence ------------------------------------------------------------
+
+    @staticmethod
+    def build_evidence(
+        region: str, age_days: int, size_gib: int, source_display: str
+    ) -> list[str]:
+        """Evidence lines for an orphan snapshot (also used by the demo)."""
+        _, used_fallback = _get_snapshot_rate(region)
+        evidence = [
+            f"Snapshot age: {age_days} days",
+            f"Size: {size_gib} GiB",
+            f"Source volume: {source_display} (no longer exists)",
+            "Not referenced by any AMI",
+            SNAPSHOT_COST_NOTE,
+        ]
+        if used_fallback:
+            evidence.append(
+                f"Note: price used us-east-1 fallback rate "
+                f"(region '{region}' not in price table)"
+            )
+        return evidence
 
     # -- monthly_cost --------------------------------------------------------
 
@@ -194,11 +210,12 @@ class OrphanSnapshotDetector(BaseDetector):
 set -euo pipefail
 # Zombie: Orphaned EBS Snapshot (Tombstone)
 # Estimated monthly savings: ${cost:.2f}
-# Note: the snapshot IS the backup – no prior snapshot step is needed.
+# Note: the snapshot IS the backup - no prior snapshot step is needed.
 # Verify there are no AMI dependencies before deleting.
 
 # Delete the orphaned snapshot
 aws ec2 delete-snapshot \\
   --snapshot-id {display_id} \\
-  --region {region}
+  --region {region} \\
+  --no-cli-pager
 """

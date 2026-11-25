@@ -85,10 +85,12 @@ class BaseDetector(ABC):
         - Use only Describe/List/Get API operations.
         - Skip resources tagged ``zombiescope:ignore=true``.
         - On an API error, let the exception propagate. ``scan_region`` in
-          ``scan.py`` catches it: only access-denied, authentication, opt-in,
-          throttling-after-retries and unreachable-endpoint errors record the
-          region as skipped; any other error drops this detector only and is
-          listed in the report's ``meta.detectors_failed``.
+          ``scan.py`` catches it. A denied or throttled check only drops this
+          detector: it is listed in the report's ``meta.detectors_failed`` and
+          the other detectors' findings are kept. The region is recorded as
+          skipped only when it cannot be read at all (authentication failure,
+          opt-in required, unreachable endpoint) or when every check in it is
+          denied or throttled. Any other error also drops this detector only.
 
         Args:
             session: A boto3 Session scoped to this region.

@@ -64,11 +64,11 @@ STOPPED_INSTANCES = [
     ("i-demo0007", "ap-northeast-2", 30, [("vol-demo0022", 100, "gp2", True)]),
 ]
 
-# (display_id, region, size_gib, age_days)
+# (display_id, region, size_gib, age_days, source_volume_id)
 SNAPSHOTS = [
-    ("snap-demo0008", "us-east-1", 150, 180),
-    ("snap-demo0009", "eu-west-1", 8, 95),
-    ("snap-demo0017", "us-west-2", 250, 110),
+    ("snap-demo0008", "us-east-1", 150, 180, "vol-demo0031"),
+    ("snap-demo0009", "eu-west-1", 8, 95, "vol-demo0032"),
+    ("snap-demo0017", "us-west-2", 250, 110, "vol-demo0033"),
 ]
 
 # (display_id, region, lb_type, target_groups). age_days is 0 as in the real detector.
@@ -97,12 +97,7 @@ def _ebs_findings() -> list[Finding]:
             region=region,
             size_label=f"{size} GiB",
             age_days=age,
-            evidence=[
-                "Volume state: available (not attached to any instance)",
-                f"Volume type: {vtype}",
-                f"Size: {size} GiB",
-                f"Age: {age} days since creation",
-            ],
+            evidence=EbsUnattachedDetector.build_evidence(region, vtype, size, age),
             monthly_cost_usd=cost,
             exorcism_plan=EbsUnattachedDetector.exorcism(
                 vid, region, cost=cost, volume_type=vtype
@@ -122,10 +117,9 @@ def _eip_findings() -> list[Finding]:
             region=region,
             size_label="N/A",
             age_days=0,  # DescribeAddresses gives no age, as in the real detector.
-            evidence=[
-                "Elastic IP not associated with any resource",
-                "Domain: vpc",
-            ],
+            evidence=ElasticIpDetector.build_evidence(
+                region, eid, f"203.0.113.{int(eid[-2:])}", "vpc"
+            ),
             monthly_cost_usd=cost,
             exorcism_plan=ElasticIpDetector.exorcism(eid, region, cost=cost),
         ))
@@ -148,21 +142,9 @@ def _stopped_instance_findings() -> list[Finding]:
             region=region,
             size_label=f"{total} GiB",
             age_days=age,
-            evidence=[
-                "Instance state: stopped",
-                f"Attached EBS volumes: {len(volumes)}",
-                *(f"Volume {vid}: {sz} GiB {vt}" for vid, sz, vt, _ in volumes),
-                f"Total attached storage: {total} GiB",
-                f"Age: {age} days since stopped",
-                *(
-                    [
-                        "Volumes kept by AWS after termination "
-                        f"(DeleteOnTermination=false): {len(kept_ids)}"
-                    ]
-                    if kept_ids
-                    else []
-                ),
-            ],
+            evidence=StoppedInstanceDetector.build_evidence(
+                region, sizes, types, age, True, len(kept_ids)
+            ),
             monthly_cost_usd=cost,
             exorcism_plan=StoppedInstanceDetector.exorcism(
                 iid,
@@ -178,7 +160,7 @@ def _stopped_instance_findings() -> list[Finding]:
 
 def _snapshot_findings() -> list[Finding]:
     out = []
-    for sid, region, size, age in SNAPSHOTS:
+    for sid, region, size, age, source in SNAPSHOTS:
         cost = OrphanSnapshotDetector.monthly_cost(size, region)
         out.append(Finding(
             detector_id=OrphanSnapshotDetector.DETECTOR_ID,
@@ -187,12 +169,7 @@ def _snapshot_findings() -> list[Finding]:
             region=region,
             size_label=f"{size} GiB",
             age_days=age,
-            evidence=[
-                f"Snapshot age: {age} days",
-                f"Size: {size} GiB",
-                "Source volume: no longer exists",
-                "Not referenced by any AMI",
-            ],
+            evidence=OrphanSnapshotDetector.build_evidence(region, age, size, source),
             monthly_cost_usd=cost,
             exorcism_plan=OrphanSnapshotDetector.exorcism(sid, region, cost=cost),
         ))
@@ -205,18 +182,11 @@ def _load_balancer_findings() -> list[Finding]:
         cost = LoadBalancerDetector.monthly_cost(lb_type, region)
         is_classic = lb_type == "clb"
         if is_classic:
-            evidence = [
-                "Load balancer type: CLB (Classic)",
-                "Registered instances: 0",
-                "Healthy instances (InService): 0",
-            ]
+            evidence = LoadBalancerDetector.build_clb_evidence(region, 0)
         else:
-            evidence = [
-                f"Load balancer type: {lb_type.upper()}",
-                f"Target groups: {tgs}",
-                "Healthy targets: 0",
-                "Load balancer state: active",
-            ]
+            evidence = LoadBalancerDetector.build_elbv2_evidence(
+                region, lb_type, tgs, "active"
+            )
         out.append(Finding(
             detector_id=LoadBalancerDetector.DETECTOR_ID,
             resource_type=CLB_RESOURCE_TYPE if is_classic else LoadBalancerDetector.RESOURCE_TYPE,
@@ -244,14 +214,11 @@ def _nat_findings() -> list[Finding]:
             region=region,
             size_label="N/A",
             age_days=0,  # The API gives no reliable idle age, as in the real detector.
-            evidence=[
-                "NAT gateway state: available",
-                f"Bytes out to destination (past 14 days): {bytes_out:,}",
-                "Threshold for zombie classification: 1,048,576 bytes (1 MiB)",
-                "Observation window: 14 days",
-            ],
+            evidence=NatGatewayDetector.build_evidence(region, "available", bytes_out),
             monthly_cost_usd=cost,
-            exorcism_plan=NatGatewayDetector.exorcism(nid, region, cost=cost),
+            exorcism_plan=NatGatewayDetector.exorcism(
+                nid, region, cost=cost, allocation_ids=[nid.replace("nat-", "eipalloc-")]
+            ),
         ))
     return out
 

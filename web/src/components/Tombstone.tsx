@@ -1,6 +1,7 @@
 import { Finding, StoneSize, MossLevel } from '../types/report';
 import { formatEpitaph } from '../lib/epitaph';
 import { scaleStoneToCost, scaleAgeToMoss } from '../lib/costs';
+import { hasKnownAge } from '../lib/findingText';
 import styles from './Tombstone.module.css';
 
 interface TombstoneProps {
@@ -12,7 +13,10 @@ interface TombstoneProps {
 export function Tombstone({ finding, onOpen, onResurrect }: TombstoneProps) {
   const epitaph = formatEpitaph(finding);
   const stoneSize = scaleStoneToCost(finding.monthly_cost_usd, 0, 1000);
-  const mossLevel = scaleAgeToMoss(finding.age_days);
+  // Elastic IPs, load balancers and NAT gateways have no real age (age_days
+  // is 0), so they get no moss level instead of always looking "Fresh".
+  const ageKnown = hasKnownAge(finding);
+  const mossLevel = ageKnown ? scaleAgeToMoss(finding.age_days) : null;
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return;
@@ -40,6 +44,7 @@ export function Tombstone({ finding, onOpen, onResurrect }: TombstoneProps) {
   };
 
   const getMossClass = (): string => {
+    if (mossLevel === null) return styles.ageUnknown;
     switch (mossLevel) {
       case MossLevel.Fresh:
         return styles.fresh;
@@ -57,6 +62,7 @@ export function Tombstone({ finding, onOpen, onResurrect }: TombstoneProps) {
   return (
     <div
       className={`${styles.tombstone} ${getSizeClass()} ${getMossClass()}`}
+      data-moss={mossLevel === null ? 'unknown' : MossLevel[mossLevel].toLowerCase()}
       tabIndex={0}
       role="button"
       onClick={onOpen}

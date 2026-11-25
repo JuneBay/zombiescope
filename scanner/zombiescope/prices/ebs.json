@@ -1,7 +1,7 @@
 {
   "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json",
   "captured_date": "2026-11-18",
-  "note": "Prices are estimates based on AWS on-demand public pricing. Verify current rates at the source URL before financial decisions.",
+  "note": "Prices are estimates based on AWS on-demand public pricing. Verify current rates at the source URL before financial decisions. Storage rates only: provisioned IOPS and throughput charges (io1/io2 IOPS, gp3 above 3000 IOPS or 125 MiB/s) are not included, so those volumes cost more than shown. Snapshot cost uses the full source volume size, but AWS bills only the blocks stored, so it can be lower.",
   "unit": "USD per GiB-month",
   "fallback_region": "us-east-1",
   "regions": {

@@ -90,6 +90,7 @@ export function CoronerPanel({
         onClick={(e) => e.stopPropagation()}
         ref={panelRef}
         role="dialog"
+        aria-modal="true"
         aria-labelledby="panel-title"
       >
         <div className={styles.header}>

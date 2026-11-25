@@ -30,12 +30,31 @@ Credentials come from the default boto3 credential chain (environment variables,
 
 With the default `--redact`, resource IDs in the report are hashes, so AWS rejects them: every cleanup script starts with `# REVIEW BEFORE RUNNING` followed by the line `# IDs are redacted; replace them with the real IDs before running.`, and you must also swap in the real IDs in the tag commands the viewer shows. Use `--no-redact` if you want reports with the real IDs.
 
+Warning: a report written with `--no-redact` holds raw resource IDs and full ARNs, which include your AWS account number. Do not share or publish such a report. Only the default redacted report is free of account IDs and ARNs.
+
+### What is checked
+
+- Unattached EBS volumes (state `available`).
+- Elastic IPs that are not associated with anything.
+- Stopped EC2 instances that still have EBS volumes.
+- Orphan snapshots: owned by you, older than 90 days, source volume gone, not used by an AMI.
+- Load balancers with no target in use: ALB and NLB (elbv2) and Classic. A Lambda target whose health check is disabled counts as in use. An ALB with no target group is not reported if a listener or rule redirects or returns a fixed response. Load balancers still `provisioning` are skipped. Gateway load balancers are not checked, because the price table has no rate for them.
+- NAT gateways in state `available` with under 1 MiB sent in the last 14 days. NAT gateways created less than 14 days ago are skipped. Deleting a NAT gateway does not release its Elastic IP; the cleanup script has a commented step for that.
+
+### How costs are estimated
+
+Each cost is a monthly estimate from the price tables in `scanner/zombiescope/prices/*.json`, not a bill:
+
+- EBS volumes and stopped-instance volumes: storage rate per GiB-month for the volume type. Provisioned IOPS (io1/io2) and gp3 IOPS above 3000 or throughput above 125 MiB/s are not priced, so those volumes cost more than shown. Their findings carry an evidence line saying so.
+- Snapshots: the full source volume size times the snapshot rate. AWS bills only the blocks stored, so the real cost can be lower. Each snapshot finding says so.
+- Elastic IPs, NAT gateways and load balancers: hourly rate times 730 hours. NAT data processing and load balancer LCU/NLCU charges are not included.
+
 ### IAM permissions
 
 The scanner makes only read-only calls. The IAM actions it needs are:
 
 - EC2: `ec2:DescribeRegions`, `ec2:DescribeVolumes`, `ec2:DescribeAddresses`, `ec2:DescribeInstances`, `ec2:DescribeImages`, `ec2:DescribeSnapshots`, `ec2:DescribeNatGateways`
-- Elastic Load Balancing v2: `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeTags`, `elasticloadbalancing:DescribeTargetGroups`, `elasticloadbalancing:DescribeTargetHealth`
+- Elastic Load Balancing v2: `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeTags`, `elasticloadbalancing:DescribeTargetGroups`, `elasticloadbalancing:DescribeTargetHealth`, `elasticloadbalancing:DescribeListeners`, `elasticloadbalancing:DescribeRules`
 - Elastic Load Balancing (Classic): `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeTags`, `elasticloadbalancing:DescribeInstanceHealth`
 - CloudWatch: `cloudwatch:GetMetricData`
 

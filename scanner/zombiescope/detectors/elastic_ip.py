@@ -70,20 +70,12 @@ class ElasticIpDetector(BaseDetector):
             domain: str = addr.get("Domain", "vpc")
 
             monthly = self.monthly_cost(region)
-            _, used_fallback = _get_hourly_rate(region)
-
-            evidence = [
-                f"Elastic IP not associated with any resource",
-                f"Allocation ID: {resolve_display_id(alloc_id, 'eipalloc', redact)}",
-                f"Public IP: {resolve_display_id(public_ip, 'ip', redact)}",
-                f"Domain: {domain}",
-                f"Idle charge: ${_get_hourly_rate(region)[0]:.4f}/hour",
-            ]
-            if used_fallback:
-                evidence.append(
-                    f"Note: price used us-east-1 fallback rate "
-                    f"(region '{region}' not in price table)"
-                )
+            evidence = self.build_evidence(
+                region,
+                resolve_display_id(alloc_id, "eipalloc", redact),
+                resolve_display_id(public_ip, "ip", redact),
+                domain,
+            )
 
             display_id = resolve_display_id(alloc_id, "eipalloc", redact)
 
@@ -105,6 +97,28 @@ class ElasticIpDetector(BaseDetector):
             )
 
         return findings
+
+    # -- evidence ------------------------------------------------------------
+
+    @staticmethod
+    def build_evidence(
+        region: str, allocation_display: str, public_ip_display: str, domain: str
+    ) -> list[str]:
+        """Evidence lines for an idle Elastic IP (also used by the demo)."""
+        rate, used_fallback = _get_hourly_rate(region)
+        evidence = [
+            "Elastic IP not associated with any resource",
+            f"Allocation ID: {allocation_display}",
+            f"Public IP: {public_ip_display}",
+            f"Domain: {domain}",
+            f"Idle charge: ${rate:.4f}/hour",
+        ]
+        if used_fallback:
+            evidence.append(
+                f"Note: price used us-east-1 fallback rate "
+                f"(region '{region}' not in price table)"
+            )
+        return evidence
 
     # -- monthly_cost --------------------------------------------------------
 
@@ -137,5 +151,6 @@ set -euo pipefail
 # Release the unassociated Elastic IP
 aws ec2 release-address \\
   --allocation-id {display_id} \\
-  --region {region}
+  --region {region} \\
+  --no-cli-pager
 """

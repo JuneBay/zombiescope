@@ -109,6 +109,9 @@
 
 - WHEN scanning a region THEN THE SYSTEM SHALL call `elbv2.DescribeLoadBalancers` to list ALBs and NLBs, and `elb.DescribeLoadBalancers` to list CLBs.
 - FOR EACH ALB or NLB THEN THE SYSTEM SHALL call `elbv2.DescribeTargetGroups` and then `elbv2.DescribeTargetHealth` for each target group; if all target groups have zero healthy targets THE SYSTEM SHALL create a finding.
+- A target in state `unavailable` with reason `Target.HealthCheckDisabled` (the default for Lambda target groups) SHALL count as in use, like a `healthy` one.
+- WHEN an ALB has no target groups THEN THE SYSTEM SHALL call `elbv2.DescribeListeners` and `elbv2.DescribeRules`; if any listener default action or rule action is `redirect` or `fixed-response`, THE SYSTEM SHALL NOT create a finding. If these calls fail, the detector fails (recorded in `meta.detectors_failed`) and no finding is created.
+- THE SYSTEM SHALL skip load balancers in state `provisioning` and Gateway load balancers (the price table has no Gateway Load Balancer rate).
 - FOR EACH CLB THEN THE SYSTEM SHALL call `elb.DescribeInstanceHealth`; if no instances are `InService` THE SYSTEM SHALL create a finding.
 - WHEN a load balancer finding is created THEN THE SYSTEM SHALL record evidence including: LB type (ALB/NLB/CLB), number of target groups (ALB/NLB) or registered instances (CLB), and healthy target count.
 - WHEN the load balancer has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
@@ -123,6 +126,8 @@
 - FOR EACH NAT gateway THEN THE SYSTEM SHALL call `cloudwatch.GetMetricData` for the metric `NatGatewayBytesOutToDestination` in the `AWS/NATGateway` namespace, summed over the past 14 days.
 - WHEN total bytes out over 14 days is below 1 MB (1 048 576 bytes) THEN THE SYSTEM SHALL create a finding with evidence including: total bytes transferred, observation window in days (14), and NAT gateway state.
 - WHEN the NAT gateway has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
+- WHEN the NAT gateway was created less than 14 days ago (`CreateTime`) THEN THE SYSTEM SHALL skip it, because the 14-day traffic window has not been measured.
+- The cleanup plan SHALL list the NAT gateway's Elastic IP allocation ID(s) and include a commented `aws ec2 release-address` step after `aws ec2 wait nat-gateway-deleted`, with a warning that the address is lost.
 
 ---
 
@@ -227,8 +232,8 @@
 
 **US-17** As a user I want a failed region to be recorded in the report rather than crashing the whole scan, so that I still get results for all healthy regions.
 
-- WHEN any AWS API call within a region raises an exception THEN THE SYSTEM SHALL catch it, log the region and reason to stderr, append a `regions_skipped` entry to the report metadata, and continue scanning other regions.
-- WHEN an `AccessDenied` or `AuthFailure` error occurs for a region THEN THE SYSTEM SHALL record `"reason": "access denied"` and continue.
+- WHEN a check (one detector) in a region raises an exception THEN THE SYSTEM SHALL catch it, log the region and reason to stderr, record `{region, detector_id, reason}` in `meta.detectors_failed`, keep the findings of the other checks in that region, and continue.
+- WHEN a region cannot be read at all (authentication failure, region opt-in required, unreachable endpoint) or every check in it is denied or throttled THEN THE SYSTEM SHALL append a `regions_skipped` entry with the reason (for example `"reason": "access denied"`), keep no findings for that region, and continue scanning other regions.
 - WHEN an `EndpointResolutionError` or connection error occurs THEN THE SYSTEM SHALL record `"reason": "endpoint unreachable"` and continue.
 
 ---

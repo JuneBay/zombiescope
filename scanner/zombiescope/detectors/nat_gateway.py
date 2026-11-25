@@ -63,7 +63,7 @@ class NatGatewayDetector(BaseDetector):
             paginator, Filters=[{"Name": "state", "Values": ["available"]}]
         )
 
-        end_time = datetime.now(timezone.utc)
+        end_time = _now_utc()
         start_time = end_time - timedelta(days=_OBSERVATION_DAYS)
 
         for page in pages:
@@ -73,8 +73,22 @@ class NatGatewayDetector(BaseDetector):
                 if tags.get("zombiescope:ignore", "").lower() == "true":
                     continue
 
+                # A NAT gateway younger than the traffic window has not been
+                # measured for the whole 14 days: do not call it idle.
+                created = ngw.get("CreateTime")
+                if created is not None:
+                    if created.tzinfo is None:
+                        created = created.replace(tzinfo=timezone.utc)
+                    if end_time - created < timedelta(days=_OBSERVATION_DAYS):
+                        continue
+
                 raw_id: str = ngw["NatGatewayId"]
                 state: str = ngw.get("State", "available")
+                alloc_ids: list[str] = [
+                    a["AllocationId"]
+                    for a in ngw.get("NatGatewayAddresses", [])
+                    if a.get("AllocationId")
+                ]
 
                 # Query CloudWatch for total outbound bytes
                 total_bytes = self._get_total_bytes(cw, raw_id, start_time, end_time)
@@ -83,21 +97,9 @@ class NatGatewayDetector(BaseDetector):
                     continue  # Active traffic; not a zombie.
 
                 monthly = self.monthly_cost(region)
-                _, used_fallback = _get_hourly_rate(region)
                 display_id = resolve_display_id(raw_id, "nat", redact)
 
-                evidence = [
-                    f"NAT gateway state: {state}",
-                    f"Bytes out to destination (past {_OBSERVATION_DAYS} days): "
-                    f"{total_bytes:,}",
-                    f"Threshold for zombie classification: {_BYTES_THRESHOLD:,} bytes (1 MiB)",
-                    f"Observation window: {_OBSERVATION_DAYS} days",
-                ]
-                if used_fallback:
-                    evidence.append(
-                        f"Note: price used us-east-1 fallback rate "
-                        f"(region '{region}' not in price table)"
-                    )
+                evidence = self.build_evidence(region, state, total_bytes)
 
                 findings.append(
                     Finding(
@@ -111,7 +113,16 @@ class NatGatewayDetector(BaseDetector):
                         monthly_cost_usd=monthly,
                         cost_is_estimate=True,
                         exorcism_plan=with_redaction_notice(
-                            self.exorcism(display_id, region, cost=monthly), redact
+                            self.exorcism(
+                                display_id,
+                                region,
+                                cost=monthly,
+                                allocation_ids=[
+                                    resolve_display_id(a, "eipalloc", redact)
+                                    for a in alloc_ids
+                                ],
+                            ),
+                            redact,
                         ),
                     )
                 )
@@ -156,6 +167,26 @@ class NatGatewayDetector(BaseDetector):
         values = results[0].get("Values", []) if results else []
         return int(sum(values))
 
+    # -- evidence ------------------------------------------------------------
+
+    @staticmethod
+    def build_evidence(region: str, state: str, total_bytes: int) -> list[str]:
+        """Evidence lines for a low-traffic NAT gateway (also used by the demo)."""
+        _, used_fallback = _get_hourly_rate(region)
+        evidence = [
+            f"NAT gateway state: {state}",
+            f"Bytes out to destination (past {_OBSERVATION_DAYS} days): "
+            f"{total_bytes:,}",
+            f"Threshold for zombie classification: {_BYTES_THRESHOLD:,} bytes (1 MiB)",
+            f"Observation window: {_OBSERVATION_DAYS} days",
+        ]
+        if used_fallback:
+            evidence.append(
+                f"Note: price used us-east-1 fallback rate "
+                f"(region '{region}' not in price table)"
+            )
+        return evidence
+
     # -- monthly_cost --------------------------------------------------------
 
     @staticmethod
@@ -175,8 +206,27 @@ class NatGatewayDetector(BaseDetector):
         region: str,
         *,
         cost: float = 0.0,
+        allocation_ids: list[str] | None = None,
         **kwargs: Any,
     ) -> str:
+        alloc_ids = allocation_ids or []
+        if alloc_ids:
+            release = "".join(
+                f"# aws ec2 release-address \\\n"
+                f"#   --allocation-id {a} \\\n"
+                f"#   --region {region} \\\n"
+                f"#   --no-cli-pager\n"
+                for a in alloc_ids
+            )
+            listing = ", ".join(alloc_ids)
+        else:
+            release = (
+                f"# aws ec2 release-address \\\n"
+                f"#   --allocation-id <allocation-id> \\\n"
+                f"#   --region {region} \\\n"
+                f"#   --no-cli-pager\n"
+            )
+            listing = "(none listed; look it up with describe-nat-gateways)"
         return (
             f"# REVIEW BEFORE RUNNING\n"
             f"set -euo pipefail\n"
@@ -184,8 +234,29 @@ class NatGatewayDetector(BaseDetector):
             f"# Estimated monthly savings: ${cost:.2f}\n"
             f"# No data-loss risk: NAT gateways hold no persistent data.\n"
             f"\n"
-            f"# Delete the low-traffic NAT gateway\n"
+            f"# Step 1 - delete the low-traffic NAT gateway\n"
             f"aws ec2 delete-nat-gateway \\\n"
             f"  --nat-gateway-id {display_id} \\\n"
-            f"  --region {region}\n"
+            f"  --region {region} \\\n"
+            f"  --no-cli-pager\n"
+            f"\n"
+            f"# Step 2 - wait until the NAT gateway is deleted\n"
+            f"aws ec2 wait nat-gateway-deleted \\\n"
+            f"  --nat-gateway-ids {display_id} \\\n"
+            f"  --region {region} \\\n"
+            f"  --no-cli-pager\n"
+            f"\n"
+            f"# Step 3 (optional) - release the Elastic IP of this NAT gateway.\n"
+            f"# Deleting the NAT gateway does NOT release its address; it stays\n"
+            f"# allocated and keeps billing as an idle Elastic IP.\n"
+            f"# Allocation ID(s): {listing}\n"
+            f"# WARNING: releasing the address is permanent; you lose this IP and\n"
+            f"# cannot get the same one back. Uncomment only if nothing allowlists it.\n"
+            f"{release}"
         )
+
+
+def _now_utc() -> datetime:
+    """Return current UTC time. Extracted so tests can monkeypatch it."""
+    return datetime.now(timezone.utc)
+

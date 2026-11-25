@@ -18,7 +18,10 @@ from typing import Any
 
 import boto3
 
-from zombiescope.detectors.ebs_unattached import type_rate_missing_note
+from zombiescope.detectors.ebs_unattached import (
+    provisioned_perf_note,
+    type_rate_missing_note,
+)
 from zombiescope.detectors.base import BaseDetector, Finding
 from zombiescope.redact import resolve_display_id, with_redaction_notice
 from zombiescope.resources import load_price_table
@@ -104,22 +107,14 @@ class StoppedInstanceDetector(BaseDetector):
                     # We need sizes, so look up volumes
                     vol_sizes: list[float] = []
                     vol_types: list[str] = []
-                    used_fallback = False
-                    type_notes: list[str] = []
+                    vol_perf: list[tuple[int | None, int | None]] = []
 
                     if volume_ids:
                         vols_resp = aws_call(ec2.describe_volumes, VolumeIds=volume_ids)
                         for v in vols_resp.get("Volumes", []):
-                            vt = v.get("VolumeType", "gp3")
-                            sz = float(v.get("Size", 0))
-                            vol_sizes.append(sz)
-                            vol_types.append(vt)
-                            _, fb = _get_rate(region, vt)
-                            if fb:
-                                used_fallback = True
-                            note = type_rate_missing_note(region, vt)
-                            if note and note not in type_notes:
-                                type_notes.append(note)
+                            vol_sizes.append(float(v.get("Size", 0)))
+                            vol_types.append(v.get("VolumeType", "gp3"))
+                            vol_perf.append((v.get("Iops"), v.get("Throughput")))
 
                     total_gib = sum(vol_sizes)
                     monthly = self.monthly_cost(vol_sizes, vol_types, region)
@@ -148,32 +143,14 @@ class StoppedInstanceDetector(BaseDetector):
 
                     display_id = resolve_display_id(raw_id, "i", redact)
 
-                    age_basis = "since stopped" if stop_known else "since launch"
-                    evidence = [
-                        f"Instance state: stopped",
-                        f"Attached EBS volumes: {len(vol_sizes)}",
-                        f"Total attached storage: {total_gib:.0f} GiB",
-                        f"Age: {age_days} days {age_basis}",
-                    ]
-                    if kept_volume_ids:
-                        evidence.append(
-                            f"Volumes kept by AWS after termination "
-                            f"(DeleteOnTermination=false): {len(kept_volume_ids)}"
-                        )
-                    evidence.extend(type_notes)
-                    if used_fallback:
-                        evidence.append(
-                            f"Note: price used us-east-1 fallback rate "
-                            f"(region '{region}' not in price table)"
-                        )
-
-                    # Build per-volume snapshot commands
-                    snap_cmds = "\n".join(
-                        f"aws ec2 create-snapshot \\\n"
-                        f"  --volume-id {resolve_display_id(vid, 'vol', redact)} \\\n"
-                        f"  --description \"ZombieScope pre-delete backup\" \\\n"
-                        f"  --region {region}"
-                        for vid in volume_ids
+                    evidence = self.build_evidence(
+                        region,
+                        vol_sizes,
+                        vol_types,
+                        age_days,
+                        stop_known,
+                        len(kept_volume_ids),
+                        vol_perf,
                     )
 
                     findings.append(
@@ -202,6 +179,50 @@ class StoppedInstanceDetector(BaseDetector):
                     )
 
         return findings
+
+    # -- evidence ------------------------------------------------------------
+
+    @staticmethod
+    def build_evidence(
+        region: str,
+        sizes_gib: list[float],
+        volume_types: list[str],
+        age_days: int,
+        stop_known: bool,
+        kept_count: int,
+        perf: list[tuple[int | None, int | None]] | None = None,
+    ) -> list[str]:
+        """Evidence lines for a stopped instance (also used by the demo).
+
+        *perf* holds an (Iops, Throughput) pair per volume, if known.
+        """
+        age_basis = "since stopped" if stop_known else "since launch"
+        evidence = [
+            "Instance state: stopped",
+            f"Attached EBS volumes: {len(sizes_gib)}",
+            f"Total attached storage: {sum(sizes_gib):.0f} GiB",
+            f"Age: {age_days} days {age_basis}",
+        ]
+        if kept_count:
+            evidence.append(
+                f"Volumes kept by AWS after termination "
+                f"(DeleteOnTermination=false): {kept_count}"
+            )
+        for vt in volume_types:
+            note = type_rate_missing_note(region, vt)
+            if note and note not in evidence:
+                evidence.append(note)
+        pairs = perf if perf is not None else [(None, None)] * len(volume_types)
+        for vt, (iops, tput) in zip(volume_types, pairs):
+            perf_note = provisioned_perf_note(vt, iops, tput)
+            if perf_note and perf_note not in evidence:
+                evidence.append(perf_note)
+        if region not in _REGIONS:
+            evidence.append(
+                f"Note: price used us-east-1 fallback rate "
+                f"(region '{region}' not in price table)"
+            )
+        return evidence
 
     # -- monthly_cost --------------------------------------------------------
 
@@ -254,19 +275,21 @@ class StoppedInstanceDetector(BaseDetector):
             var = f"SNAPSHOT_ID_{i}"
             step += 1
             snap_steps += (
-                f"\n# Step {step} – snapshot volume before terminating\n"
+                f"\n# Step {step} - snapshot volume before terminating\n"
                 f"{var}=$(aws ec2 create-snapshot \\\n"
                 f"  --volume-id {resolve_display_id(vid, 'vol', redact)} \\\n"
                 f"  --description \"ZombieScope pre-delete backup\" \\\n"
                 f"  --region {region} \\\n"
+                f"  --no-cli-pager \\\n"
                 f"  --query SnapshotId --output text)\n"
             )
             step += 1
             snap_steps += (
-                f"\n# Step {step} – wait until the snapshot is complete\n"
+                f"\n# Step {step} - wait until the snapshot is complete\n"
                 f"aws ec2 wait snapshot-completed \\\n"
                 f"  --snapshot-ids \"${var}\" \\\n"
-                f"  --region {region}\n"
+                f"  --region {region} \\\n"
+                f"  --no-cli-pager\n"
             )
 
         terminate_step = step + 1
@@ -274,19 +297,21 @@ class StoppedInstanceDetector(BaseDetector):
         if keep_volume_ids:
             step = terminate_step + 1
             after_steps += (
-                f"\n# Step {step} – wait until the instance is terminated\n"
+                f"\n# Step {step} - wait until the instance is terminated\n"
                 f"aws ec2 wait instance-terminated \\\n"
                 f"  --instance-ids {display_id} \\\n"
-                f"  --region {region}\n"
+                f"  --region {region} \\\n"
+                f"  --no-cli-pager\n"
             )
             for vid in keep_volume_ids:
                 step += 1
                 after_steps += (
-                    f"\n# Step {step} – delete a volume with DeleteOnTermination=false "
+                    f"\n# Step {step} - delete a volume with DeleteOnTermination=false "
                     f"(AWS keeps it; its snapshot is complete above)\n"
                     f"aws ec2 delete-volume \\\n"
                     f"  --volume-id {resolve_display_id(vid, 'vol', redact)} \\\n"
-                    f"  --region {region}\n"
+                    f"  --region {region} \\\n"
+                    f"  --no-cli-pager\n"
                 )
         return (
             f"# REVIEW BEFORE RUNNING\n"
@@ -294,9 +319,10 @@ class StoppedInstanceDetector(BaseDetector):
             f"# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n"
             f"# Estimated monthly savings: ${cost:.2f}\n"
             f"{snap_steps}\n"
-            f"# Step {terminate_step} – terminate the instance (all snapshots are complete)\n"
+            f"# Step {terminate_step} - terminate the instance (all snapshots are complete)\n"
             f"aws ec2 terminate-instances \\\n"
             f"  --instance-ids {display_id} \\\n"
-            f"  --region {region}\n"
+            f"  --region {region} \\\n"
+            f"  --no-cli-pager\n"
             f"{after_steps}"
         )

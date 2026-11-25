@@ -132,6 +132,11 @@
   background: linear-gradient(135deg, #2a3340 0%, #1c232c 100%);
 }
 
+/* Age not reported by AWS: neutral stone, no moss level. */
+.ageUnknown .stone {
+  background: linear-gradient(135deg, #4f4f4f 0%, #3c3c3c 100%);
+}
+
 /* Epitaph styling */
 .epitaph {
   display: flex;

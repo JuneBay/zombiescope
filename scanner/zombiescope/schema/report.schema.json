@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zombiescope.dev/schema/report/1.1.0",
   "title": "ZombieScope Report",
-  "description": "Output produced by the ZombieScope scanner. Contains no account IDs, ARNs, or credentials.",
+  "description": "Output produced by the ZombieScope scanner. With redaction on (the default) it contains no account IDs, ARNs, or credentials. With --no-redact it contains raw resource IDs and full ARNs (which include the account number); do not share such a report.",
   "type": "object",
   "required": ["schema_version", "meta", "findings"],
   "additionalProperties": false,
@@ -53,7 +53,7 @@
         "detectors_failed": {
           "type": "array",
           "items": { "$ref": "#/$defs/FailedDetector" },
-          "description": "Detectors that raised an unexpected error in a scanned region; their findings for that region are missing."
+          "description": "Checks (detectors) that were denied, throttled or failed in a scanned region; their findings for that region are missing, while the other checks' findings are kept. A region is listed in regions_skipped instead only when it cannot be read at all or every check in it is denied or throttled."
         },
         "coroner_enabled": {
           "type": "boolean",

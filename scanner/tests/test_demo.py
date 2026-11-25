@@ -319,13 +319,22 @@ def _evidence_value(finding: dict, prefix: str) -> str:
 
 
 def _stopped_instance_volumes(finding: dict) -> list[tuple[str, int, str]]:
-    """Parse 'Volume vol-demo0020: 200 GiB gp3' evidence lines."""
-    vols = []
-    for item in finding["evidence"]:
-        m = re.fullmatch(r"Volume (\S+): (\d+) GiB (\w+)", item)
-        if m:
-            vols.append((m.group(1), int(m.group(2)), m.group(3)))
-    return vols
+    """Return (volume id, GiB, type) for a demo stopped instance.
+
+    The scanner writes no per-volume evidence lines, so the volumes come from
+    the demo generator's synthetic inventory (the single source of truth).
+    """
+    import importlib.util
+
+    tools = Path(__file__).parent.parent / "tools" / "make_demo_report.py"
+    spec = importlib.util.spec_from_file_location("make_demo_report_for_tests", tools)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for iid, _region, _age, volumes in mod.STOPPED_INSTANCES:
+        if iid == finding["display_id"]:
+            return [(vid, sz, vt) for vid, sz, vt, _dot in volumes]
+    return []
 
 
 
