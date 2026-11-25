@@ -21,58 +21,58 @@ drive every data transformation and are covered by fast-check property-based tes
     - Export `AppState`, `FilterState`, `SortKey`, and all action types.
     - _Satisfies: REQ-GU-001_
 
-- [ ] 2. Schema types and pure library functions
+- [x] 2. Schema types and pure library functions
   - [x] 2.1 Create TypeScript interfaces mirroring `schema/report.schema.json`.
     - Create `web/src/types/report.ts` with `Report`, `Finding`, `Meta`, `Coroner`,
       `SkippedRegion`, `StoneSize`, `MossLevel`, `ParseResult`, `ParseError`.
     - _Satisfies: REQ-GU-003_
-  - [ ] 2.2 Implement `parseReport` and `Schema_Validator` using Ajv v8.
+  - [x] 2.2 Implement `parseReport` and `Schema_Validator` using Ajv v8.
     - Create `web/src/lib/parser.ts`; wire in `schema/report.schema.json` as a static import.
     - `parseReport` must return a `ParseResult` discriminated union and never throw.
     - _Satisfies: REQ-GU-003_
-  - [ ] 2.3 Implement `computeTotalCost`, `scaleStoneToCost`, `scaleAgeToMoss`.
+  - [x] 2.3 Implement `computeTotalCost`, `scaleStoneToCost`, `scaleAgeToMoss`.
     - Create `web/src/lib/costs.ts`.
     - _Satisfies: REQ-GU-004, REQ-GU-011_
-  - [ ] 2.4 Implement `applyFilters` and `sortFindings`.
+  - [x] 2.4 Implement `applyFilters` and `sortFindings`.
     - Create `web/src/lib/filters.ts`.
     - _Satisfies: REQ-GU-020, REQ-GU-021_
-  - [ ] 2.5 Implement resurrect helpers: `resurrect`, `unresurrect`, `isResurrected`,
+  - [x] 2.5 Implement resurrect helpers: `resurrect`, `unresurrect`, `isResurrected`,
     `serialiseStore`, `deserialiseStore`.
     - Create `web/src/lib/resurrect.ts`.
     - _Satisfies: REQ-GU-040, REQ-GU-041_
-  - [ ] 2.6 Implement `formatEpitaph` pure helper.
+  - [x] 2.6 Implement `formatEpitaph` pure helper.
     - Add to `web/src/lib/epitaph.ts`; returns the four required tombstone fields as a typed object.
     - _Satisfies: REQ-GU-013_
 
 - [ ] 3. Property-based tests for all pure functions
-  - [ ] 3.1 Write shared fast-check arbitraries (`arbitraryFinding`, `arbitraryValidReport`,
+  - [x] 3.1 Write shared fast-check arbitraries (`arbitraryFinding`, `arbitraryValidReport`,
     `arbitraryFilterState`, `arbitraryResurrectStore`, `arbitraryMissingFieldReport`).
     - Create `web/src/lib/__tests__/arbitraries.ts`.
-  - [ ]* 3.2 Write property test for P1 (cost total integrity).
+  - [x]* 3.2 Write property test for P1 (cost total integrity).
     - **Property 1: computeTotalCost(applyFilters(…)) equals sum of surviving findings' costs**
     - **Validates: Requirements 4.3**
     - File: `web/src/lib/__tests__/costs.property.test.ts`
-  - [ ]* 3.3 Write property test for P2 (stone size monotonicity).
+  - [x]* 3.3 Write property test for P2 (stone size monotonicity).
     - **Property 2: scaleStoneToCost(c1) ≤ scaleStoneToCost(c2) for c1 ≤ c2**
     - **Validates: Requirements 5.1**
     - File: `web/src/lib/__tests__/costs.property.test.ts`
-  - [ ]* 3.4 Write property test for P3 (age effect monotonicity).
+  - [x]* 3.4 Write property test for P3 (age effect monotonicity).
     - **Property 3: scaleAgeToMoss(a1) ≤ scaleAgeToMoss(a2) for a1 ≤ a2**
     - **Validates: Requirements 6.1**
     - File: `web/src/lib/__tests__/costs.property.test.ts`
-  - [ ]* 3.5 Write property test for P4 (filter exclusivity).
+  - [x]* 3.5 Write property test for P4 (filter exclusivity).
     - **Property 4: every result of applyFilters satisfies all active predicates**
     - **Validates: Requirements 8.4, 8.5**
     - File: `web/src/lib/__tests__/filters.property.test.ts`
-  - [ ]* 3.6 Write property test for P5 (resurrect isolation).
+  - [x]* 3.6 Write property test for P5 (resurrect isolation).
     - **Property 5: a resurrected display_id never appears in applyFilters results**
     - **Validates: Requirements 13.3, 14.2**
     - File: `web/src/lib/__tests__/filters.property.test.ts`
-  - [ ]* 3.7 Write property test for P6 (parser safety — never throws).
+  - [x]* 3.7 Write property test for P6 (parser safety — never throws).
     - **Property 6: parseReport(anything) always returns a ParseResult, never throws**
     - **Validates: Requirements 3.4, 20.5**
     - File: `web/src/lib/__tests__/parser.property.test.ts`
-  - [ ]* 3.8 Write property test for P7 (parser schema rejection).
+  - [x]* 3.8 Write property test for P7 (parser schema rejection).
     - **Property 7: objects missing required top-level fields return ok:false with failingField set**
     - **Validates: Requirements 3.3, 20.4**
     - File: `web/src/lib/__tests__/parser.property.test.ts`
@@ -80,15 +80,15 @@ drive every data transformation and are covered by fast-check property-based tes
     - **Property 8: computeTotalCost returns ≥ 0 for any array of non-negative costs**
     - **Validates: Requirements 4.3**
     - File: `web/src/lib/__tests__/costs.property.test.ts`
-  - [ ]* 3.10 Write property test for P9 (filter idempotency).
+  - [x]* 3.10 Write property test for P9 (filter idempotency).
     - **Property 9: applyFilters(applyFilters(findings, f, s), f, s) equals applyFilters(findings, f, s)**
     - **Validates: Requirements 8.4**
     - File: `web/src/lib/__tests__/filters.property.test.ts`
-  - [ ]* 3.11 Write property test for P10 (resurrect/un-resurrect round-trip).
+  - [x]* 3.11 Write property test for P10 (resurrect/un-resurrect round-trip).
     - **Property 10: unresurrect(id, resurrect(id, store)) equals original store when id was absent**
     - **Validates: Requirements 14.2**
     - File: `web/src/lib/__tests__/resurrect.property.test.ts`
-  - [ ]* 3.12 Write property test for P11 (sort order monotonicity).
+  - [x]* 3.12 Write property test for P11 (sort order monotonicity).
     - **Property 11: sortFindings produces non-increasing sequences for both sort keys**
     - **Validates: Requirements 9.1, 9.2**
     - File: `web/src/lib/__tests__/filters.property.test.ts`
@@ -96,7 +96,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - **Property 12: formatEpitaph(finding) contains resource_type, display_id, region, and "$X / month (estimate)"**
     - **Validates: Requirements 7.1**
     - File: `web/src/lib/__tests__/epitaph.property.test.ts`
-  - [ ]* 3.14 Write property test for P13 (parser round-trip integrity).
+  - [x]* 3.14 Write property test for P13 (parser round-trip integrity).
     - **Property 13: parseReport(JSON.parse(JSON.stringify(report))) deep-equals original report**
     - **Validates: Requirements 20.1, 20.2**
     - File: `web/src/lib/__tests__/parser.property.test.ts`
