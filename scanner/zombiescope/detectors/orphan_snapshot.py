@@ -6,7 +6,8 @@ Finds snapshots that are:
   - older than 90 days
   - whose source volume is not found (copies have an arbitrary volume ID, so
     this does not prove the volume is gone)
-  - not referenced by any AMI (disabled AMIs included)
+  - not referenced by any AMI (disabled AMIs included), launch template
+    version or launch configuration
 
 Snapshots tagged `zombiescope:ignore=true` or `zombiescope:backup`, snapshots
 with a tag key starting with `aws:backup:` (managed by AWS Backup), and
@@ -17,6 +18,7 @@ snapshots whose description starts with "ZombieScope pre-delete backup"
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any
@@ -40,15 +42,62 @@ _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 
 _ORPHAN_AGE_THRESHOLD_DAYS = 90
 
-# Tag key prefix set by AWS Backup (skipped). aws:dlm: snapshots are reported:
-# DLM no longer manages a snapshot once its source volume is gone.
+# Tag key prefix set by AWS Backup (skipped). aws:dlm: snapshots follow the
+# rule in _dlm_decision (EBS user guide, snapshot-ami-policy and dlm-elements).
 _MANAGED_TAG_PREFIXES = ("aws:backup:",)
 _DLM_TAG_PREFIX = "aws:dlm:"
+_DLM_EXPIRATION_TAG = "aws:dlm:expirationTime"
 
-DLM_EVIDENCE = (
-    "Tagged by Data Lifecycle Manager (aws:dlm:); DLM no longer manages a "
-    "snapshot once its source volume is gone"
+DLM_COUNT_EVIDENCE = (
+    "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag "
+    "(count-based schedule); DLM no longer manages the snapshots of a "
+    "count-based schedule once the source volume is deleted"
 )
+
+# The AWS page does not give the tag's date format. Only ISO 8601 date-times
+# with a Z or an offset, with or without fractional seconds, are parsed.
+_ISO_DATETIME = re.compile(
+    r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$"
+)
+
+
+def dlm_age_evidence(value: str) -> str:
+    """Evidence for an age-based DLM snapshot whose expiration time has passed."""
+    return (
+        f"Tagged by Data Lifecycle Manager; aws:dlm:expirationTime {value} has "
+        "passed; an age-based schedule keeps the last snapshot of a deleted "
+        "volume, which must be deleted manually"
+    )
+
+
+def _parse_expiration(value: str) -> datetime | None:
+    """Parse an aws:dlm:expirationTime value; None if it is not ISO 8601."""
+    match = _ISO_DATETIME.fullmatch(value.strip())
+    if match is None:
+        return None
+    base, fraction, zone = match.groups()
+    text = base + (fraction or "")[:7]  # keep at most 6 fractional digits
+    text += "+00:00" if zone == "Z" else zone
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _dlm_decision(tags: dict[str, str], now: datetime) -> tuple[bool, str | None]:
+    """For a snapshot with an aws:dlm: tag: (report, evidence sentence).
+
+    No expirationTime tag: count-based schedule, report. Expired: report.
+    In the future or unparseable: do not report.
+    """
+    if _DLM_EXPIRATION_TAG not in tags:
+        return True, DLM_COUNT_EVIDENCE
+    value = tags[_DLM_EXPIRATION_TAG].strip()
+    expires = _parse_expiration(value)
+    if expires is None or expires > now:
+        return False, None
+    return True, dlm_age_evidence(value)
 ARCHIVE_EVIDENCE = (
     "Storage tier: archive (estimate uses the standard snapshot rate; archived "
     "snapshots have a 90-day minimum archive period and an early deletion is "
@@ -113,6 +162,7 @@ class OrphanSnapshotDetector(BaseDetector):
 
         paginator = ec2.get_paginator("describe_snapshots")
         pages = paginate_all(paginator, OwnerIds=["self"])
+        lt_lc_ids: set[str] | None = None
 
         for page in pages:
             for snap in page["Snapshots"]:
@@ -126,8 +176,8 @@ class OrphanSnapshotDetector(BaseDetector):
                 ):
                     continue
                 # Snapshots managed by AWS Backup are owned by a backup service,
-                # not orphans. aws:dlm: snapshots are not skipped: DLM stops
-                # managing a snapshot once its source volume is gone.
+                # not orphans. aws:dlm: snapshots are not skipped here: they
+                # follow the aws:dlm:expirationTime rule (_dlm_decision) below.
                 if any(k.startswith(_MANAGED_TAG_PREFIXES) for k in tags):
                     continue
                 is_dlm = any(k.startswith(_DLM_TAG_PREFIX) for k in tags)
@@ -165,6 +215,22 @@ class OrphanSnapshotDetector(BaseDetector):
                 if snap_id in ami_snap_ids:
                     continue  # Still referenced by an AMI.
 
+                # aws:dlm: tag: count-based schedules are reported; age-based
+                # ones only after aws:dlm:expirationTime has passed.
+                dlm_evidence: str | None = None
+                if is_dlm:
+                    report_dlm, dlm_evidence = _dlm_decision(tags, now)
+                    if not report_dlm:
+                        continue
+
+                # Launch templates (every version) and launch configurations
+                # can also reference a snapshot. Read once, only now that a
+                # snapshot would be reported; errors propagate.
+                if lt_lc_ids is None:
+                    lt_lc_ids = self._launch_snapshot_ids(session, ec2, region)
+                if snap_id in lt_lc_ids:
+                    continue
+
                 monthly = self.monthly_cost(size_gib, region)
 
                 display_id = resolve_display_id(snap_id, "snap", redact)
@@ -176,7 +242,7 @@ class OrphanSnapshotDetector(BaseDetector):
 
                 evidence = self.build_evidence(
                     region, age_days, size_gib, source_display,
-                    dlm=is_dlm, archived=is_archived,
+                    dlm=dlm_evidence, archived=is_archived,
                 )
 
                 findings.append(
@@ -193,7 +259,7 @@ class OrphanSnapshotDetector(BaseDetector):
                         exorcism_plan=with_redaction_notice(
                             self.exorcism(
                                 display_id, region, cost=monthly,
-                                dlm=is_dlm, archived=is_archived,
+                                dlm=dlm_evidence, archived=is_archived,
                             ),
                             redact,
                         ),
@@ -201,6 +267,45 @@ class OrphanSnapshotDetector(BaseDetector):
                 )
 
         return findings
+
+    # -- launch template / launch configuration references -------------------
+
+    @staticmethod
+    def _launch_snapshot_ids(session: boto3.Session, ec2: Any, region: str) -> set[str]:
+        """Snapshot IDs in every launch template version and launch configuration.
+
+        An Auto Scaling group can pin any launch template version number, so
+        every version is read (no Versions parameter). Errors propagate.
+        """
+        found: set[str] = set()
+
+        def add(mappings: list[dict[str, Any]]) -> None:
+            for bdm in mappings:
+                snap = (bdm.get("Ebs") or {}).get("SnapshotId")
+                if snap:
+                    found.add(snap)
+
+        template_ids: list[str] = []
+        for page in paginate_all(ec2.get_paginator("describe_launch_templates")):
+            template_ids.extend(
+                t["LaunchTemplateId"] for t in page.get("LaunchTemplates", [])
+            )
+        for template_id in template_ids:
+            for page in paginate_all(
+                ec2.get_paginator("describe_launch_template_versions"),
+                LaunchTemplateId=template_id,
+            ):
+                for version in page.get("LaunchTemplateVersions", []):
+                    data = version.get("LaunchTemplateData") or {}
+                    add(data.get("BlockDeviceMappings", []))
+
+        autoscaling = session.client("autoscaling", region_name=region)
+        for page in paginate_all(
+            autoscaling.get_paginator("describe_launch_configurations")
+        ):
+            for config in page.get("LaunchConfigurations", []):
+                add(config.get("BlockDeviceMappings", []))
+        return found
 
     # -- evidence ------------------------------------------------------------
 
@@ -210,7 +315,7 @@ class OrphanSnapshotDetector(BaseDetector):
         age_days: int,
         size_gib: int,
         source_display: str,
-        dlm: bool = False,
+        dlm: str | None = None,
         archived: bool = False,
     ) -> list[str]:
         """Evidence lines for an orphan snapshot (also used by the demo)."""
@@ -220,11 +325,11 @@ class OrphanSnapshotDetector(BaseDetector):
             f"Size: {size_gib} GiB",
             f"Source volume: {source_display} not found (this snapshot may be a "
             "copy; copies have an arbitrary volume ID)",
-            "Not referenced by any AMI",
+            "Not referenced by any AMI, launch template or launch configuration",
             SNAPSHOT_COST_NOTE,
         ]
         if dlm:
-            evidence.append(DLM_EVIDENCE)
+            evidence.append(dlm)
         if archived:
             evidence.append(ARCHIVE_EVIDENCE)
         if used_fallback:
@@ -255,16 +360,13 @@ class OrphanSnapshotDetector(BaseDetector):
         region: str,
         *,
         cost: float = 0.0,
-        dlm: bool = False,
+        dlm: str | None = None,
         archived: bool = False,
         **kwargs: Any,
     ) -> str:
         extra = ""
         if dlm:
-            extra += (
-                "# Tagged by Data Lifecycle Manager (aws:dlm:); DLM no longer manages a\n"
-                "# snapshot once its source volume is gone.\n"
-            )
+            extra += f"# {dlm}.\n"
         if archived:
             extra += (
                 "# Storage tier: archive. The estimate uses the standard snapshot rate;\n"

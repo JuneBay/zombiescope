@@ -6,7 +6,8 @@ unused targets, and CLBs (via elb) with no registered instance. A load balancer
 whose targets are all unhealthy is NOT idle: AWS fails open and routes to them.
 An ALB whose listeners redirect or return fixed responses is not reported.
 A load balancer whose target group belongs to an Auto Scaling group or ECS
-service (possibly scaled to zero), or a CLB named by an Auto Scaling group, is
+service (possibly scaled to zero), or a CLB named by an Auto Scaling group or
+ECS service, is
 not reported either. These lookups run once per region and only when a load
 balancer would otherwise be reported; any failure fails the whole detector.
 
@@ -115,18 +116,19 @@ _ECS_DESCRIBE_BATCH = 10  # DescribeServices accepts at most 10 services.
 class _ScaledToZeroLookup:
     """Lazy, once-per-region lookup of load balancer users that may be scaled to 0.
 
-    An Auto Scaling group (TargetGroupARNs, LoadBalancerNames) or an ECS service
-    (loadBalancers[].targetGroupArn) scaled to zero leaves its load balancer with
-    no registered targets, but the load balancer is not abandoned. Nothing is
-    read until a load balancer would otherwise be reported. Any error
-    (including AccessDenied) propagates so no false finding is created.
+    An Auto Scaling group (TargetGroupARNs, LoadBalancerNames, TrafficSources) or
+    an ECS service (loadBalancers and every task set's loadBalancers) scaled to
+    zero leaves its load balancer with no registered targets, but the load
+    balancer is not abandoned. Nothing is read until a load balancer would
+    otherwise be reported. Any error (including AccessDenied) propagates so no
+    false finding is created.
     """
 
     def __init__(self, session: boto3.Session, region: str) -> None:
         self._session = session
         self._region = region
         self._asg: tuple[set[str], set[str]] | None = None
-        self._ecs: set[str] | None = None
+        self._ecs: tuple[set[str], set[str]] | None = None
 
     def _asg_sets(self) -> tuple[set[str], set[str]]:
         if self._asg is None:
@@ -137,13 +139,38 @@ class _ScaledToZeroLookup:
                 for group in page.get("AutoScalingGroups", []):
                     tg_arns.update(group.get("TargetGroupARNs", []))
                     lb_names.update(group.get("LoadBalancerNames", []))
+                    # TrafficSources (AttachTrafficSources) are not covered by
+                    # DescribeLoadBalancerTargetGroups. An identifier is a
+                    # target group ARN or a Classic load balancer name.
+                    for source in group.get("TrafficSources") or []:
+                        ident = source.get("Identifier")
+                        if ident:
+                            tg_arns.add(ident)
+                            lb_names.add(ident)
             self._asg = (tg_arns, lb_names)
         return self._asg
 
-    def _ecs_target_groups(self) -> set[str]:
+    def _ecs_sets(self) -> tuple[set[str], set[str]]:
+        """(target group ARNs, Classic load balancer names) used by ECS services."""
         if self._ecs is None:
             client = self._session.client("ecs", region_name=self._region)
-            found: set[str] = set()
+            tg_arns: set[str] = set()
+            clb_names: set[str] = set()
+
+            def collect(refs: list[dict[str, Any]]) -> None:
+                for lb_ref in refs or []:
+                    arn = lb_ref.get("targetGroupArn")
+                    if arn:
+                        tg_arns.add(arn)
+                    name = lb_ref.get("loadBalancerName")
+                    if name:
+                        clb_names.add(name)
+                    alt = (lb_ref.get("advancedConfiguration") or {}).get(
+                        "alternateTargetGroupArn"
+                    )
+                    if alt:
+                        tg_arns.add(alt)
+
             clusters: list[str] = []
             for page in paginate_all(client.get_paginator("list_clusters")):
                 clusters.extend(page.get("clusterArns", []))
@@ -160,11 +187,10 @@ class _ScaledToZeroLookup:
                         services=services[i : i + _ECS_DESCRIBE_BATCH],
                     )
                     for svc in resp.get("services", []):
-                        for lb_ref in svc.get("loadBalancers", []):
-                            arn = lb_ref.get("targetGroupArn")
-                            if arn:
-                                found.add(arn)
-            self._ecs = found
+                        collect(svc.get("loadBalancers", []))
+                        for task_set in svc.get("taskSets") or []:
+                            collect(task_set.get("loadBalancers", []))
+            self._ecs = (tg_arns, clb_names)
         return self._ecs
 
     def target_group_in_use(self, target_group_arns: list[str]) -> bool:
@@ -173,11 +199,12 @@ class _ScaledToZeroLookup:
             return False
         wanted = set(target_group_arns)
         return bool(wanted & self._asg_sets()[0]) or bool(
-            wanted & self._ecs_target_groups()
+            wanted & self._ecs_sets()[0]
         )
 
-    def clb_in_asg(self, name: str) -> bool:
-        return name in self._asg_sets()[1]
+    def clb_in_use(self, name: str) -> bool:
+        """True if an Auto Scaling group or an ECS service names this CLB."""
+        return name in self._asg_sets()[1] or name in self._ecs_sets()[1]
 
 
 class LoadBalancerDetector(BaseDetector):
@@ -394,8 +421,9 @@ class LoadBalancerDetector(BaseDetector):
                 if healthy_count > 0:
                     continue  # Safety net: health lists an InService instance.
 
-                # Named by an Auto Scaling group (maybe scaled to 0): not abandoned.
-                if lookup.clb_in_asg(lb_name):
+                # Named by an Auto Scaling group or an ECS service (maybe
+                # scaled to 0): not abandoned.
+                if lookup.clb_in_use(lb_name):
                     continue
 
                 monthly = self.monthly_cost("clb", region)
@@ -533,8 +561,8 @@ class LoadBalancerDetector(BaseDetector):
         else:
             state_note = (
                 "# It has no registered instances and is not attached to an\n"
-                "# Auto Scaling group found by the scan. DNS names and\n"
-                "# listeners are lost when it is deleted.\n"
+                "# Auto Scaling group or ECS service found by the scan. DNS\n"
+                "# names and listeners are lost when it is deleted.\n"
             )
         return (
             f"# REVIEW BEFORE RUNNING\n"

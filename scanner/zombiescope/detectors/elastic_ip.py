@@ -8,6 +8,7 @@ EIPs tagged `zombiescope:ignore=true` are skipped.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -70,6 +71,13 @@ class ElasticIpDetector(BaseDetector):
             domain: str = addr.get("Domain", "vpc")
 
             monthly = self.monthly_cost(region)
+            # Addresses brought with BYOIP are not charged
+            # (https://aws.amazon.com/vpc/pricing/). Still reported: idle.
+            pool = self._safe(addr.get("PublicIpv4Pool"))
+            byoip = pool.startswith("ipv4pool-")
+            if byoip:
+                monthly = 0.0
+            service = self._safe(addr.get("ServiceManaged"))
             allocation_display = resolve_display_id(alloc_id, "eipalloc", redact)
             # With redaction on, the public IP is left out of the evidence
             # (even hashed, an IPv4 address can be brute-forced).
@@ -78,6 +86,8 @@ class ElasticIpDetector(BaseDetector):
                 allocation_display,
                 None if redact else public_ip,
                 domain,
+                pool=pool if byoip else None,
+                service_managed=service or None,
             )
 
             display_id = allocation_display
@@ -94,12 +104,23 @@ class ElasticIpDetector(BaseDetector):
                     monthly_cost_usd=monthly,
                     cost_is_estimate=True,
                     exorcism_plan=with_redaction_notice(
-                        self.exorcism(display_id, region, cost=monthly), redact
+                        self.exorcism(
+                            display_id,
+                            region,
+                            cost=monthly,
+                            service_managed=service or None,
+                        ),
+                        redact,
                     ),
                 )
             )
 
         return findings
+
+    @staticmethod
+    def _safe(value: Any) -> str:
+        """An API string reduced to safe characters (it goes into plan comments)."""
+        return re.sub(r"[^A-Za-z0-9_.:-]", "", str(value or ""))
 
     # -- evidence ------------------------------------------------------------
 
@@ -109,10 +130,13 @@ class ElasticIpDetector(BaseDetector):
         allocation_display: str,
         public_ip_display: str | None,
         domain: str,
+        pool: str | None = None,
+        service_managed: str | None = None,
     ) -> list[str]:
         """Evidence lines for an idle Elastic IP (also used by the demo).
 
         Pass ``public_ip_display=None`` to leave the public IP out (redacted reports).
+        ``pool`` is a BYOIP address pool ID (the address is not charged).
         """
         rate, used_fallback = _get_hourly_rate(region)
         evidence = [
@@ -121,10 +145,18 @@ class ElasticIpDetector(BaseDetector):
         ]
         if public_ip_display is not None:
             evidence.append(f"Public IP: {public_ip_display}")
-        evidence += [
-            f"Domain: {domain}",
-            f"Idle charge: ${rate:.4f}/hour",
-        ]
+        evidence.append(f"Domain: {domain}")
+        if pool:
+            evidence.append(
+                f"Address pool: {pool} (Bring Your Own IP; AWS does not charge "
+                "for BYOIP public IPv4 addresses)"
+            )
+        else:
+            evidence.append(f"Idle charge: ${rate:.4f}/hour")
+        if service_managed:
+            evidence.append(
+                f"Managed by service: {service_managed}; release it through that service"
+            )
         if used_fallback:
             evidence.append(
                 f"Note: price used us-east-1 fallback rate "
@@ -151,15 +183,21 @@ class ElasticIpDetector(BaseDetector):
         region: str,
         *,
         cost: float = 0.0,
+        service_managed: str | None = None,
         **kwargs: Any,
     ) -> str:
+        managed = (
+            f"# WARNING: Managed by service: {service_managed}; release it through that service.\n"
+            if service_managed
+            else ""
+        )
         return f"""\
 # REVIEW BEFORE RUNNING
 set -euo pipefail
 # Zombie: Unassociated Elastic IP (Tombstone)
 # Estimated monthly savings: ${cost:.2f}
 # No data-loss risk: Elastic IPs hold no data.
-# WARNING: releasing the address is permanent.
+{managed}# WARNING: releasing the address is permanent.
 # The same public IP may not be available again. Check that nothing allowlists
 # or points DNS at it.
 

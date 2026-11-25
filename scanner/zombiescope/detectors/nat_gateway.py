@@ -172,9 +172,7 @@ class NatGatewayDetector(BaseDetector):
             resp = aws_call(cw.get_metric_data, **kwargs)
             results = resp.get("MetricDataResults", [])
             if not results:
-                raise RuntimeError(
-                    f"CloudWatch returned no MetricDataResults for {nat_id}"
-                )
+                raise RuntimeError("CloudWatch returned no MetricDataResults")
             token = resp.get("NextToken")
             for result in results:
                 status = result.get("StatusCode")
@@ -186,8 +184,7 @@ class NatGatewayDetector(BaseDetector):
                     pass
                 elif status != "Complete":
                     raise RuntimeError(
-                        f"CloudWatch result for {nat_id} is not complete "
-                        f"(StatusCode={status!r})"
+                        f"CloudWatch result is not complete (StatusCode={status!r})"
                     )
                 total += sum(result.get("Values", []))
             if not token:
@@ -270,8 +267,9 @@ class NatGatewayDetector(BaseDetector):
                 f"# Deleting the NAT gateway does NOT release its address; it stays\n"
                 f"# allocated and keeps billing as an idle Elastic IP.\n"
                 f"# Allocation ID(s): {listing}\n"
-                f"# WARNING: releasing the address is permanent; you lose this IP and\n"
-                f"# cannot get the same one back. Uncomment only if nothing allowlists it.\n"
+                f"# WARNING: releasing the address is permanent; you may lose this IP.\n"
+                f"# The same public IP may not be available again. Uncomment only if\n"
+                f"# nothing allowlists it.\n"
                 f"{release}"
             )
         return (

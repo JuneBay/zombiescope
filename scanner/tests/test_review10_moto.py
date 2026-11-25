@@ -107,4 +107,4 @@ def test_dlm_tagged_snapshot_with_deleted_volume_is_reported() -> None:
 
     mine = [f for f in _detect_200_days_later(session, "us-east-1") if f.display_id == snap]
     assert len(mine) == 1
-    assert any("Tagged by Data Lifecycle Manager (aws:dlm:)" in e for e in mine[0].evidence)
+    assert any("Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime" in e for e in mine[0].evidence)

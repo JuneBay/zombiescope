@@ -25,7 +25,7 @@ from zombiescope.detectors.load_balancer import LoadBalancerDetector
 from zombiescope.detectors.nat_gateway import NatGatewayDetector
 from zombiescope.detectors.orphan_snapshot import (
     ARCHIVE_EVIDENCE,
-    DLM_EVIDENCE,
+    DLM_COUNT_EVIDENCE,
     OrphanSnapshotDetector,
 )
 from zombiescope.scan import scan_region
@@ -52,18 +52,21 @@ def _session() -> boto3.Session:
 
 
 def test_dlm_evidence_text_is_exact() -> None:
-    assert DLM_EVIDENCE == (
-        "Tagged by Data Lifecycle Manager (aws:dlm:); DLM no longer manages a "
-        "snapshot once its source volume is gone"
+    # Changed on purpose (twelfth review, item 1): the old unconditional
+    # DLM_EVIDENCE sentence is replaced by the count-based and age-based rule.
+    assert DLM_COUNT_EVIDENCE == (
+        "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag "
+        "(count-based schedule); DLM no longer manages the snapshots of a "
+        "count-based schedule once the source volume is deleted"
     )
 
 
 def test_dlm_snapshot_plan_header_has_the_comment_and_plain_snapshot_has_not() -> None:
     dlm = _snapshot_findings([_snapshot("snap-d", [{"Key": "aws:dlm:policy", "Value": "x"}])])[0]
     plain = _snapshot_findings([_snapshot("snap-p")])[0]
-    assert "# Tagged by Data Lifecycle Manager (aws:dlm:)" in dlm.exorcism_plan
-    assert DLM_EVIDENCE in dlm.evidence
-    assert DLM_EVIDENCE not in plain.evidence
+    assert f"# {DLM_COUNT_EVIDENCE}" in dlm.exorcism_plan
+    assert DLM_COUNT_EVIDENCE in dlm.evidence
+    assert DLM_COUNT_EVIDENCE not in plain.evidence
     assert "Data Lifecycle Manager" not in plain.exorcism_plan
 
 

@@ -90,15 +90,16 @@ def test_snapshot_managed_by_a_backup_service_is_skipped(key: str) -> None:
     assert _snapshot_findings([_snapshot("snap-managed", [{"Key": key, "Value": "x"}])]) == []
 
 
-# Changed on purpose (eleventh review, item 1): an aws:dlm: snapshot whose
-# source volume is gone is now reported, with the DLM evidence line.
+# Changed on purpose (twelfth review, item 1): a DLM snapshot with no
+# aws:dlm:expirationTime tag gets the count-based evidence line.
 def test_dlm_snapshot_is_reported_with_dlm_evidence() -> None:
     tags = [{"Key": "aws:dlm:lifecycle-policy-id", "Value": "policy-1"}]
     findings = _snapshot_findings([_snapshot("snap-dlm", tags)])
     assert len(findings) == 1
     assert (
-        "Tagged by Data Lifecycle Manager (aws:dlm:); DLM no longer manages a "
-        "snapshot once its source volume is gone"
+        "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag "
+        "(count-based schedule); DLM no longer manages the snapshots of a "
+        "count-based schedule once the source volume is deleted"
     ) in findings[0].evidence
     assert "Data Lifecycle Manager" in findings[0].exorcism_plan
 

@@ -73,6 +73,10 @@ class _FakeEc2:
             },
             "describe_snapshots": lambda **kw: {"Snapshots": self.snapshots},
             "describe_images": lambda **kw: {"Images": self.images},
+            "describe_launch_templates": lambda **kw: {"LaunchTemplates": []},
+            "describe_launch_template_versions": lambda **kw: {
+                "LaunchTemplateVersions": []
+            },
         }
         record = self.image_calls if name == "describe_images" else None
         return _Pager(fns[name], record)

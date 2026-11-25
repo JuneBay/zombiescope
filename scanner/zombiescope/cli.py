@@ -234,7 +234,20 @@ def _run_scan(args: argparse.Namespace) -> None:
         print(CREDENTIALS_MESSAGE, file=sys.stderr)
         sys.exit(1)
     except Exception as exc:
-        logger.error(f"Fatal error: {exc}")
+        # Log only the exception class (plus error code and operation for a
+        # botocore ClientError): the message can hold an ARN or account ID.
+        response = getattr(exc, "response", None)
+        if isinstance(response, dict):
+            code = response.get("Error", {}).get("Code", "Unknown")
+            operation = getattr(exc, "operation_name", None) or "unknown"
+            logger.error(
+                "Fatal error: %s (error code %s, operation %s)",
+                type(exc).__name__,
+                code,
+                operation,
+            )
+        else:
+            logger.error("Fatal error: %s", type(exc).__name__)
         sys.exit(1)
 
 

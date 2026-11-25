@@ -227,6 +227,8 @@ def scan_region(
             skip_reason = region_skip_reason_for_code(code)
             if skip_reason is not None:
                 logger.warning("Region %s skipped: %s", region, skip_reason)
+                if failed is not None:
+                    failed.extend(local_failed)  # keep checks that failed earlier
                 return [], {"region": region, "reason": skip_reason}
             # Only this detector failed; record it and continue
             logger.warning(
@@ -251,15 +253,17 @@ def scan_region(
             # Fatal: region endpoint unreachable (DNS, connect or read timeout, ...)
             reason = f"endpoint unreachable ({type(exc).__name__})"
             logger.warning("Region %s skipped: %s", region, reason)
+            if failed is not None:
+                failed.extend(local_failed)  # keep checks that failed earlier
             return [], {"region": region, "reason": reason}
         except Exception as exc:
-            # Non-fatal: just this detector failed; record it and continue
+            # Non-fatal: just this detector failed; record it and continue.
+            # Only the class name is logged: a message may hold account data.
             logger.warning(
-                "Region %s, detector %s failed: %s: %s",
+                "Region %s, detector %s failed: %s",
                 region,
                 detector.DETECTOR_ID,
                 type(exc).__name__,
-                exc,
             )
             _record_failure(local_failed, region, detector, type(exc).__name__)
 
