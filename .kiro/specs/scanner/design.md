@@ -352,7 +352,7 @@ The coroner receives only the `Finding` dataclass. It never receives raw ARNs, a
 |---|---|---|
 | No credentials | `botocore.exceptions.NoCredentialsError` at client creation | Exit code 1, message to stderr |
 | Access denied on one check | `ClientError` with code `AccessDenied`/`UnauthorizedOperation` in one detector | Append `{region, detector_id, reason}` to `meta.detectors_failed`; keep the other detectors' findings |
-| Region cannot be read | `AuthFailure`, opt-in required, or every detector denied/throttled | Append to `regions_skipped`; continue |
+| Region cannot be read | `AuthFailure`, opt-in required, or every detector in it failed (denied, throttled or any other error) | Append to `regions_skipped`; continue |
 | Endpoint unreachable | `EndpointResolutionError`, `ConnectTimeoutError` | Append to `regions_skipped`; continue |
 | Throttling | `ClientError` with code `ThrottlingException`/`RequestLimitExceeded` | Retry up to 5× with exponential back-off (1 s, 2 s, 4 s, 8 s, 16 s) |
 | Detector exception | Any unhandled exception inside `detect()` | Log warning; skip that detector for that region; do not crash |

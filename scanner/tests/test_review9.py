@@ -33,6 +33,7 @@ from zombiescope.scan import (
 )
 
 from .test_review7 import _FIXED, _REDIRECT, _TG, _detect, _FakeElbv2, _lb
+from .scaling_stub import EMPTY_SCALING, SCALING_SERVICES
 from .test_review8 import (  # noqa: F401  (real_age_floors is a fixture)
     _FakeEc2,
     _instance,
@@ -245,6 +246,8 @@ class _ElbSession:
         self._client = client
 
     def client(self, name: str, region_name: str | None = None) -> Any:
+        if name in SCALING_SERVICES:
+            return EMPTY_SCALING
         return self._client
 
 

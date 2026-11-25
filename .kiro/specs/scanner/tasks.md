@@ -46,7 +46,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ## Phase 4 – Scan orchestration
 
-- [x] **T15** – Write `scanner/zombiescope/scan.py`: `scan_region(session, region, detectors) -> tuple[list[Finding], dict | None]`; wraps each detector call in a try/except; a denied or throttled check (or any other error) drops only that detector and is recorded in `meta.detectors_failed`; the region is recorded in `regions_skipped` with a reason only when it cannot be read (authentication, opt-in, unreachable endpoint) or every check in it is denied or throttled. The retry decorator (`retry.py`) wraps every AWS call the detectors make (`aws_call`, `paginate_all`), not session creation. *(R17, R18)*
+- [x] **T15** – Write `scanner/zombiescope/scan.py`: `scan_region(session, region, detectors) -> tuple[list[Finding], dict | None]`; wraps each detector call in a try/except; a denied or throttled check (or any other error) drops only that detector and is recorded in `meta.detectors_failed`; the region is recorded in `regions_skipped` with a reason only when it cannot be read (authentication, opt-in, unreachable endpoint) or every check in it failed (denied, throttled or any other error). The retry decorator (`retry.py`) wraps every AWS call the detectors make (`aws_call`, `paginate_all`), not session creation. *(R17, R18)*
 
 - [x] **T16** – Extend `scan.py` with `scan_all(regions, detectors, max_workers=5) -> ScanResult` using `ThreadPoolExecutor`; each worker calls `scan_region` with its own boto3 `Session`. *(R02, R18)*
 

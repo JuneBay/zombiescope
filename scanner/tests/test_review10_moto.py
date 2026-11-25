@@ -63,9 +63,7 @@ def test_cross_region_copy_is_reported_as_not_found_and_maybe_a_copy() -> None:
     assert "copy you keep on purpose" in mine[0].exorcism_plan
 
 
-@pytest.mark.parametrize(
-    "key", ["aws:backup:source-resource", "aws:dlm:lifecycle-policy-id"]
-)
+@pytest.mark.parametrize("key", ["aws:backup:source-resource"])
 @mock_aws
 def test_snapshot_tagged_by_a_backup_service_is_skipped(key: str) -> None:
     session = _session()
@@ -87,3 +85,26 @@ def test_snapshot_tagged_by_a_backup_service_is_skipped(key: str) -> None:
     assert [f for f in findings if f.display_id == snap] == []
     # Control: the same detector run still reports other old snapshots.
     assert findings
+
+
+# Changed on purpose (eleventh review, item 1): aws:dlm: is no longer skipped.
+@mock_aws
+def test_dlm_tagged_snapshot_with_deleted_volume_is_reported() -> None:
+    session = _session()
+    ec2 = session.client("ec2", region_name="us-east-1")
+    vol = ec2.create_volume(AvailabilityZone="us-east-1a", Size=8, VolumeType="gp3")
+    snap = ec2.create_snapshot(
+        VolumeId=vol["VolumeId"],
+        Description="dlm",
+        TagSpecifications=[
+            {
+                "ResourceType": "snapshot",
+                "Tags": [{"Key": "aws:dlm:lifecycle-policy-id", "Value": "x"}],
+            }
+        ],
+    )["SnapshotId"]
+    ec2.delete_volume(VolumeId=vol["VolumeId"])
+
+    mine = [f for f in _detect_200_days_later(session, "us-east-1") if f.display_id == snap]
+    assert len(mine) == 1
+    assert any("Tagged by Data Lifecycle Manager (aws:dlm:)" in e for e in mine[0].evidence)

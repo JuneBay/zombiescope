@@ -9,8 +9,7 @@ Finds snapshots that are:
   - not referenced by any AMI (disabled AMIs included)
 
 Snapshots tagged `zombiescope:ignore=true` or `zombiescope:backup`, snapshots
-with a tag key starting with `aws:backup:` or `aws:dlm:` (managed by AWS Backup
-or Data Lifecycle Manager), and
+with a tag key starting with `aws:backup:` (managed by AWS Backup), and
 snapshots whose description starts with "ZombieScope pre-delete backup"
 (made by the cleanup plans), are skipped.
 """
@@ -41,8 +40,20 @@ _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 
 _ORPHAN_AGE_THRESHOLD_DAYS = 90
 
-# Tag key prefixes set by AWS Backup and Data Lifecycle Manager.
-_MANAGED_TAG_PREFIXES = ("aws:backup:", "aws:dlm:")
+# Tag key prefix set by AWS Backup (skipped). aws:dlm: snapshots are reported:
+# DLM no longer manages a snapshot once its source volume is gone.
+_MANAGED_TAG_PREFIXES = ("aws:backup:",)
+_DLM_TAG_PREFIX = "aws:dlm:"
+
+DLM_EVIDENCE = (
+    "Tagged by Data Lifecycle Manager (aws:dlm:); DLM no longer manages a "
+    "snapshot once its source volume is gone"
+)
+ARCHIVE_EVIDENCE = (
+    "Storage tier: archive (estimate uses the standard snapshot rate; archived "
+    "snapshots have a 90-day minimum archive period and an early deletion is "
+    "charged pro rata)"
+)
 
 SNAPSHOT_COST_NOTE = (
     "Note: estimate uses the full source volume size; AWS bills only the "
@@ -114,10 +125,13 @@ class OrphanSnapshotDetector(BaseDetector):
                     BACKUP_DESCRIPTION
                 ):
                     continue
-                # Snapshots managed by AWS Backup or Data Lifecycle Manager are
-                # owned by a backup service, not orphans.
+                # Snapshots managed by AWS Backup are owned by a backup service,
+                # not orphans. aws:dlm: snapshots are not skipped: DLM stops
+                # managing a snapshot once its source volume is gone.
                 if any(k.startswith(_MANAGED_TAG_PREFIXES) for k in tags):
                     continue
+                is_dlm = any(k.startswith(_DLM_TAG_PREFIX) for k in tags)
+                is_archived = snap.get("StorageTier") == "archive"
                 start_time: datetime = snap["StartTime"]
                 if start_time.tzinfo is None:
                     start_time = start_time.replace(tzinfo=timezone.utc)
@@ -160,7 +174,10 @@ class OrphanSnapshotDetector(BaseDetector):
                     else "unknown"
                 )
 
-                evidence = self.build_evidence(region, age_days, size_gib, source_display)
+                evidence = self.build_evidence(
+                    region, age_days, size_gib, source_display,
+                    dlm=is_dlm, archived=is_archived,
+                )
 
                 findings.append(
                     Finding(
@@ -174,7 +191,11 @@ class OrphanSnapshotDetector(BaseDetector):
                         monthly_cost_usd=monthly,
                         cost_is_estimate=True,
                         exorcism_plan=with_redaction_notice(
-                            self.exorcism(display_id, region, cost=monthly), redact
+                            self.exorcism(
+                                display_id, region, cost=monthly,
+                                dlm=is_dlm, archived=is_archived,
+                            ),
+                            redact,
                         ),
                     )
                 )
@@ -185,7 +206,12 @@ class OrphanSnapshotDetector(BaseDetector):
 
     @staticmethod
     def build_evidence(
-        region: str, age_days: int, size_gib: int, source_display: str
+        region: str,
+        age_days: int,
+        size_gib: int,
+        source_display: str,
+        dlm: bool = False,
+        archived: bool = False,
     ) -> list[str]:
         """Evidence lines for an orphan snapshot (also used by the demo)."""
         _, used_fallback = _get_snapshot_rate(region)
@@ -197,6 +223,10 @@ class OrphanSnapshotDetector(BaseDetector):
             "Not referenced by any AMI",
             SNAPSHOT_COST_NOTE,
         ]
+        if dlm:
+            evidence.append(DLM_EVIDENCE)
+        if archived:
+            evidence.append(ARCHIVE_EVIDENCE)
         if used_fallback:
             evidence.append(
                 f"Note: price used us-east-1 fallback rate "
@@ -225,8 +255,22 @@ class OrphanSnapshotDetector(BaseDetector):
         region: str,
         *,
         cost: float = 0.0,
+        dlm: bool = False,
+        archived: bool = False,
         **kwargs: Any,
     ) -> str:
+        extra = ""
+        if dlm:
+            extra += (
+                "# Tagged by Data Lifecycle Manager (aws:dlm:); DLM no longer manages a\n"
+                "# snapshot once its source volume is gone.\n"
+            )
+        if archived:
+            extra += (
+                "# Storage tier: archive. The estimate uses the standard snapshot rate;\n"
+                "# archived snapshots have a 90-day minimum archive period and an early\n"
+                "# deletion is charged pro rata.\n"
+            )
         return f"""\
 # REVIEW BEFORE RUNNING
 set -euo pipefail
@@ -237,7 +281,7 @@ set -euo pipefail
 # cross-region or cross-account disaster-recovery copy) has an arbitrary volume
 # ID. Check that this snapshot is not a copy you keep on purpose.
 # Verify there are no AMI dependencies before deleting.
-
+{extra}
 # Delete the orphaned snapshot
 aws ec2 delete-snapshot \\
   --snapshot-id {display_id} \\

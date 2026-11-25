@@ -36,6 +36,7 @@ from zombiescope.detectors.stopped_instance import StoppedInstanceDetector
 from zombiescope.redact import make_display_id, new_redaction_key
 from zombiescope.scan import CREDENTIAL_ERRORS, scan_all, scan_region
 
+from .scaling_stub import EMPTY_SCALING, SCALING_SERVICES
 from .test_review7 import _TG, _detect, _FakeElbv2, _lb
 
 REGION = "us-east-1"
@@ -92,6 +93,8 @@ class _Session:
         self._client = client
 
     def client(self, name: str, region_name: str | None = None) -> Any:
+        if name in SCALING_SERVICES:
+            return EMPTY_SCALING
         return self._client
 
 

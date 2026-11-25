@@ -35,6 +35,7 @@ from zombiescope.detectors.orphan_snapshot import (
 from zombiescope.detectors.stopped_instance import StoppedInstanceDetector
 from zombiescope.scan import scan_region
 
+from .scaling_stub import EMPTY_SCALING, SCALING_SERVICES
 REGION = "us-east-1"
 DEMO_REPORT_PATH = (
     Path(__file__).parent.parent.parent / "web" / "public" / "demo" / "report.json"
@@ -126,6 +127,8 @@ class _FakeSession:
         self._client = client
 
     def client(self, name: str, region_name: str | None = None) -> Any:
+        if name in SCALING_SERVICES:
+            return EMPTY_SCALING
         return self._client
 
 

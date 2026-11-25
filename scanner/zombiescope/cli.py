@@ -66,7 +66,18 @@ def _discover_regions() -> list[str]:
         )
         return sorted([r["RegionName"] for r in response["Regions"]])
     except Exception as exc:
-        logger.error(f"Failed to discover regions: {exc}")
+        # Log only the error code and operation: the message can contain the
+        # caller's identity (for example an ARN).
+        response = getattr(exc, "response", None)
+        if isinstance(response, dict):
+            code = response.get("Error", {}).get("Code", "Unknown")
+            operation = getattr(exc, "operation_name", None) or "DescribeRegions"
+        else:
+            code = type(exc).__name__
+            operation = "DescribeRegions"
+        logger.error(
+            "Failed to discover regions: error code %s (operation %s)", code, operation
+        )
         raise
 
 

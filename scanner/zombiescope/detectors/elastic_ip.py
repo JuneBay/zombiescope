@@ -159,6 +159,9 @@ set -euo pipefail
 # Zombie: Unassociated Elastic IP (Tombstone)
 # Estimated monthly savings: ${cost:.2f}
 # No data-loss risk: Elastic IPs hold no data.
+# WARNING: releasing the address is permanent.
+# The same public IP may not be available again. Check that nothing allowlists
+# or points DNS at it.
 
 # Release the unassociated Elastic IP
 aws ec2 release-address \\

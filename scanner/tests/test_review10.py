@@ -85,11 +85,22 @@ def test_coroner_text_for_snapshots_does_not_claim_the_volume_is_gone() -> None:
         assert "copy" in text
 
 
-@pytest.mark.parametrize(
-    "key", ["aws:backup:source-resource", "aws:dlm:lifecycle-policy-id"]
-)
+@pytest.mark.parametrize("key", ["aws:backup:source-resource"])
 def test_snapshot_managed_by_a_backup_service_is_skipped(key: str) -> None:
     assert _snapshot_findings([_snapshot("snap-managed", [{"Key": key, "Value": "x"}])]) == []
+
+
+# Changed on purpose (eleventh review, item 1): an aws:dlm: snapshot whose
+# source volume is gone is now reported, with the DLM evidence line.
+def test_dlm_snapshot_is_reported_with_dlm_evidence() -> None:
+    tags = [{"Key": "aws:dlm:lifecycle-policy-id", "Value": "policy-1"}]
+    findings = _snapshot_findings([_snapshot("snap-dlm", tags)])
+    assert len(findings) == 1
+    assert (
+        "Tagged by Data Lifecycle Manager (aws:dlm:); DLM no longer manages a "
+        "snapshot once its source volume is gone"
+    ) in findings[0].evidence
+    assert "Data Lifecycle Manager" in findings[0].exorcism_plan
 
 
 def test_unrelated_aws_tag_does_not_hide_a_snapshot() -> None:
