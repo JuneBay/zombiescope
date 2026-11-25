@@ -55,7 +55,7 @@
 
 .orSeparator {
   font-size: 0.875rem;
-  color: #999;
+  color: #a6a6a6;
   margin: 0.5rem 0;
 }
 
@@ -85,14 +85,14 @@
   margin: 0.5rem 0;
 }
 
-.dropZone p:first-child {
+.dropZone p:first-of-type {
   font-weight: 600;
   color: #ffd700;
 }
 
 .dropHint {
   font-size: 0.875rem;
-  color: #999;
+  color: #a6a6a6;
   margin-top: 0.5rem;
 }
 

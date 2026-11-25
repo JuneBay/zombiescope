@@ -83,3 +83,89 @@ describe('contrast (REQ-GU-051): epitaph text on stone gradients', () => {
     expect(contrast('#777777', '#ffffff')).toBeCloseTo(4.48, 1);
   });
 });
+// ---------------------------------------------------------------------------
+// Task 11.1 extension: every hex text colour outside the tombstones.
+// ---------------------------------------------------------------------------
+import { readdirSync } from 'node:fs';
+
+const srcDir = resolve(__dirname, '../..');
+const componentsDir = resolve(__dirname, '..');
+const BG_MAIN = '#16213e';
+// #16213e under the 10% gold hover overlay (banner and drop zone).
+const BG_HOVER = '#2d3338';
+
+/**
+ * Text that never sits on BG_MAIN / BG_HOVER. Keyed by `file|selector|colour`.
+ * Each entry names the background it really sits on; that pair is checked instead.
+ */
+const EXCEPTIONS: Record<string, string> = {
+  // Hover state of the demo button: dark text on the solid gold button.
+  'LandingScreen.module.css|.button:hover|#1a1a2e': '#ffd700',
+  // Coroner panel text sits on the panel's own opaque background.
+  'CoronerPanel.module.css|.panel|#e0e0e0': '#1a1a2e',
+  // Hover state of the coroner buttons: dark text on the solid gold button.
+  'CoronerPanel.module.css|.copyButton:hover, .resurrectButton:hover|#1a1a2e': '#ffd700',
+};
+
+interface TextColour {
+  file: string;
+  selector: string;
+  colour: string;
+}
+
+function collectTextColours(): TextColour[] {
+  const files = readdirSync(componentsDir)
+    .filter((f) => f.endsWith('.module.css') && f !== 'Tombstone.module.css')
+    .map((f) => ({ name: f, path: resolve(componentsDir, f) }));
+  files.push({ name: 'index.css', path: resolve(srcDir, 'index.css') });
+  const out: TextColour[] = [];
+  for (const f of files) {
+    const text = readFileSync(f.path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = ruleRe.exec(text))) {
+      const selector = m[1].trim().replace(/\s+/g, ' ');
+      const declRe = /(?:^|[;\s])color:\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\s*(?:;|$)/g;
+      let d: RegExpExecArray | null;
+      while ((d = declRe.exec(m[2]))) {
+        out.push({ file: f.name, selector, colour: d[1].toLowerCase() });
+      }
+    }
+  }
+  return out;
+}
+
+describe('contrast (task 11.1): all text colours outside tombstones', () => {
+  const colours = collectTextColours();
+
+  it('finds the text colours it is supposed to check', () => {
+    expect(colours.length).toBeGreaterThan(20);
+    expect(colours.some((c) => c.file === 'MotionToggle.module.css')).toBe(true);
+    expect(colours.some((c) => c.file === 'GraveyardScene.module.css')).toBe(true);
+  });
+
+  for (const c of colours) {
+    const key = `${c.file}|${c.selector}|${c.colour}`;
+    const exceptionBg = EXCEPTIONS[key];
+    if (exceptionBg) {
+      it(`${key} (exception) is >= 4.5:1 on ${exceptionBg}`, () => {
+        expect(contrast(c.colour, exceptionBg)).toBeGreaterThanOrEqual(4.5);
+      });
+    } else {
+      it(`${key} is >= 4.5:1 on ${BG_MAIN} and ${BG_HOVER}`, () => {
+        expect(contrast(c.colour, BG_MAIN), `on ${BG_MAIN}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(c.colour, BG_HOVER), `on ${BG_HOVER}`).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+
+  it('--color-text-* tokens are >= 4.5:1 on both backgrounds', () => {
+    const tokens = readFileSync(resolve(srcDir, 'styles/tokens.css'), 'utf8');
+    const found = [...tokens.matchAll(/--color-text-[a-z-]+:\s*(#[0-9a-fA-F]{6})/g)].map((m) => m[1]);
+    expect(found.length).toBeGreaterThan(0);
+    for (const hex of found) {
+      expect(contrast(hex, BG_MAIN), hex).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hex, BG_HOVER), hex).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

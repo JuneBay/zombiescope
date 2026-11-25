@@ -10,8 +10,8 @@
   /* Text colours */
   --color-text-primary: #e0e0e0;    /* Normal text: 12.92:1 against primary bg */
   --color-text-secondary: #b0b0b0;  /* Secondary: 7.87:1 against primary bg */
-  --color-text-muted: #8a8a9a;      /* Muted: 5.02:1 against primary bg */
-  --color-text-dark: #7a7a8c;       /* Dark muted: 4.58:1 against secondary bg only (4.05:1 on primary bg, do not use there) */
+  --color-text-muted: #a8a8b8;      /* Muted: >= 4.5:1 on #16213e and on #2d3338 */
+  --color-text-dark: #9a9aac;       /* Dark muted: >= 4.5:1 on #16213e and on #2d3338 (gold hover overlay) */
 
   /* Accent colours */
   --color-accent-gold: #ffd700;     /* Gold: 12.16:1 against primary bg */

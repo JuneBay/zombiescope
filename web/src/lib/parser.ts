@@ -56,7 +56,7 @@ export function parseReport(raw: unknown): ParseResult {
       return {
         ok: false,
         error: {
-          message: `This report is not valid: field \`${failingField}\` is missing or has the wrong type.`,
+          message: `This report is not valid: field \`${failingField || '(root)'}\` is missing or has the wrong type.`,
           failingField: failingField || undefined,
         },
       };

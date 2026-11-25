@@ -129,7 +129,7 @@
   grid-column: 1 / -1;
   padding: 3rem 2rem;
   text-align: center;
-  color: #999;
+  color: #a6a6a6;
   background: rgba(0, 0, 0, 0.3);
   border-radius: 8px;
 }
@@ -145,7 +145,7 @@
 
 .emptyHint {
   font-size: 0.9rem;
-  color: #666;
+  color: #a0a0a0;
 }
 
 @media (max-width: 768px) {

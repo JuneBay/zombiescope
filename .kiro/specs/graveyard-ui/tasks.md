@@ -179,7 +179,7 @@ drive every data transformation and are covered by fast-check property-based tes
   - Run `vitest --run` and confirm all unit tests pass. Ask the user if anything is unclear before continuing.
 
 - [ ] 11. Accessibility pass
-  - [ ] 11.1 Apply WCAG 2.1 AA colour tokens in `web/src/styles/tokens.css`; verify contrast for
+  - [x] 11.1 Apply WCAG 2.1 AA colour tokens in `web/src/styles/tokens.css`; verify contrast for
     normal text (≥ 4.5:1) and large text (≥ 3:1).
     - _Satisfies: REQ-GU-051_
   - [x] 11.2 Implement `MotionToggle` component and wire `motionReduced` state into fog and

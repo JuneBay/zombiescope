@@ -1,7 +1,5 @@
 # internal working files (not part of the submission)
 _driver/
-규정_요약.md
-일정.md
 *.jsonl
 
 # price-refresh download cache
@@ -29,4 +27,3 @@ report.json
 
 # drafts for the Devpost page and video (internal until final)
 _drafts/
-화면구현_순서표.md
