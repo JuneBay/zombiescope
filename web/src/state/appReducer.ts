@@ -12,7 +12,7 @@ export interface FilterState {
 export type ResurrectStore = ReadonlySet<string>;
 
 export interface AppState {
-  phase: "landing" | "graveyard" | "error";
+  phase: "landing" | "graveyard";
   report: Report | null;
   parseError: string | null;
   filters: FilterState;
@@ -68,7 +68,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         parseError: action.error,
-        phase: "error",
+        phase: "landing",
       };
 
     case "RESET_TO_LANDING":

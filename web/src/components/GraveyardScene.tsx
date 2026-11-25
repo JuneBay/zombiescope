@@ -1,6 +1,8 @@
 import { Finding } from '../types/report';
 import { Tombstone, SizeLegend } from './Tombstone';
 import { CostBanner } from './CostBanner';
+import { FilterBar } from './FilterBar';
+import { SortControl } from './SortControl';
 import { applyFilters, sortFindings } from '../lib/filters';
 import { computeTotalCost } from '../lib/costs';
 import { FilterState, SortKey, ResurrectStore } from '../state/appReducer';
@@ -13,6 +15,8 @@ interface GraveyardSceneProps {
   resurrected: ResurrectStore;
   onTombstoneOpen: (finding: Finding) => void;
   onResurrect: (displayId: string) => void;
+  onUpdateFilters: (filters: FilterState) => void;
+  onUpdateSort: (sort: SortKey) => void;
 }
 
 export function GraveyardScene({
@@ -22,6 +26,8 @@ export function GraveyardScene({
   resurrected,
   onTombstoneOpen,
   onResurrect,
+  onUpdateFilters,
+  onUpdateSort,
 }: GraveyardSceneProps) {
   const visibleFindings = sortFindings(applyFilters(findings, filters, resurrected), sort);
   const totalCost = computeTotalCost(visibleFindings);
@@ -39,6 +45,18 @@ export function GraveyardScene({
       {/* Scene content */}
       <div className={styles.content}>
         <CostBanner totalCost={totalCost} />
+
+        <div className={styles.controls}>
+          <FilterBar
+            findings={findings}
+            filters={filters}
+            onFiltersChange={onUpdateFilters}
+          />
+          <SortControl
+            sort={sort}
+            onSortChange={onUpdateSort}
+          />
+        </div>
 
         <SizeLegend />
 

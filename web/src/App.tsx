@@ -4,6 +4,8 @@ import { parseReport } from "./lib/parser";
 import { deserialiseStore, serialiseStore } from "./lib/resurrect";
 import { LandingScreen } from "./components/LandingScreen";
 import { GraveyardScene } from "./components/GraveyardScene";
+import { CoronerPanel } from "./components/CoronerPanel";
+import { SparedSection } from "./components/SparedSection";
 
 export default function App() {
   const [appState, dispatch] = useReducer(appReducer, initialAppState);
@@ -17,14 +19,12 @@ export default function App() {
     }
   }, []);
 
-  // Persist resurrected findings to localStorage
+  // Persist resurrected findings to localStorage on every change
   useEffect(() => {
-    if (appState.resurrected.size > 0) {
-      try {
-        localStorage.setItem("zombiescope:resurrected", serialiseStore(appState.resurrected));
-      } catch {
-        // Silent fallback on quota error
-      }
+    try {
+      localStorage.setItem("zombiescope:resurrected", serialiseStore(appState.resurrected));
+    } catch {
+      // Silent fallback on quota error
     }
   }, [appState.resurrected]);
 
@@ -35,8 +35,8 @@ export default function App() {
       if (!response.ok) {
         throw new Error("Failed to load demo report");
       }
-      const json = await response.json();
-      const result = parseReport(json);
+      const text = await response.text();
+      const result = parseReport(text);
       
       if (result.ok) {
         dispatch({ type: "SET_REPORT", report: result.report });
@@ -54,8 +54,7 @@ export default function App() {
   const handleLoadFile = async (file: File) => {
     try {
       const text = await file.text();
-      const json = JSON.parse(text);
-      const result = parseReport(json);
+      const result = parseReport(text);
 
       if (result.ok) {
         dispatch({ type: "SET_REPORT", report: result.report });
@@ -66,11 +65,7 @@ export default function App() {
         dispatch({ type: "SET_PARSE_ERROR", error: errorMsg });
       }
     } catch (err) {
-      if (err instanceof SyntaxError) {
-        dispatch({ type: "SET_PARSE_ERROR", error: "Invalid JSON format" });
-      } else {
-        dispatch({ type: "SET_PARSE_ERROR", error: err instanceof Error ? err.message : "Failed to read file" });
-      }
+      dispatch({ type: "SET_PARSE_ERROR", error: err instanceof Error ? err.message : "Failed to read file" });
     }
   };
 
@@ -85,24 +80,37 @@ export default function App() {
       )}
 
       {appState.phase === "graveyard" && appState.report && (
-        <GraveyardScene
-          findings={appState.report.findings}
-          filters={appState.filters}
-          sort={appState.sort}
-          resurrected={appState.resurrected}
-          onTombstoneOpen={(finding) => dispatch({ type: "SET_PANEL_FINDING", finding })}
-          onResurrect={(displayId) => dispatch({ type: "RESURRECT", displayId })}
-        />
-      )}
+        <>
+          <GraveyardScene
+            findings={appState.report.findings}
+            filters={appState.filters}
+            sort={appState.sort}
+            resurrected={appState.resurrected}
+            onTombstoneOpen={(finding) => dispatch({ type: "SET_PANEL_FINDING", finding })}
+            onResurrect={(displayId) => dispatch({ type: "RESURRECT", displayId })}
+            onUpdateFilters={(filters) => dispatch({ type: "UPDATE_FILTERS", filters })}
+            onUpdateSort={(sort) => dispatch({ type: "UPDATE_SORT", sort })}
+          />
 
-      {appState.phase === "error" && appState.parseError && (
-        <div style={{ padding: "2rem", color: "red", textAlign: "center" }}>
-          <h2>Error</h2>
-          <p>{appState.parseError}</p>
-          <button onClick={() => dispatch({ type: "RESET_TO_LANDING" })}>
-            Back to Landing
-          </button>
-        </div>
+          {appState.panelFinding && (
+            <CoronerPanel
+              finding={appState.panelFinding}
+              onClose={() => dispatch({ type: "SET_PANEL_FINDING", finding: null })}
+              onResurrect={(displayId) => {
+                dispatch({ type: "RESURRECT", displayId });
+                dispatch({ type: "SET_PANEL_FINDING", finding: null });
+              }}
+            />
+          )}
+
+          {appState.resurrected.size > 0 && (
+            <SparedSection
+              findings={appState.report.findings}
+              resurrected={appState.resurrected}
+              onUnresurrect={(displayId) => dispatch({ type: "UNRESURRECT", displayId })}
+            />
+          )}
+        </>
       )}
     </div>
   );

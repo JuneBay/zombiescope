@@ -1,0 +1,126 @@
+.sparedSection {
+  padding: 2rem;
+  margin-top: 4rem;
+  background-color: rgba(0, 0, 0, 0.3);
+  border-top: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.heading {
+  font-size: 1.5rem;
+  margin-bottom: 1.5rem;
+  color: #fff;
+}
+
+.plainLabel {
+  font-size: 0.85em;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: normal;
+}
+
+.sparedList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.5rem;
+}
+
+.sparedItem {
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.itemHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+  gap: 1rem;
+}
+
+.itemTitle {
+  font-size: 1rem;
+  color: #fff;
+  margin: 0;
+  word-break: break-word;
+}
+
+.region {
+  display: inline-block;
+  background-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.8);
+  padding: 0.25rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.tagSection {
+  margin-bottom: 1rem;
+}
+
+.tagLabel {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.8);
+  margin: 0 0 0.5rem 0;
+}
+
+.tagCode {
+  display: block;
+  background-color: rgba(0, 0, 0, 0.3);
+  color: rgba(255, 255, 255, 0.9);
+  padding: 0.75rem;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 0.85rem;
+  word-break: break-all;
+  margin: 0;
+}
+
+.unresurrectButton {
+  display: block;
+  width: 100%;
+  padding: 0.75rem;
+  background-color: rgba(100, 150, 255, 0.2);
+  color: #fff;
+  border: 1px solid rgba(100, 150, 255, 0.5);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.unresurrectButton:hover {
+  background-color: rgba(100, 150, 255, 0.3);
+  border-color: rgba(100, 150, 255, 0.7);
+}
+
+.unresurrectButton:focus {
+  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline-offset: 2px;
+}
+
+@media (max-width: 375px) {
+  .sparedSection {
+    padding: 1rem;
+    margin-top: 2rem;
+  }
+
+  .heading {
+    font-size: 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .sparedList {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .itemHeader {
+    flex-direction: column;
+  }
+
+  .region {
+    align-self: flex-start;
+  }
+}

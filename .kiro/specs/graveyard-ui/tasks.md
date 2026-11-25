@@ -161,12 +161,12 @@ drive every data transformation and are covered by fast-check property-based tes
     - _Satisfies: REQ-GU-030, REQ-GU-031_
 
 - [ ] 9. Resurrect action and SparedSection component
-  - [ ] 9.1 Wire the `resurrect` / `unresurrect` actions into the `AppReducer`; persist to and
+  - [x] 9.1 Wire the `resurrect` / `unresurrect` actions into the `AppReducer`; persist to and
     hydrate from `localStorage` using `serialiseStore` / `deserialiseStore` (silent fallback
     on quota error).
     - Modify `web/src/state/appReducer.ts`.
     - _Satisfies: REQ-GU-040, REQ-GU-041_
-  - [ ] 9.2 Implement `SparedSection` component with "Spared (intentionally alive)" heading,
+  - [x] 9.2 Implement `SparedSection` component with "Spared (intentionally alive)" heading,
     per-finding tagging command (`aws ec2 create-tags …` for EC2), and un-resurrect button.
     - Create `web/src/components/SparedSection.tsx` and `SparedSection.module.css`.
     - _Satisfies: REQ-GU-040, REQ-GU-041_
@@ -213,7 +213,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - Modify `web/src/App.tsx` to call `fetch(`${import.meta.env.BASE_URL}demo/report.json`)` (never a
       root-absolute `/demo/...` path, which breaks under the GitHub Pages sub-path) and pipe to `parseReport`.
     - _Satisfies: REQ-GU-002, REQ-GU-003_
-  - [ ]* 13.2 Write integration smoke tests.
+  - [x] 13.2 Write integration smoke tests.
     - Load demo report through `parseReport`; assert `ok: true` and `findings.length === 19`.
     - Render `<GraveyardScene>` with parsed demo report; assert 19 tombstones in the DOM.
     - Activate first tombstone; assert `CoronerPanel` opens with expected `cause_of_death`.
