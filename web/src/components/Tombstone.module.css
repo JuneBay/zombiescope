@@ -1,0 +1,270 @@
+.tombstone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50% 50% 20% 20%;
+  background: linear-gradient(135deg, #8b8b8b 0%, #696969 100%);
+  border: 2px solid #4a4a4a;
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+  padding: 1rem;
+  animation: slideIn 0.6s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+[data-reduced-motion] .tombstone {
+  animation: none;
+}
+
+.tombstone:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 12px rgba(255, 215, 0, 0.3);
+}
+
+.tombstone:focus {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+}
+
+.tombstone:active {
+  transform: scale(0.98);
+}
+
+/* Size classes */
+.pebble {
+  width: 60px;
+  height: 80px;
+  font-size: 0.65rem;
+}
+
+.small {
+  width: 90px;
+  height: 120px;
+  font-size: 0.75rem;
+}
+
+.medium {
+  width: 120px;
+  height: 160px;
+  font-size: 0.85rem;
+}
+
+.large {
+  width: 150px;
+  height: 200px;
+  font-size: 0.95rem;
+}
+
+.colossal {
+  width: 180px;
+  height: 240px;
+  font-size: 1rem;
+}
+
+/* Moss/weathered effect classes */
+.fresh {
+  background: linear-gradient(135deg, #a9a9a9 0%, #808080 100%);
+  filter: none;
+}
+
+.weathered {
+  background: linear-gradient(135deg, #8b8b8b 0%, #696969 100%);
+  filter: grayscale(0.3);
+}
+
+.mossy {
+  background: linear-gradient(135deg, #708090 0%, #556b7f 100%);
+  filter: grayscale(0.5) sepia(0.2);
+}
+
+.ancient {
+  background: linear-gradient(135deg, #556b7f 0%, #3d4d5c 100%);
+  filter: grayscale(0.8) sepia(0.3);
+  opacity: 0.9;
+}
+
+/* Epitaph styling */
+.epitaph {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  text-align: center;
+  flex-grow: 1;
+  justify-content: center;
+}
+
+.resourceType {
+  font-weight: bold;
+  color: #ffd700;
+}
+
+.displayId {
+  font-family: monospace;
+  font-size: 0.9em;
+  color: #e0e0e0;
+  word-break: break-all;
+}
+
+.region {
+  font-size: 0.85em;
+  color: #b0b0b0;
+}
+
+.cost {
+  font-weight: 600;
+  color: #ffeb3b;
+  font-size: 0.95em;
+  margin-top: 0.3rem;
+}
+
+/* Resurrect button */
+.resurrectBtn {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #ffd700;
+  background-color: #1a1a2e;
+  color: #ffd700;
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.resurrectBtn:hover {
+  background-color: #ffd700;
+  color: #1a1a2e;
+  transform: scale(1.1);
+}
+
+.resurrectBtn:focus {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+}
+
+/* Legend */
+.legend {
+  background-color: rgba(26, 26, 46, 0.9);
+  border: 1px solid #ffd700;
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin: 1.5rem 0;
+  color: #e0e0e0;
+}
+
+.legendTitle {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #ffd700;
+  margin: 0 0 1rem 0;
+}
+
+.legendItems {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+}
+
+.legendItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid #666;
+  background-color: rgba(0, 0, 0, 0.3);
+}
+
+.legendSize {
+  font-weight: 600;
+  color: #ffd700;
+}
+
+.legendRange {
+  font-size: 0.85rem;
+  color: #b0b0b0;
+}
+
+/* Legend item size indicators */
+.pebbleItem {
+  min-height: 80px;
+  justify-content: center;
+}
+
+.smallItem {
+  min-height: 100px;
+  justify-content: center;
+}
+
+.mediumItem {
+  min-height: 120px;
+  justify-content: center;
+}
+
+.largeItem {
+  min-height: 140px;
+  justify-content: center;
+}
+
+.colossalItem {
+  min-height: 160px;
+  justify-content: center;
+}
+
+@media (max-width: 375px) {
+  .pebble {
+    width: 50px;
+    height: 70px;
+    font-size: 0.6rem;
+  }
+
+  .small {
+    width: 70px;
+    height: 100px;
+    font-size: 0.65rem;
+  }
+
+  .medium {
+    width: 90px;
+    height: 130px;
+    font-size: 0.75rem;
+  }
+
+  .large {
+    width: 110px;
+    height: 160px;
+    font-size: 0.85rem;
+  }
+
+  .colossal {
+    width: 130px;
+    height: 190px;
+    font-size: 0.9rem;
+  }
+
+  .legendItems {
+    grid-template-columns: 1fr;
+  }
+}

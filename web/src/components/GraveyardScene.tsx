@@ -1,0 +1,65 @@
+import { Finding } from '../types/report';
+import { Tombstone, SizeLegend } from './Tombstone';
+import { CostBanner } from './CostBanner';
+import { applyFilters, sortFindings } from '../lib/filters';
+import { computeTotalCost } from '../lib/costs';
+import { FilterState, SortKey, ResurrectStore } from '../state/appReducer';
+import styles from './GraveyardScene.module.css';
+
+interface GraveyardSceneProps {
+  findings: Finding[];
+  filters: FilterState;
+  sort: SortKey;
+  resurrected: ResurrectStore;
+  onTombstoneOpen: (finding: Finding) => void;
+  onResurrect: (displayId: string) => void;
+}
+
+export function GraveyardScene({
+  findings,
+  filters,
+  sort,
+  resurrected,
+  onTombstoneOpen,
+  onResurrect,
+}: GraveyardSceneProps) {
+  const visibleFindings = sortFindings(applyFilters(findings, filters, resurrected), sort);
+  const totalCost = computeTotalCost(visibleFindings);
+
+  return (
+    <div className={styles.graveyard}>
+      {/* Night scene background */}
+      <div className={styles.background}>
+        <div className={styles.moon}></div>
+        <div className={`${styles.fog} ${styles.fog1}`}></div>
+        <div className={`${styles.fog} ${styles.fog2}`}></div>
+        <div className={`${styles.fog} ${styles.fog3}`}></div>
+      </div>
+
+      {/* Scene content */}
+      <div className={styles.content}>
+        <CostBanner totalCost={totalCost} />
+
+        <SizeLegend />
+
+        <div className={styles.tombstoneGrid}>
+          {visibleFindings.length === 0 ? (
+            <div className={styles.emptyMessage}>
+              <p>No tombstones match your filters.</p>
+              <p className={styles.emptyHint}>Adjust the filters to see findings.</p>
+            </div>
+          ) : (
+            visibleFindings.map((finding) => (
+              <Tombstone
+                key={finding.display_id}
+                finding={finding}
+                onOpen={() => onTombstoneOpen(finding)}
+                onResurrect={() => onResurrect(finding.display_id)}
+              />
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -76,7 +76,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - **Property 7: objects missing required top-level fields return ok:false with failingField set**
     - **Validates: Requirements 3.3, 20.4**
     - File: `web/src/lib/__tests__/parser.property.test.ts`
-  - [ ]* 3.9 Write property test for P8 (cost non-negativity).
+  - [x]* 3.9 Write property test for P8 (cost non-negativity).
     - **Property 8: computeTotalCost returns ≥ 0 for any array of non-negative costs**
     - **Validates: Requirements 4.3**
     - File: `web/src/lib/__tests__/costs.property.test.ts`
@@ -92,7 +92,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - **Property 11: sortFindings produces non-increasing sequences for both sort keys**
     - **Validates: Requirements 9.1, 9.2**
     - File: `web/src/lib/__tests__/filters.property.test.ts`
-  - [ ]* 3.13 Write property test for P12 (epitaph completeness).
+  - [x]* 3.13 Write property test for P12 (epitaph completeness).
     - **Property 12: formatEpitaph(finding) contains resource_type, display_id, region, and "$X / month (estimate)"**
     - **Validates: Requirements 7.1**
     - File: `web/src/lib/__tests__/epitaph.property.test.ts`
@@ -105,7 +105,7 @@ drive every data transformation and are covered by fast-check property-based tes
   - Run `vitest --run` and confirm all property tests pass. Ask the user if anything is unclear before continuing.
 
 - [ ] 5. Landing screen component
-  - [ ] 5.1 Implement `LandingScreen` component with "Enter the graveyard" heading, two entry-point
+  - [x] 5.1 Implement `LandingScreen` component with "Enter the graveyard" heading, two entry-point
     buttons, a drag-and-drop zone, and `parseError` display.
     - Create `web/src/components/LandingScreen.tsx` and `web/src/components/LandingScreen.module.css`.
     - Buttons must be keyboard-accessible (Tab, Enter, Space); drop zone accepts `.json` files only.
@@ -116,12 +116,12 @@ drive every data transformation and are covered by fast-check property-based tes
     - _Satisfies: REQ-GU-002_
 
 - [ ] 6. Tombstone component and GraveyardScene layout
-  - [ ] 6.1 Implement `Tombstone` component: SVG/div scaled by `StoneSize`, weathered by `MossLevel`,
+  - [x] 6.1 Implement `Tombstone` component: SVG/div scaled by `StoneSize`, weathered by `MossLevel`,
     epitaph fields, Resurrect button, `tabIndex={0}`, Enter/Space activation.
     - Create `web/src/components/Tombstone.tsx` and `web/src/components/Tombstone.module.css`.
     - Include the on-screen size legend (maps size tiers to cost ranges, labelled "Tombstone (unused resource)").
     - _Satisfies: REQ-GU-010, REQ-GU-011, REQ-GU-012, REQ-GU-013, REQ-GU-050_
-  - [ ] 6.2 Implement `GraveyardScene` with night-scene background (moon, animated fog), `CostBanner`
+  - [x] 6.2 Implement `GraveyardScene` with night-scene background (moon, animated fog), `CostBanner`
     ("monthly haunting cost (total estimate)" + "Costs are estimates" disclaimer), and `TombstoneGrid`.
     - Create `web/src/components/GraveyardScene.tsx`, `CostBanner.tsx`, and matching CSS modules.
     - Derive `visibleFindings` via `applyFilters` → `sortFindings`; render one `Tombstone` per entry.
@@ -208,7 +208,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - _Satisfies: REQ-GU-060_
 
 - [ ] 13. Demo report integration and smoke tests
-  - [ ] 13.1 Add or verify `web/public/demo/report.json` as a valid synthetic report (19 findings,
+  - [x] 13.1 Add or verify `web/public/demo/report.json` as a valid synthetic report (19 findings,
     fake IDs following `vol-demo0001` pattern); ensure "Load demo graveyard" fetches it.
     - Modify `web/src/App.tsx` to call `fetch(`${import.meta.env.BASE_URL}demo/report.json`)` (never a
       root-absolute `/demo/...` path, which breaks under the GitHub Pages sub-path) and pipe to `parseReport`.

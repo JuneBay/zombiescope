@@ -1,6 +1,7 @@
 import { describe, it } from 'vitest';
 import * as fc from 'fast-check';
 import { applyFilters, sortFindings } from '../filters';
+import { unresurrect, resurrect } from '../resurrect';
 import { arbitraryFinding, arbitraryFilterState, arbitraryResurrectStore } from './arbitraries';
 
 describe('filters.property', () => {
@@ -32,6 +33,23 @@ describe('filters.property', () => {
             }
           }
 
+          // Every finding NOT in result must fail at least one predicate or be resurrected
+          for (const f of findings) {
+            if (result.some((r) => r.display_id === f.display_id)) {
+              continue; // already checked above
+            }
+            // This finding is not in result, so it must fail at least one predicate or be resurrected
+            const failsRegion = filters.regions.length > 0 && !filters.regions.includes(f.region);
+            const failsType = filters.resourceTypes.length > 0 && !filters.resourceTypes.includes(f.resource_type);
+            const failsMinCost = filters.minCostUsd !== null && f.monthly_cost_usd < filters.minCostUsd;
+            const failsMaxCost = filters.maxCostUsd !== null && f.monthly_cost_usd > filters.maxCostUsd;
+            const isResurrected = store.has(f.display_id);
+
+            if (!failsRegion && !failsType && !failsMinCost && !failsMaxCost && !isResurrected) {
+              return false;
+            }
+          }
+
           return true;
         }
       ),
@@ -52,7 +70,20 @@ describe('filters.property', () => {
           const result = applyFilters(findings, filters, store);
 
           // Target must not be in result
-          return !result.some((f) => f.display_id === target.display_id);
+          if (result.some((f) => f.display_id === target.display_id)) {
+            return false;
+          }
+
+          // Second half: after unresurrect, with matching filters, target is present again
+          const unresurrectedStore = unresurrect(target.display_id, store);
+          const filters2: typeof filters = {
+            regions: target.region ? [target.region] : [],
+            resourceTypes: target.resource_type ? [target.resource_type] : [],
+            minCostUsd: target.monthly_cost_usd - 1,
+            maxCostUsd: target.monthly_cost_usd + 1,
+          };
+          const result2 = applyFilters(findings, filters2, unresurrectedStore);
+          return result2.some((f) => f.display_id === target.display_id);
         }
       ),
       { numRuns: 100 }

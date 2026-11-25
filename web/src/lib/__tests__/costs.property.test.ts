@@ -17,7 +17,17 @@ describe('costs.property', () => {
           (findings, filters, resurrected) => {
             const survived = applyFilters(findings, filters, resurrected);
             const total = computeTotalCost(survived);
-            const expected = survived.reduce((sum, f) => sum + f.monthly_cost_usd, 0);
+            
+            // Independent predicate: compute expected from findings directly
+            const expected = findings.filter((f) => {
+              if (resurrected.has(f.display_id)) return false;
+              if (filters.regions.length > 0 && !filters.regions.includes(f.region)) return false;
+              if (filters.resourceTypes.length > 0 && !filters.resourceTypes.includes(f.resource_type)) return false;
+              if (filters.minCostUsd !== null && f.monthly_cost_usd < filters.minCostUsd) return false;
+              if (filters.maxCostUsd !== null && f.monthly_cost_usd > filters.maxCostUsd) return false;
+              return true;
+            }).reduce((sum, f) => sum + f.monthly_cost_usd, 0);
+            
             const tolerance = 0.01; // floating point tolerance
             const diff = Math.abs(total - expected);
             return diff < tolerance;
@@ -70,13 +80,11 @@ describe('costs.property', () => {
   it('P8: computeTotalCost returns non-negative for non-negative costs', () => {
     fc.assert(
       fc.property(
-        fc.array(
-          fc.record({
-            monthly_cost_usd: fc.float({ min: 0, noNaN: true }),
-          })
-        ),
-        (findingLikes) => {
-          const total = findingLikes.reduce((sum, f) => sum + f.monthly_cost_usd, 0);
+        fc.array(arbitraryFinding()),
+        (findings) => {
+          // Filter to ensure all costs are non-negative
+          const nonNegative = findings.filter(f => f.monthly_cost_usd >= 0);
+          const total = computeTotalCost(nonNegative);
           return total >= 0;
         }
       ),
