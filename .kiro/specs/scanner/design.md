@@ -298,9 +298,10 @@ All cost functions must satisfy:
 ```python
 def make_display_id(raw_id: str, prefix: str) -> str:
     """
-    Returns e.g. "vol-a1b2c3d4".
-    SHA-256(raw_id).hexdigest()[:8] prefixed by `prefix` and a hyphen.
-    No salt; deterministic across runs.
+    Returns e.g. "vol-a1b2c3d4e5f6".
+    HMAC-SHA256(key, raw_id).hexdigest()[:12] prefixed by `prefix` and a hyphen.
+    The key is random per scan and never written to the report, so IDs are
+    stable within one scan and different between scans.
     """
 ```
 
@@ -381,7 +382,7 @@ These properties are implemented in `tests/test_costs.py` using `hypothesis.stra
 | P02 | Cost is monotonically non-decreasing in `size_gib`: `size_a >= size_b => cost(size_a) >= cost(size_b)` | `st.floats(min_value=0)` × 2, ordered |
 | P03 | Region multiplier applied exactly once: `cost(size, r) != cost(size, r) * factor^2` for any factor ≠ 1 | Inject a doubled rate; assert result doubles exactly once |
 | P04 | `make_display_id` is deterministic: same input always returns same output | `st.text()` |
-| P05 | `make_display_id` output length is constant (prefix length + 1 + 8 chars) | `st.text()`, `st.text(min_size=1, max_size=10)` |
+| P05 | `make_display_id` output length is constant (prefix length + 1 + 12 chars) | `st.text()`, `st.text(min_size=1, max_size=10)` |
 | P06 | `make_display_id` output never contains the raw resource ID when raw ID ≥ 9 chars | `st.text(min_size=9)` |
 | P07 | `RuleBasedCoroner.explain` returns a dict with keys `cause_of_death`, `risk`, `check_first` for every `detector_id` | `st.sampled_from(DETECTOR_IDS)` with synthetic Finding |
 | P08 | `monthly_cost` for EBS: `cost(0, type, region) == 0.0` | Fixed zero size, all volume types, all regions |

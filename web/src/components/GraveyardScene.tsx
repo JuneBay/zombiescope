@@ -89,9 +89,9 @@ export function GraveyardScene({
               <p className={styles.emptyHint}>Adjust the filters to see findings.</p>
             </div>
           ) : (
-            visibleFindings.map((finding) => (
+            visibleFindings.map((finding, index) => (
               <Tombstone
-                key={finding.display_id}
+                key={`${finding.detector_id}:${finding.region}:${finding.display_id}:${index}`}
                 finding={finding}
                 onOpen={() => onTombstoneOpen(finding)}
                 onResurrect={() => onResurrect(finding.display_id)}

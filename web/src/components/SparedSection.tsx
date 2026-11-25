@@ -30,8 +30,11 @@ export function SparedSection({
       </h2>
 
       <div className={styles.sparedList}>
-        {sparedFindings.map((finding) => (
-          <div key={finding.display_id} className={styles.sparedItem}>
+        {sparedFindings.map((finding, index) => (
+          <div
+            key={`${finding.detector_id}:${finding.region}:${finding.display_id}:${index}`}
+            className={styles.sparedItem}
+          >
             <div className={styles.itemHeader}>
               <h3 className={styles.itemTitle}>
                 {finding.resource_type} - {finding.display_id}

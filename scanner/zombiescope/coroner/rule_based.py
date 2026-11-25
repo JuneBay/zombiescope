@@ -243,6 +243,23 @@ class RuleBasedCoroner:
         risk = template["risk"]
         check_first = template["check_first"]
 
+        # Classic load balancers have registered instances, not target groups.
+        if (
+            finding.detector_id == "load_balancer"
+            and finding.resource_type == "AWS::ElasticLoadBalancing::LoadBalancer"
+        ):
+            cause_of_death = (
+                "This Classic load balancer has no registered instances, so it is "
+                "not serving traffic. AWS charges for the load balancer itself every "
+                "hour, regardless of traffic. AWS does not report how long it has "
+                "been without instances."
+            )
+            check_first = [
+                "Verify no auto-scaling group or external service is attached.",
+                "Check if any DNS records point to this load balancer.",
+                "Confirm it has no registered instances on purpose.",
+            ]
+
         return {
             "cause_of_death": cause_of_death,
             "risk": risk,

@@ -131,6 +131,24 @@ class _Raises(BaseDetector):
         return "# no-op"
 
 
+class _Quiet(BaseDetector):
+    """Detector that works and finds nothing."""
+
+    DETECTOR_ID = "quiet"
+    RESOURCE_TYPE = "AWS::Mock::Quiet"
+
+    def detect(self, session, region):
+        return []
+
+    @staticmethod
+    def monthly_cost(*args, **kwargs):
+        return 0.0
+
+    @staticmethod
+    def exorcism(display_id, region, **kwargs):
+        return "# no-op"
+
+
 class _Ok(BaseDetector):
     DETECTOR_ID = "ok"
     RESOURCE_TYPE = "AWS::Mock::Ok"
@@ -303,7 +321,9 @@ def test_stopped_instance_describe_volumes_error_propagates() -> None:
         StoppedInstanceDetector().detect(session, REGION)
 
     failed: list[dict[str, str]] = []
-    findings, skipped = scan_region(session, REGION, [StoppedInstanceDetector()], failed=failed)
+    findings, skipped = scan_region(
+        session, REGION, [StoppedInstanceDetector(), _Quiet()], failed=failed
+    )
     assert findings == []  # no 0 GiB / $0.00 finding
     assert skipped is None
     assert failed[0]["detector_id"] == "stopped_instance"

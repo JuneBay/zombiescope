@@ -4,7 +4,9 @@ Resource-ID sanitisation.
 make_display_id(raw_id, prefix) -> str
 
 Returns e.g. "vol-a1b2c3d4":
-  HMAC-SHA256(key, raw_id)[:8 hex chars] prefixed with `prefix` and a hyphen.
+  HMAC-SHA256(key, raw_id)[:12 hex chars] prefixed with `prefix` and a hyphen.
+  (12 hex chars = 48 bits, so two resources in one large report are very
+  unlikely to share a display id.)
 
 The key is random, created once per scan (``new_redaction_key``) and kept only
 in memory; it is never written to the report. IDs therefore stay consistent
@@ -45,10 +47,10 @@ def make_display_id(raw_id: str, prefix: str) -> str:
         prefix:  Short resource-type code (e.g. "vol", "eip", "snap").
 
     Returns:
-        A string of the form ``<prefix>-<8 hex chars>``,
-        e.g. ``"vol-a1b2c3d4"``. Stable within one scan, different between scans.
+        A string of the form ``<prefix>-<12 hex chars>``,
+        e.g. ``"vol-a1b2c3d4e5f6"``. Stable within one scan, different between scans.
     """
-    digest = hmac.new(_get_key(), raw_id.encode(), hashlib.sha256).hexdigest()[:8]
+    digest = hmac.new(_get_key(), raw_id.encode(), hashlib.sha256).hexdigest()[:12]
     return f"{prefix}-{digest}"
 
 

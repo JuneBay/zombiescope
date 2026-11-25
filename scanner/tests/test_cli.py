@@ -77,12 +77,12 @@ def test_cli_end_to_end_scan(capsys, monkeypatch):
         for finding in findings:
             display_id = finding["display_id"]
             if finding["detector_id"] == "ebs_unattached":
-                # Redacted format is vol-<8hexchars>
+                # Redacted format is vol-<12hexchars>
                 assert display_id != volume_id, "Volume ID should be redacted"
                 assert display_id.startswith("vol-"), "Redacted volume ID should start with vol-"
-                assert len(display_id) == 12, "Redacted ID should be vol- + 8 hex chars"
+                assert len(display_id) == 16, "Redacted ID should be vol- + 12 hex chars"
             elif finding["detector_id"] == "elastic_ip":
-                # Redacted format is eip-<8hexchars>
+                # Redacted format is eip-<12hexchars>
                 assert display_id != eip_alloc_id, "EIP AllocationId should be redacted"
         
         # Verify regions_scanned

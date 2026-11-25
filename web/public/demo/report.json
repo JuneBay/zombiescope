@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1.0",
   "meta": {
-    "scanned_at": "2026-11-25T20:36:40+00:00",
+    "scanned_at": "2026-11-25T21:22:24+00:00",
     "scanner_version": "0.1.0",
     "regions_scanned": [
       "ap-northeast-2",
@@ -270,7 +270,7 @@
       ],
       "monthly_cost_usd": 16.43,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data. It has no\n# registered targets (or only draining/unused ones), but DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0010 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data.\n# It has no registered targets (or only draining/unused ones)\n# and no redirect or fixed-response listener actions,\n# so it is not serving traffic. DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0010 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
       "coroner": {
         "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
@@ -296,7 +296,7 @@
       ],
       "monthly_cost_usd": 18.4,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $18.40\n# No data-loss risk: load balancers hold no data. It has no\n# registered targets (or only draining/unused ones), but DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn nlb-demo0011 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $18.40\n# No data-loss risk: load balancers hold no data.\n# It has no registered targets (or only draining/unused ones)\n# and no redirect or fixed-response listener actions,\n# so it is not serving traffic. DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn nlb-demo0011 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
       "coroner": {
         "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
@@ -321,14 +321,14 @@
       ],
       "monthly_cost_usd": 18.25,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $18.25\n# No data-loss risk: load balancers hold no data. It has no\n# registered targets (or only draining/unused ones), but DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elb delete-load-balancer \\\n  --load-balancer-name clb-demo0012 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $18.25\n# No data-loss risk: load balancers hold no data.\n# It has no registered instances, so it is not serving\n# traffic. DNS names and listeners are lost when it is deleted.\n\n# Delete the idle load balancer\naws elb delete-load-balancer \\\n  --load-balancer-name clb-demo0012 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
       "coroner": {
-        "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
+        "cause_of_death": "This Classic load balancer has no registered instances, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic. AWS does not report how long it has been without instances.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
         "check_first": [
           "Verify no auto-scaling group or external service is attached.",
           "Check if any DNS records point to this load balancer.",
-          "Confirm the target groups have no registered targets on purpose, or only draining ones."
+          "Confirm it has no registered instances on purpose."
         ]
       }
     },
@@ -479,7 +479,7 @@
       ],
       "monthly_cost_usd": 16.43,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data. It has no\n# registered targets (or only draining/unused ones), but DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0018 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data.\n# It has no registered targets (or only draining/unused ones)\n# and no redirect or fixed-response listener actions,\n# so it is not serving traffic. DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0018 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
       "coroner": {
         "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",

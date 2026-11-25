@@ -60,7 +60,7 @@ def _get_rate(region: str, volume_type: str) -> tuple[float, bool]:
 # Regex to extract date from StateTransitionReason like
 # "User initiated (2024-05-01 10:00:00 GMT)"
 _STATE_TRANSITION_RE = re.compile(
-    r"\((\d{4}-\d{2}-\d{2})\s+\d{2}:\d{2}:\d{2}"
+    r"\((\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})"
 )
 
 
@@ -141,7 +141,8 @@ class StoppedInstanceDetector(BaseDetector):
                         if m:
                             try:
                                 stop_date = datetime.strptime(
-                                    m.group(1), "%Y-%m-%d"
+                                    re.sub(r"\s+", " ", m.group(1)),
+                                    "%Y-%m-%d %H:%M:%S",
                                 ).replace(tzinfo=timezone.utc)
                                 age_days = max(0, (now - stop_date).days)
                                 stop_known = True

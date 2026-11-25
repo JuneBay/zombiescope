@@ -35,8 +35,8 @@
 - WHEN the user runs `zombiescope scan` THEN THE SYSTEM SHALL accept `--regions` (comma-separated region names or the literal `all`), `--out` (output file path, default `report.json`), `--coroner` (flag to attach rule-based coroner notes), and `--redact` (flag to hash resource IDs, on by default).
 - WHEN `--regions all` is supplied THEN THE SYSTEM SHALL query EC2 `DescribeRegions` with `Filters=[{"Name":"opt-in-status","Values":["opt-in-not-required","opted-in"]}]` to build the region list.
 - WHEN `--regions` lists one or more explicit region names THEN THE SYSTEM SHALL scan only those regions and skip the auto-discovery call.
-- WHEN the scan completes without fatal error THEN THE SYSTEM SHALL exit with code 0 and print the output file path to stdout.
-- WHEN the scan fails fatally (e.g. no credentials found) THEN THE SYSTEM SHALL exit with a non-zero code and print a human-readable error message to stderr.
+- WHEN the scan completes without fatal error and at least one region was scanned THEN THE SYSTEM SHALL exit with code 0 and print the output file path to stdout. WHEN no region could be scanned THEN THE SYSTEM SHALL still write the report and exit with code 1.
+- WHEN the scan fails fatally (missing, incomplete or expired credentials, including `aws login` and SSO errors, or every region failing with an authentication error code) THEN THE SYSTEM SHALL exit with code 1, print a human-readable error message to stderr and write no report.
 
 ---
 
@@ -114,9 +114,9 @@
 - WHEN scanning a region THEN THE SYSTEM SHALL call `elbv2.DescribeLoadBalancers` to list ALBs and NLBs, and `elb.DescribeLoadBalancers` to list CLBs.
 - FOR EACH ALB or NLB THEN THE SYSTEM SHALL call `elbv2.DescribeTargetGroups` and then `elbv2.DescribeTargetHealth` for each target group. THE SYSTEM SHALL create a finding only when no target is registered in any target group, or every registered target is in state `unused` or `draining`. A registered target in any other state (`healthy`, `unhealthy`, `initial`, `unavailable`) means the load balancer is in use, because AWS fails open and routes to all targets when every target is unhealthy (ALB: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html, NLB: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html).
 - A target in state `unavailable` with reason `Target.HealthCheckDisabled` (the default for Lambda target groups) SHALL count as in use.
-- WHEN an ALB has no target groups THEN THE SYSTEM SHALL call `elbv2.DescribeListeners` and `elbv2.DescribeRules`; if any listener default action or rule action is `redirect` or `fixed-response`, THE SYSTEM SHALL NOT create a finding. If these calls fail, the detector fails (recorded in `meta.detectors_failed`) and no finding is created.
+- WHEN an ALB has no target in use (no target groups, or no registered target other than `unused`/`draining`) THEN THE SYSTEM SHALL call `elbv2.DescribeListeners` and `elbv2.DescribeRules`, whatever its number of target groups; if any listener default action or rule action is `redirect` or `fixed-response`, THE SYSTEM SHALL NOT create a finding. If these calls fail, the detector fails (recorded in `meta.detectors_failed`) and no finding is created.
 - THE SYSTEM SHALL skip load balancers in state `provisioning` and Gateway load balancers (the price table has no Gateway Load Balancer rate).
-- FOR EACH CLB THEN THE SYSTEM SHALL call `elb.DescribeInstanceHealth`; if no instances are `InService` THE SYSTEM SHALL create a finding.
+- FOR EACH CLB THE SYSTEM SHALL create a finding only when it has no registered instance at all. A CLB whose registered instances are all `OutOfService` is not reported (same rule as ALB/NLB). `elb.DescribeInstanceHealth` supplies the evidence line "Healthy instances (InService): N".
 - WHEN a load balancer finding is created THEN THE SYSTEM SHALL record evidence including: LB type (ALB/NLB/CLB), number of target groups (ALB/NLB) or registered instances (CLB), and the registered target count with their states (for example "Registered targets: 2 (draining 2)").
 - WHEN the load balancer has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
 
@@ -211,7 +211,7 @@
 
 **US-15** As a user I want resource IDs in the report to be hashed by default, so that I can share the report without exposing account-specific identifiers.
 
-- WHEN `--redact` is active (the default) THEN THE SYSTEM SHALL replace each raw AWS resource ID with a deterministic short hash: SHA-256 of the raw ID, truncated to 8 hex characters, prefixed with the resource type short code.
+- WHEN `--redact` is active (the default) THEN THE SYSTEM SHALL replace each raw AWS resource ID with a short hash: HMAC-SHA256 of the raw ID with a random key created once per scan (never written to the report), truncated to 12 hex characters, prefixed with the resource type short code. IDs are stable within one scan and different between scans.
 - WHEN `--no-redact` is passed THEN THE SYSTEM SHALL use the raw AWS resource ID as `display_id`.
 - WHEN hashing THEN THE SYSTEM SHALL use the same salt-free hash for the same input so that the same resource always maps to the same `display_id` within a report and across repeated scans.
 
@@ -256,7 +256,7 @@
 **US-19** As a user I want the scanner to use my existing AWS credentials without any extra configuration, so that I do not have to copy secrets into a config file.
 
 - WHEN initialising boto3 clients THEN THE SYSTEM SHALL rely solely on the boto3 default credential chain (environment variables, `~/.aws/credentials`, instance profile, etc.) and MUST NOT accept credentials as CLI arguments or read them from any other source.
-- WHEN no credentials are found THEN THE SYSTEM SHALL exit with code 1 and print `"No AWS credentials found. Configure via environment variables or ~/.aws/credentials."` to stderr.
+- WHEN credentials are missing, incomplete or expired THEN THE SYSTEM SHALL exit with code 1, write no report and print to stderr that the AWS credentials are missing or expired, how to configure them (environment variables, ~/.aws/credentials, `aws login` or `aws sso login`), and that no report was written.
 
 ---
 

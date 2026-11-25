@@ -2,8 +2,9 @@
 Detector: Load Balancers with No Registered Targets (load_balancer)
 
 Finds ALBs and NLBs (via elbv2) with no registered target, or only draining or
-unused targets, and CLBs (via elb) with no healthy instance. A load balancer
+unused targets, and CLBs (via elb) with no registered instance. A load balancer
 whose targets are all unhealthy is NOT idle: AWS fails open and routes to them.
+An ALB whose listeners redirect or return fixed responses is not reported.
 
 Load balancers tagged `zombiescope:ignore=true` are skipped.
 """
@@ -158,12 +159,11 @@ class LoadBalancerDetector(BaseDetector):
                 if total_in_use > 0:
                     continue  # Has registered targets in use; not a zombie.
 
-                # An ALB with no target groups may still answer requests with
-                # redirect or fixed-response actions. Failures here propagate.
-                if (
-                    num_tgs == 0
-                    and lb_type == "alb"
-                    and self._serves_redirect_or_fixed_response(elbv2, lb_arn)
+                # An ALB with no target in use may still answer requests with
+                # redirect or fixed-response actions, whatever its number of
+                # target groups. Failures here propagate.
+                if lb_type == "alb" and self._serves_redirect_or_fixed_response(
+                    elbv2, lb_arn
                 ):
                     continue
 
@@ -249,10 +249,14 @@ class LoadBalancerDetector(BaseDetector):
                 if tags.get("zombiescope:ignore", "").lower() == "true":
                     continue
 
-                # Count registered instances and healthy ones. A failed health
-                # lookup raises instead of counting as "0 healthy".
+                # Registered instances. A CLB with any registered instance is
+                # not reported, even when all are OutOfService (same rule as
+                # ALB/NLB). A failed health lookup raises instead of counting
+                # as "0 healthy".
                 registered = lb.get("Instances", [])
                 num_registered = len(registered)
+                if num_registered > 0:
+                    continue  # Has registered instances; not a zombie.
 
                 healthy_count = 0
                 health_resp = aws_call(elb.describe_instance_health, LoadBalancerName=lb_name)
@@ -261,7 +265,7 @@ class LoadBalancerDetector(BaseDetector):
                         healthy_count += 1
 
                 if healthy_count > 0:
-                    continue  # Has healthy instances; not a zombie.
+                    continue  # Safety net: health lists an InService instance.
 
                 monthly = self.monthly_cost("clb", region)
                 # Classic LB names are only unique per region, so the region is
@@ -380,14 +384,25 @@ class LoadBalancerDetector(BaseDetector):
                 f"  --no-cli-pager"
             )
 
+        if use_elbv2:
+            state_note = (
+                "# It has no registered targets (or only draining/unused ones)\n"
+                "# and no redirect or fixed-response listener actions,\n"
+                "# so it is not serving traffic. DNS names,\n"
+                "# listeners and rules are lost when it is deleted.\n"
+            )
+        else:
+            state_note = (
+                "# It has no registered instances, so it is not serving\n"
+                "# traffic. DNS names and listeners are lost when it is deleted.\n"
+            )
         return (
             f"# REVIEW BEFORE RUNNING\n"
             f"set -euo pipefail\n"
             f"# Zombie: Load Balancer with No Registered Targets (Tombstone)\n"
             f"# Estimated monthly savings: ${cost:.2f}\n"
-            f"# No data-loss risk: load balancers hold no data. It has no\n"
-            f"# registered targets (or only draining/unused ones), but DNS names,\n"
-            f"# listeners and rules are lost when it is deleted.\n"
+            f"# No data-loss risk: load balancers hold no data.\n"
+            f"{state_note}"
             f"\n"
             f"# Delete the idle load balancer\n"
             f"{cmd}\n"

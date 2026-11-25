@@ -342,13 +342,13 @@ def test_redaction_is_stable_within_a_key_and_differs_between_keys() -> None:
     b = make_display_id("vol-0abc", "vol")
     assert a1 == a2
     assert a1 != b
-    assert re.fullmatch(r"vol-[0-9a-f]{8}", b)
+    assert re.fullmatch(r"vol-[0-9a-f]{12}", b)
 
 
 def test_redaction_is_not_plain_sha256() -> None:
     import hashlib
 
-    plain = hashlib.sha256(b"203.0.113.77").hexdigest()[:8]
+    plain = hashlib.sha256(b"203.0.113.77").hexdigest()[:12]
     assert make_display_id("203.0.113.77", "ip") != f"ip-{plain}"
 
 

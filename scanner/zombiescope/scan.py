@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import inspect
+import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -45,17 +46,31 @@ _CREDENTIAL_ERROR_NAMES: tuple[str, ...] = (
     "UnauthorizedSSOTokenError",
     "SSOTokenLoadError",
     "TokenRetrievalError",
+    "LoginError",  # base of the 'aws login' provider errors (LoginRefreshRequired, ...)
+    "SSOError",  # base of the SSO provider errors
 )
-CREDENTIAL_ERRORS: tuple[type[BaseException], ...] = tuple(
-    cls
-    for cls in (getattr(botocore.exceptions, n, None) for n in _CREDENTIAL_ERROR_NAMES)
-    if isinstance(cls, type)
+
+
+class AuthenticationFailedError(Exception):
+    """Every region failed with an authentication error code (expired or
+    invalid credentials). Treated like missing credentials: the CLI stops."""
+
+
+CREDENTIAL_ERRORS: tuple[type[BaseException], ...] = (
+    *(
+        cls
+        for cls in (
+            getattr(botocore.exceptions, n, None) for n in _CREDENTIAL_ERROR_NAMES
+        )
+        if isinstance(cls, type)
+    ),
+    AuthenticationFailedError,
 )
 
 CREDENTIALS_MESSAGE = (
     "AWS credentials are missing or expired. Configure them (environment "
-    "variables, ~/.aws/credentials, or run 'aws sso login') and run the scan again. "
-    "No report was written."
+    "variables, ~/.aws/credentials, or run 'aws login' or 'aws sso login') "
+    "and run the scan again. No report was written."
 )
 
 # Error codes that mean "this region cannot be scanned with these credentials".
@@ -70,8 +85,23 @@ _AUTH_FAILURE_CODES: frozenset[str] = frozenset(
         "SignatureDoesNotMatch",
         "ExpiredToken",
         "ExpiredTokenException",
+        "RequestExpired",
     }
 )
+# Codes that mean the credentials themselves are expired or invalid. When every
+# region fails with one of these, the whole scan stops (no report, exit 1).
+# SignatureDoesNotMatch only skips the region.
+_CREDENTIAL_FAILURE_CODES: frozenset[str] = frozenset(
+    {
+        "ExpiredToken",
+        "ExpiredTokenException",
+        "RequestExpired",
+        "InvalidClientTokenId",
+        "AuthFailure",
+        "UnrecognizedClientException",
+    }
+)
+_AUTH_REASON_CODE = re.compile(r"^authentication failed \((\w+)\)$")
 _OPT_IN_CODES: frozenset[str] = frozenset({"OptInRequired"})
 
 
@@ -238,6 +268,16 @@ def scan_region(
         logger.warning("Region %s skipped: %s", region, reason)
         return [], {"region": region, "reason": reason}
 
+    if detectors and len(local_failed) == len(detectors):
+        # Every check failed (not all denied/throttled): nothing in the region
+        # was read, so it does not count as scanned. The failures stay listed.
+        codes = sorted({d["reason"] for d in local_failed})
+        reason = f"every check failed ({', '.join(codes)})"
+        logger.warning("Region %s skipped: %s", region, reason)
+        if failed is not None:
+            failed.extend(local_failed)
+        return [], {"region": region, "reason": reason}
+
     if failed is not None:
         failed.extend(local_failed)
     return findings, None
@@ -311,6 +351,16 @@ def scan_all(
                 # reports it and writes no report. Drop work not yet started.
                 executor.shutdown(wait=False, cancel_futures=True)
                 raise
+
+    if regions_skipped and not regions_scanned:
+        codes = []
+        for s in regions_skipped:
+            m = _AUTH_REASON_CODE.match(s.get("reason", ""))
+            codes.append(m.group(1) if m else "")
+        if all(c in _CREDENTIAL_FAILURE_CODES for c in codes):
+            raise AuthenticationFailedError(
+                f"authentication failed in every region ({', '.join(sorted(set(codes)))})"
+            )
 
     return ScanResult(
         findings=findings,

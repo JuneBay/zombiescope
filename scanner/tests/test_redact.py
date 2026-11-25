@@ -14,9 +14,9 @@ from zombiescope.redact import make_display_id
 
 
 def test_known_output_format() -> None:
-    """Display ID must follow <prefix>-<8 hex chars>."""
+    """Display ID must follow <prefix>-<12 hex chars>."""
     result = make_display_id("vol-0abc1234", "vol")
-    assert re.fullmatch(r"[a-z]+-[0-9a-f]{8}", result), f"Unexpected format: {result!r}"
+    assert re.fullmatch(r"[a-z]+-[0-9a-f]{12}", result), f"Unexpected format: {result!r}"
 
 
 def test_known_deterministic_value() -> None:
@@ -46,9 +46,9 @@ def test_raw_id_not_in_output_when_long() -> None:
 
 
 def test_output_length_simple_prefix() -> None:
-    """With prefix 'vol' the output must be exactly 'vol-' + 8 chars = 12 chars."""
+    """With prefix 'vol' the output must be exactly 'vol-' + 12 chars = 16 chars."""
     result = make_display_id("anything", "vol")
-    assert len(result) == len("vol") + 1 + 8
+    assert len(result) == len("vol") + 1 + 12
 
 
 # ---------------------------------------------------------------------------
@@ -68,9 +68,9 @@ def test_p04_deterministic(raw_id: str, prefix: str) -> None:
 @given(raw_id=st.text(), prefix=st.text(min_size=1, max_size=10))
 @settings(max_examples=200)
 def test_p05_constant_length(raw_id: str, prefix: str) -> None:
-    """P05: output length is always len(prefix) + 1 (hyphen) + 8 (hex)."""
+    """P05: output length is always len(prefix) + 1 (hyphen) + 12 (hex)."""
     result = make_display_id(raw_id, prefix)
-    expected_length = len(prefix) + 1 + 8
+    expected_length = len(prefix) + 1 + 12
     assert len(result) == expected_length, (
         f"Expected length {expected_length}, got {len(result)} for prefix={prefix!r}"
     )
@@ -82,19 +82,19 @@ def test_p05_constant_length(raw_id: str, prefix: str) -> None:
 # When raw_id happens to equal the prefix, the prefix naturally appears in
 # the output – that is not a leakage concern for real IDs.
 # We therefore generate raw IDs that look like real AWS IDs (longer than the
-# 8-char hash and not equal to the prefix) and verify leakage.
+# 12-char hash and not equal to the prefix) and verify leakage.
 _AWS_ID_ALPHABET = "0123456789abcdef"
 
 
 @given(
-    raw_id=st.text(alphabet=_AWS_ID_ALPHABET, min_size=9, max_size=32),
+    raw_id=st.text(alphabet=_AWS_ID_ALPHABET, min_size=13, max_size=32),
     prefix=st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=1, max_size=10),
 )
 @settings(max_examples=200)
 def test_p06_no_raw_id_leakage(raw_id: str, prefix: str) -> None:
-    """P06: for realistic AWS IDs (≥ 9 hex chars), the output never contains them verbatim."""
+    """P06: for realistic AWS IDs (≥ 13 hex chars), the output never contains them verbatim."""
     result = make_display_id(raw_id, prefix)
-    # The hash is exactly 8 hex chars; a 9-char raw_id cannot fit inside 8 chars.
+    # The hash is exactly 12 hex chars; a 13-char raw_id cannot fit inside 12 chars.
     assert raw_id not in result, (
         f"Raw ID {raw_id!r} leaked into display ID {result!r}"
     )

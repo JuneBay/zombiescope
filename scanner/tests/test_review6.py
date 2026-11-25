@@ -110,7 +110,9 @@ def test_scan_all_denied_plus_working_detector() -> None:
 def test_skipped_region_contributes_no_findings_and_no_failed_entries() -> None:
     class _Auth(_Denied):
         def detect(self, session, region):
-            raise _ce("AuthFailure")
+            # Changed on purpose (ninth review item 5): AuthFailure in every
+            # region now stops the scan, so this test uses the opt-in skip.
+            raise _ce("OptInRequired")
 
     with mock_aws():
         result = scan_all(["us-east-1"], [_Works(), _Auth()])
@@ -188,7 +190,7 @@ def test_cli_summary_lists_failed_detectors(monkeypatch, tmp_path, capsys) -> No
     assert report["meta"]["detectors_failed"][0]["detector_id"] == "nat_gateway"
 
 
-def test_cli_all_regions_skipped_says_nothing_scanned_and_exits_0(
+def test_cli_all_regions_skipped_says_nothing_scanned_and_exits_1(
     monkeypatch, tmp_path, capsys
 ) -> None:
     result = ScanResult(
@@ -197,10 +199,13 @@ def test_cli_all_regions_skipped_says_nothing_scanned_and_exits_0(
         regions_skipped=[{"region": "us-east-1", "reason": "authentication failed (AuthFailure)"}],
         scanned_at="2026-01-02T03:04:05+00:00",
     )
-    _run_cli(monkeypatch, tmp_path, result)
+    out, _ = _run_cli(monkeypatch, tmp_path, result)
     with pytest.raises(SystemExit) as exc:
         main()
-    assert exc.value.code == 0  # requirements.md R01: no fatal error -> exit 0
+    # Changed on purpose (ninth review item 6): nothing scanned -> exit 1,
+    # the report is still written so the user can read why.
+    assert exc.value.code == 1
+    assert out.exists()
     err = capsys.readouterr().err
     assert "Nothing was scanned" in err
     assert "us-east-1: authentication failed (AuthFailure)" in err

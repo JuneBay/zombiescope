@@ -197,9 +197,11 @@ def _run_scan(args: argparse.Namespace) -> None:
         if not scan_result.regions_scanned:
             print(
                 "  Nothing was scanned: every region was skipped. "
-                "The report has no findings because no region could be read.",
+                "The report has no findings because no region could be read. "
+                "Exit code 1.",
                 file=sys.stderr,
             )
+            sys.exit(1)
 
         sys.exit(0)
 

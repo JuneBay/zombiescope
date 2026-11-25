@@ -109,7 +109,9 @@ def test_lb_target_health_failure_raises_and_no_finding() -> None:
     with _fail_operation("DescribeTargetHealth"):
         with pytest.raises(ClientError):
             LoadBalancerDetector().detect(session, REGION)
-        findings, skipped = scan_region(session, REGION, [LoadBalancerDetector()])
+        findings, skipped = scan_region(
+            session, REGION, [LoadBalancerDetector(), ElasticIpDetector()]
+        )
     assert findings == []
     assert skipped is None  # only this detector failed, the region is still scanned
 
@@ -145,7 +147,9 @@ def test_nat_cloudwatch_failure_raises_and_no_finding() -> None:
     with _fail_operation("GetMetricData"):
         with pytest.raises(ClientError):
             NatGatewayDetector().detect(session, REGION)
-        findings, skipped = scan_region(session, REGION, [NatGatewayDetector()])
+        findings, skipped = scan_region(
+            session, REGION, [NatGatewayDetector(), ElasticIpDetector()]
+        )
     assert findings == []
     assert skipped is None
 
@@ -178,7 +182,9 @@ def test_orphan_snapshot_ami_listing_failure_raises_and_no_finding() -> None:
         with _fail_operation("DescribeImages"):
             with pytest.raises(ClientError):
                 OrphanSnapshotDetector().detect(session, REGION)
-            findings, skipped = scan_region(session, REGION, [OrphanSnapshotDetector()])
+            findings, skipped = scan_region(
+                session, REGION, [OrphanSnapshotDetector(), ElasticIpDetector()]
+            )
     assert findings == []
     assert skipped is None
 

@@ -295,7 +295,7 @@ def test_listener_lookup_failure_records_detector_failed_and_no_finding() -> Non
         with pytest.raises(ClientError):
             LoadBalancerDetector().detect(session, REGION)
         findings, skipped = scan_region(
-            session, REGION, [LoadBalancerDetector()], failed=failed
+            session, REGION, [LoadBalancerDetector(), ElasticIpDetector()], failed=failed
         )
     assert findings == []
     assert skipped is None

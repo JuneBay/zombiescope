@@ -138,34 +138,60 @@ class NatGatewayDetector(BaseDetector):
         Errors propagate: a failed lookup must not be read as "0 bytes",
         which would flag a busy NAT gateway as idle.
         """
-        resp = aws_call(
-            cw.get_metric_data,
-            MetricDataQueries=[
-                {
-                    "Id": "nat_bytes",
-                    "MetricStat": {
-                        "Metric": {
-                            "Namespace": "AWS/NATGateway",
-                            "MetricName": "NatGatewayBytesOutToDestination",
-                            "Dimensions": [
-                                {
-                                    "Name": "NatGatewayId",
-                                    "Value": nat_id,
-                                }
-                            ],
-                        },
-                        "Period": 86400,  # 1 day in seconds
-                        "Stat": "Sum",
+        queries = [
+            {
+                "Id": "nat_bytes",
+                "MetricStat": {
+                    "Metric": {
+                        "Namespace": "AWS/NATGateway",
+                        "MetricName": "NatGatewayBytesOutToDestination",
+                        "Dimensions": [
+                            {
+                                "Name": "NatGatewayId",
+                                "Value": nat_id,
+                            }
+                        ],
                     },
-                    "ReturnData": True,
-                }
-            ],
-            StartTime=start_time,
-            EndTime=end_time,
-        )
-        results = resp.get("MetricDataResults", [])
-        values = results[0].get("Values", []) if results else []
-        return int(sum(values))
+                    "Period": 86400,  # 1 day in seconds
+                    "Stat": "Sum",
+                },
+                "ReturnData": True,
+            }
+        ]
+        total = 0.0
+        token: str | None = None
+        while True:
+            kwargs: dict[str, Any] = {
+                "MetricDataQueries": queries,
+                "StartTime": start_time,
+                "EndTime": end_time,
+            }
+            if token:
+                kwargs["NextToken"] = token
+            resp = aws_call(cw.get_metric_data, **kwargs)
+            results = resp.get("MetricDataResults", [])
+            if not results:
+                raise RuntimeError(
+                    f"CloudWatch returned no MetricDataResults for {nat_id}"
+                )
+            token = resp.get("NextToken")
+            for result in results:
+                status = result.get("StatusCode")
+                # PartialData means more points follow on the next page
+                # (CloudWatch API reference, MetricDataResult.StatusCode), so it
+                # is only accepted while a NextToken is returned. Anything else
+                # that is not Complete is an error, never a byte count.
+                if status == "PartialData" and token:
+                    pass
+                elif status != "Complete":
+                    raise RuntimeError(
+                        f"CloudWatch result for {nat_id} is not complete "
+                        f"(StatusCode={status!r})"
+                    )
+                total += sum(result.get("Values", []))
+            if not token:
+                break
+        return int(total)
 
     # -- evidence ------------------------------------------------------------
 
