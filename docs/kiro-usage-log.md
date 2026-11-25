@@ -13,6 +13,7 @@ Every implementation run below was executed by Kiro CLI 3.4.0 (Kiro Free plan), 
 | 7 | 2026-11-18 | vibe / claude-haiku-4.5 | T20-T25: rule-based coroner, integration test, demo report generator | 4.58 | 159 tests pass; review found empty exorcism plans in demo data and CLI coroner not wired |
 | 8 | 2026-11-18 | vibe / claude-haiku-4.5 | Fixed both, added tests that guard them | 2.14 | 163 tests pass |
 | 9 | 2026-11-18 | spec / auto | Wrote the `graveyard-ui` spec (20 requirements, 13 properties, 15 tasks) | 9.90 | Accepted |
+| 10 | 2026-11-25 | vibe / claude-haiku-4.5 | UI tasks 1.1, 1.2, 2.1: Vite + React + TS scaffold, hash route hook, app reducer, report types | 0.74 | Type check and `BASE_PATH` build pass; review found parent task 2 marked done while 2.2-2.6 were open (unmarked by hand) and a root-absolute favicon link in `index.html` |
 
 ## Lessons so far
 1. Steering docs written first (product, tech, structure) kept every run inside the same rules: read-only AWS, provider-swappable AI adapter, no real account data.

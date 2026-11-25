@@ -9,20 +9,20 @@ drive every data transformation and are covered by fast-check property-based tes
 
 ## Tasks
 
-- [ ] 1. Project scaffold
-  - [ ] 1.1 Initialise Vite + React + TypeScript project under `web/`, configure `vite.config.ts`
+- [x] 1. Project scaffold
+  - [x] 1.1 Initialise Vite + React + TypeScript project under `web/`, configure `vite.config.ts`
     with `base: process.env.BASE_PATH ?? "/"` and `build.outDir: "dist"`, add `tsconfig.json`
     with `strict: true`.
     - Create `web/vite.config.ts`, `web/tsconfig.json`, `web/package.json`.
     - Add `vitest` and `fast-check` dev dependencies; add `test` script (`vitest --run`).
     - _Satisfies: REQ-GU-001_
-  - [ ] 1.2 Implement the `useHashRoute` hook and top-level `AppState` / `AppAction` reducer.
+  - [x] 1.2 Implement the `useHashRoute` hook and top-level `AppState` / `AppAction` reducer.
     - Create `web/src/hooks/useHashRoute.ts` and `web/src/state/appReducer.ts`.
     - Export `AppState`, `FilterState`, `SortKey`, and all action types.
     - _Satisfies: REQ-GU-001_
 
 - [ ] 2. Schema types and pure library functions
-  - [ ] 2.1 Create TypeScript interfaces mirroring `schema/report.schema.json`.
+  - [x] 2.1 Create TypeScript interfaces mirroring `schema/report.schema.json`.
     - Create `web/src/types/report.ts` with `Report`, `Finding`, `Meta`, `Coroner`,
       `SkippedRegion`, `StoneSize`, `MossLevel`, `ParseResult`, `ParseError`.
     - _Satisfies: REQ-GU-003_
