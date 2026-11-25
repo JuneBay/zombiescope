@@ -17,7 +17,7 @@ from typing import Any
 import boto3
 
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import make_display_id
+from zombiescope.redact import resolve_display_id
 
 # ---------------------------------------------------------------------------
 # Price table
@@ -50,7 +50,9 @@ class NatGatewayDetector(BaseDetector):
 
     # -- detect --------------------------------------------------------------
 
-    def detect(self, session: boto3.Session, region: str) -> list[Finding]:
+    def detect(
+        self, session: boto3.Session, region: str, redact: bool = True
+    ) -> list[Finding]:
         ec2 = session.client("ec2", region_name=region)
         cw = session.client("cloudwatch", region_name=region)
         findings: list[Finding] = []
@@ -81,7 +83,7 @@ class NatGatewayDetector(BaseDetector):
 
                 monthly = self.monthly_cost(region)
                 _, used_fallback = _get_hourly_rate(region)
-                display_id = make_display_id(raw_id, "nat")
+                display_id = resolve_display_id(raw_id, "nat", redact)
 
                 evidence = [
                     f"NAT gateway state: {state}",

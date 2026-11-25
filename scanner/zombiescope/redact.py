@@ -26,3 +26,9 @@ def make_display_id(raw_id: str, prefix: str) -> str:
     """
     digest = hashlib.sha256(raw_id.encode()).hexdigest()[:8]
     return f"{prefix}-{digest}"
+
+
+def resolve_display_id(raw_id: str, prefix: str, redact: bool = True) -> str:
+    """Return the hashed display id when *redact* is true, else the raw id."""
+    return make_display_id(raw_id, prefix) if redact else raw_id
+

@@ -127,6 +127,51 @@ def test_cli_no_redact(capsys, monkeypatch):
 
 
 @mock_aws
+def test_cli_no_redact_uses_raw_ids(monkeypatch, tmp_path):
+    """--no-redact: the raw volume ID appears as a display_id."""
+    ec2 = boto3.client("ec2", region_name="us-east-1")
+    volume_id = ec2.create_volume(Size=50, AvailabilityZone="us-east-1a")["VolumeId"]
+    report_path = tmp_path / "report.json"
+
+    with monkeypatch.context() as m:
+        m.setattr(
+            "sys.argv",
+            ["zombiescope", "scan", "--regions", "us-east-1",
+             "--out", str(report_path), "--no-redact"],
+        )
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 0
+
+    report = json.loads(report_path.read_text())
+    assert report["meta"]["redacted"] is False
+    assert volume_id in [f["display_id"] for f in report["findings"]]
+
+
+@mock_aws
+def test_cli_redact_hides_raw_ids(monkeypatch, tmp_path):
+    """--redact: the raw volume ID appears nowhere in the report."""
+    ec2 = boto3.client("ec2", region_name="us-east-1")
+    volume_id = ec2.create_volume(Size=50, AvailabilityZone="us-east-1a")["VolumeId"]
+    report_path = tmp_path / "report.json"
+
+    with monkeypatch.context() as m:
+        m.setattr(
+            "sys.argv",
+            ["zombiescope", "scan", "--regions", "us-east-1",
+             "--out", str(report_path), "--redact"],
+        )
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 0
+
+    text = report_path.read_text()
+    assert report_path.exists()
+    assert volume_id not in text
+    assert json.loads(text)["meta"]["redacted"] is True
+
+
+@mock_aws
 def test_cli_explicit_regions(capsys, monkeypatch):
     """CLI with explicit --regions list scans only those regions."""
     # Create resources in multiple regions

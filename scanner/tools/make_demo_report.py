@@ -105,7 +105,7 @@ def create_demo_findings() -> list[Finding]:
             "Allocated 60 days ago",
         ],
         monthly_cost_usd=3.65,
-        exorcism_plan=eip_detector.exorcism("eip-demo0004", "us-east-1"),
+        exorcism_plan=eip_detector.exorcism("eip-demo0004", "us-east-1", cost=3.65),
     ))
 
     findings.append(Finding(
@@ -121,7 +121,7 @@ def create_demo_findings() -> list[Finding]:
             "Allocated 120 days ago",
         ],
         monthly_cost_usd=4.01,
-        exorcism_plan=eip_detector.exorcism("eip-demo0005", "eu-west-1"),
+        exorcism_plan=eip_detector.exorcism("eip-demo0005", "eu-west-1", cost=4.01),
     ))
 
     # ────────────────────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ def create_demo_findings() -> list[Finding]:
             "Last stopped 75 days ago",
         ],
         monthly_cost_usd=24.00,
-        exorcism_plan=si_detector.exorcism("i-demo0006", "us-west-2", volumes=2, total_storage="300 GiB"),
+        exorcism_plan=si_detector.exorcism("i-demo0006", "us-west-2", volumes=2, total_storage="300 GiB", cost=24.00),
     ))
 
     findings.append(Finding(
@@ -162,7 +162,7 @@ def create_demo_findings() -> list[Finding]:
             "Last stopped 30 days ago",
         ],
         monthly_cost_usd=11.00,
-        exorcism_plan=si_detector.exorcism("i-demo0007", "ap-northeast-2", volumes=1, total_storage="100 GiB"),
+        exorcism_plan=si_detector.exorcism("i-demo0007", "ap-northeast-2", volumes=1, total_storage="100 GiB", cost=11.00),
     ))
 
     # ────────────────────────────────────────────────────────────────────
@@ -185,7 +185,7 @@ def create_demo_findings() -> list[Finding]:
             "Created 180 days ago",
         ],
         monthly_cost_usd=1.50,
-        exorcism_plan=snap_detector.exorcism("snap-demo0008", "us-east-1"),
+        exorcism_plan=snap_detector.exorcism("snap-demo0008", "us-east-1", cost=1.50),
     ))
 
     findings.append(Finding(
@@ -201,7 +201,7 @@ def create_demo_findings() -> list[Finding]:
             "Created 95 days ago",
         ],
         monthly_cost_usd=0.88,
-        exorcism_plan=snap_detector.exorcism("snap-demo0009", "eu-west-1"),
+        exorcism_plan=snap_detector.exorcism("snap-demo0009", "eu-west-1", cost=0.88),
     ))
 
     # ────────────────────────────────────────────────────────────────────
@@ -225,7 +225,7 @@ def create_demo_findings() -> list[Finding]:
             "0 target groups with healthy targets",
         ],
         monthly_cost_usd=16.50,
-        exorcism_plan=lb_detector.exorcism("alb-demo0010", "us-east-1", lb_type="application"),
+        exorcism_plan=lb_detector.exorcism("alb-demo0010", "us-east-1", lb_type="application", cost=16.50),
     ))
 
     findings.append(Finding(
@@ -242,7 +242,7 @@ def create_demo_findings() -> list[Finding]:
             "2 target groups with 0 healthy targets",
         ],
         monthly_cost_usd=16.50,
-        exorcism_plan=lb_detector.exorcism("nlb-demo0011", "eu-west-1", lb_type="network"),
+        exorcism_plan=lb_detector.exorcism("nlb-demo0011", "eu-west-1", lb_type="network", cost=16.50),
     ))
 
     findings.append(Finding(
@@ -258,7 +258,7 @@ def create_demo_findings() -> list[Finding]:
             "No instances in service (0/0 healthy)",
         ],
         monthly_cost_usd=18.00,
-        exorcism_plan=lb_detector.exorcism("clb-demo0012", "us-west-2", lb_type="classic"),
+        exorcism_plan=lb_detector.exorcism("clb-demo0012", "us-west-2", lb_type="classic", cost=18.00),
     ))
 
     # ────────────────────────────────────────────────────────────────────
@@ -281,7 +281,7 @@ def create_demo_findings() -> list[Finding]:
             "Observation window: 14 days",
         ],
         monthly_cost_usd=32.85,
-        exorcism_plan=nat_detector.exorcism("nat-demo0013", "us-east-1"),
+        exorcism_plan=nat_detector.exorcism("nat-demo0013", "us-east-1", cost=32.85),
     ))
 
     findings.append(Finding(
@@ -297,7 +297,7 @@ def create_demo_findings() -> list[Finding]:
             "Observation window: 14 days",
         ],
         monthly_cost_usd=36.14,
-        exorcism_plan=nat_detector.exorcism("nat-demo0014", "ap-northeast-2"),
+        exorcism_plan=nat_detector.exorcism("nat-demo0014", "ap-northeast-2", cost=36.14),
     ))
 
     # ────────────────────────────────────────────────────────────────────
@@ -335,7 +335,7 @@ def create_demo_findings() -> list[Finding]:
             "Allocated 180 days ago",
         ],
         monthly_cost_usd=4.01,
-        exorcism_plan=eip_detector.exorcism("eip-demo0016", "us-west-2"),
+        exorcism_plan=eip_detector.exorcism("eip-demo0016", "us-west-2", cost=4.01),
     ))
 
     # Extra snapshot in us-west-2
@@ -352,7 +352,7 @@ def create_demo_findings() -> list[Finding]:
             "Created 110 days ago",
         ],
         monthly_cost_usd=2.88,
-        exorcism_plan=snap_detector.exorcism("snap-demo0017", "us-west-2"),
+        exorcism_plan=snap_detector.exorcism("snap-demo0017", "us-west-2", cost=2.88),
     ))
 
     # Extra LB in ap-northeast-2
@@ -370,7 +370,7 @@ def create_demo_findings() -> list[Finding]:
             "1 target group with 0 healthy targets",
         ],
         monthly_cost_usd=18.15,
-        exorcism_plan=lb_detector.exorcism("alb-demo0018", "ap-northeast-2", lb_type="application"),
+        exorcism_plan=lb_detector.exorcism("alb-demo0018", "ap-northeast-2", lb_type="application", cost=18.15),
     ))
 
     # Add 5th region: sa-east-1 with one EBS volume
@@ -421,7 +421,7 @@ def main():
         regions_scanned=regions_scanned,
         regions_skipped=[],
         coroner=coroner,  # Already applied, but flag as enabled
-        redacted=True,
+        redacted=False,  # demo IDs are fake, not hashes
     )
 
     try:

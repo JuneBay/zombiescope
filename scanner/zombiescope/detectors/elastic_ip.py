@@ -14,7 +14,7 @@ from typing import Any
 import boto3
 
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import make_display_id
+from zombiescope.redact import resolve_display_id
 
 # ---------------------------------------------------------------------------
 # Price table
@@ -47,7 +47,9 @@ class ElasticIpDetector(BaseDetector):
 
     # -- detect --------------------------------------------------------------
 
-    def detect(self, session: boto3.Session, region: str) -> list[Finding]:
+    def detect(
+        self, session: boto3.Session, region: str, redact: bool = True
+    ) -> list[Finding]:
         ec2 = session.client("ec2", region_name=region)
         findings: list[Finding] = []
 
@@ -71,8 +73,8 @@ class ElasticIpDetector(BaseDetector):
 
             evidence = [
                 f"Elastic IP not associated with any resource",
-                f"Allocation ID: {make_display_id(alloc_id, 'eipalloc')}",
-                f"Public IP: {make_display_id(public_ip, 'ip')}",
+                f"Allocation ID: {resolve_display_id(alloc_id, 'eipalloc', redact)}",
+                f"Public IP: {resolve_display_id(public_ip, 'ip', redact)}",
                 f"Domain: {domain}",
                 f"Idle charge: ${_get_hourly_rate(region)[0]:.4f}/hour",
             ]
@@ -82,7 +84,7 @@ class ElasticIpDetector(BaseDetector):
                     f"(region '{region}' not in price table)"
                 )
 
-            display_id = make_display_id(alloc_id, "eipalloc")
+            display_id = resolve_display_id(alloc_id, "eipalloc", redact)
 
             findings.append(
                 Finding(

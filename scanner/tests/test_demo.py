@@ -31,6 +31,19 @@ def demo_report() -> dict:
 class TestDemoReport:
     """Tests for the demo report."""
 
+    def test_exorcism_plan_savings_match_monthly_cost(self, demo_report):
+        """Every exorcism plan states the same dollar amount as monthly_cost_usd."""
+        assert len(demo_report["findings"]) == 19
+        for f in demo_report["findings"]:
+            expected = f"Estimated monthly savings: ${f['monthly_cost_usd']:.2f}"
+            assert expected in f["exorcism_plan"], (
+                f"{f['display_id']}: plan does not contain '{expected}'"
+            )
+
+    def test_demo_meta_not_redacted(self, demo_report):
+        """Demo IDs are fake, not hashes, so meta.redacted is false."""
+        assert demo_report["meta"]["redacted"] is False
+
     def test_demo_report_exists(self):
         """Demo report file exists."""
         assert DEMO_REPORT_PATH.exists(), f"Demo report not found at {DEMO_REPORT_PATH}"

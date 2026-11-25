@@ -1,5 +1,5 @@
 import { useReducer, useEffect } from "react";
-import { appReducer, initialAppState } from "./state/appReducer";
+import { appReducer, initialAppState, type AppState } from "./state/appReducer";
 import { parseReport } from "./lib/parser";
 import { deserialiseStore, serialiseStore } from "./lib/resurrect";
 import { LandingScreen } from "./components/LandingScreen";
@@ -8,21 +8,22 @@ import { CoronerPanel } from "./components/CoronerPanel";
 import { SparedSection } from "./components/SparedSection";
 import { playActivationTone } from "./components/SoundToggle";
 
-export default function App() {
-  const [appState, dispatch] = useReducer(appReducer, initialAppState);
-
-  // Hydrate resurrected findings from localStorage on mount
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("zombiescope:resurrected");
-      if (stored) {
-        const store = deserialiseStore(stored);
-        dispatch({ type: "HYDRATE_RESURRECTED", store });
-      }
-    } catch {
-      // Storage unavailable (blocked or private mode): start with an empty store
+function initAppState(): AppState {
+  // Read the saved resurrect list once, synchronously, so React StrictMode's
+  // double-run of effects cannot overwrite it with an empty set.
+  try {
+    const stored = localStorage.getItem("zombiescope:resurrected");
+    if (stored) {
+      return { ...initialAppState, resurrected: deserialiseStore(stored) };
     }
-  }, []);
+  } catch {
+    // Storage unavailable (blocked or private mode): start with an empty store
+  }
+  return initialAppState;
+}
+
+export default function App() {
+  const [appState, dispatch] = useReducer(appReducer, undefined, initAppState);
 
   // Persist resurrected findings to localStorage on every change
   useEffect(() => {

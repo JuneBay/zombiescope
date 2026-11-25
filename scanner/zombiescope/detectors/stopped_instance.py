@@ -19,7 +19,7 @@ from typing import Any
 import boto3
 
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import make_display_id
+from zombiescope.redact import resolve_display_id
 
 # ---------------------------------------------------------------------------
 # Price table (reuse ebs.json)
@@ -57,7 +57,9 @@ class StoppedInstanceDetector(BaseDetector):
 
     # -- detect --------------------------------------------------------------
 
-    def detect(self, session: boto3.Session, region: str) -> list[Finding]:
+    def detect(
+        self, session: boto3.Session, region: str, redact: bool = True
+    ) -> list[Finding]:
         ec2 = session.client("ec2", region_name=region)
         findings: list[Finding] = []
 
@@ -131,7 +133,7 @@ class StoppedInstanceDetector(BaseDetector):
                             launch = launch.replace(tzinfo=timezone.utc)
                         age_days = max(0, (now - launch).days)
 
-                    display_id = make_display_id(raw_id, "i")
+                    display_id = resolve_display_id(raw_id, "i", redact)
 
                     evidence = [
                         f"Instance state: stopped",
@@ -148,7 +150,7 @@ class StoppedInstanceDetector(BaseDetector):
                     # Build per-volume snapshot commands
                     snap_cmds = "\n".join(
                         f"aws ec2 create-snapshot \\\n"
-                        f"  --volume-id {make_display_id(vid, 'vol')} \\\n"
+                        f"  --volume-id {resolve_display_id(vid, 'vol', redact)} \\\n"
                         f"  --description \"ZombieScope pre-delete backup\" \\\n"
                         f"  --region {region}"
                         for vid in volume_ids
@@ -170,6 +172,7 @@ class StoppedInstanceDetector(BaseDetector):
                                 region,
                                 cost=monthly,
                                 volume_ids=volume_ids,
+                                redact=redact,
                             ),
                         )
                     )
@@ -208,6 +211,7 @@ class StoppedInstanceDetector(BaseDetector):
         *,
         cost: float = 0.0,
         volume_ids: list[str] | None = None,
+        redact: bool = True,
         **kwargs: Any,
     ) -> str:
         volume_ids = volume_ids or []
@@ -216,7 +220,7 @@ class StoppedInstanceDetector(BaseDetector):
             snap_steps += (
                 f"\n# Step {i} – snapshot volume before terminating\n"
                 f"aws ec2 create-snapshot \\\n"
-                f"  --volume-id {make_display_id(vid, 'vol')} \\\n"
+                f"  --volume-id {resolve_display_id(vid, 'vol', redact)} \\\n"
                 f"  --description \"ZombieScope pre-delete backup\" \\\n"
                 f"  --region {region}\n"
             )

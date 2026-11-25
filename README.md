@@ -46,10 +46,11 @@ cd web
 npm install
 npm run dev
 npm test
-BASE_PATH=/zombiescope/ npm run build
+BASE_PATH=/zombiescope/ npm run build        # POSIX shells
+$env:BASE_PATH="/zombiescope/"; npm run build  # Windows PowerShell
 ```
 
-`BASE_PATH` sets the public base path of the static build (for example when hosting under a repository sub-path). The app is static and needs no server to view a report.
+`BASE_PATH` sets the public base path of the static build (for example when hosting under a repository sub-path). On Windows PowerShell use: `$env:BASE_PATH="/zombiescope/"; npm run build`. The viewer is a static site with no backend. Serve the build output with any static web host (for example GitHub Pages). Opening `index.html` directly from the file system does not work.
 
 The demo report at `web/public/demo/report.json` is synthetic and uses fake IDs (for example `vol-demo0001`). It contains no real account data.
 

@@ -11,6 +11,7 @@ and recorded in regions_skipped instead of crashing the scan.
 from __future__ import annotations
 
 import logging
+import inspect
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Any
@@ -49,8 +50,21 @@ class ScanResult:
         }
 
 
+def _call_detect(
+    detector: BaseDetector, session: boto3.Session, region: str, redact: bool
+) -> list[Finding]:
+    """Call detector.detect, passing ``redact`` when the detector accepts it."""
+    params = inspect.signature(detector.detect).parameters
+    if "redact" in params:
+        return detector.detect(session, region, redact=redact)
+    return detector.detect(session, region)
+
+
 def scan_region(
-    session: boto3.Session, region: str, detectors: list[BaseDetector]
+    session: boto3.Session,
+    region: str,
+    detectors: list[BaseDetector],
+    redact: bool = True,
 ) -> tuple[list[Finding], dict | None]:
     """Scan *region* with all *detectors* and return findings.
 
@@ -76,7 +90,7 @@ def scan_region(
 
     for detector in detectors:
         try:
-            detector_findings = detector.detect(session, region)
+            detector_findings = _call_detect(detector, session, region, redact)
             findings.extend(detector_findings)
         except ClientError as exc:
             code = exc.response.get("Error", {}).get("Code", "")
@@ -120,6 +134,7 @@ def scan_all(
     regions: list[str],
     detectors: list[BaseDetector],
     max_workers: int = 5,
+    redact: bool = True,
 ) -> ScanResult:
     """Scan multiple regions concurrently and aggregate results.
 
@@ -143,7 +158,7 @@ def scan_all(
         for region in regions:
             # Each worker gets its own Session to avoid thread-safety issues
             session = boto3.Session(region_name=region)
-            future = executor.submit(scan_region, session, region, detectors)
+            future = executor.submit(scan_region, session, region, detectors, redact)
             future_to_region[future] = region
 
         # Collect results as they complete

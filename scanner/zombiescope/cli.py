@@ -121,7 +121,7 @@ def _run_scan(args: argparse.Namespace) -> None:
         logger.info(f"Scanning {len(regions)} region(s): {', '.join(regions)}")
 
         # Run the scan
-        scan_result = scan_all(regions, DETECTORS)
+        scan_result = scan_all(regions, DETECTORS, redact=args.redact)
 
         # Optionally apply coroner
         coroner = None

@@ -82,6 +82,31 @@ describe('contrast (REQ-GU-051): epitaph text on stone gradients', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 1);
     expect(contrast('#777777', '#ffffff')).toBeCloseTo(4.48, 1);
   });
+
+  it('resurrect label (gold on its own dark background) is >= 4.5:1 over any backdrop', () => {
+    const label = ruleBody('.resurrectLabel');
+    const bg = /background:\s*rgba\((\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\)/.exec(label);
+    expect(bg, 'label needs a solid-ish rgba background').not.toBeNull();
+    const [r, g, b, a] = [Number(bg![1]), Number(bg![2]), Number(bg![3]), Number(bg![4])];
+    expect(a).toBeGreaterThanOrEqual(0.85);
+    const fg = textColour('.resurrectLabel');
+    // Worst cases behind the label: the gold moon and pure white.
+    for (const back of [[255, 215, 0], [255, 255, 255]]) {
+      const mix = [r, g, b].map((c, i) => Math.round(c * a + back[i] * (1 - a)));
+      const hex = '#' + mix.map((v) => v.toString(16).padStart(2, '0')).join('');
+      expect(contrast(fg, hex), `${fg} on ${hex}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('every stone tier has a fixed width and a min-height that grow with the tier', () => {
+    const tiers = ['pebble', 'small', 'medium', 'large', 'colossal'];
+    const w = tiers.map((t) => Number(/(?:^|[;\s])width:\s*(\d+)px/.exec(ruleBody(`.${t} .stone`))![1]));
+    const h = tiers.map((t) => Number(/min-height:\s*(\d+)px/.exec(ruleBody(`.${t} .stone`))![1]));
+    for (let i = 0; i < tiers.length - 1; i++) {
+      expect(w[i]).toBeLessThan(w[i + 1]);
+      expect(h[i]).toBeLessThan(h[i + 1]);
+    }
+  });
 });
 // ---------------------------------------------------------------------------
 // Task 11.1 extension: every hex text colour outside the tombstones.

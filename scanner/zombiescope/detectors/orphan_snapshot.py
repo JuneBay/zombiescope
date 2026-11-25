@@ -20,7 +20,7 @@ from typing import Any
 import boto3
 
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import make_display_id
+from zombiescope.redact import resolve_display_id
 
 # ---------------------------------------------------------------------------
 # Price table (snapshot rates from ebs.json)
@@ -56,7 +56,9 @@ class OrphanSnapshotDetector(BaseDetector):
 
     # -- detect --------------------------------------------------------------
 
-    def detect(self, session: boto3.Session, region: str) -> list[Finding]:
+    def detect(
+        self, session: boto3.Session, region: str, redact: bool = True
+    ) -> list[Finding]:
         ec2 = session.client("ec2", region_name=region)
         findings: list[Finding] = []
 
@@ -123,9 +125,11 @@ class OrphanSnapshotDetector(BaseDetector):
                 monthly = self.monthly_cost(size_gib, region)
                 _, used_fallback = _get_snapshot_rate(region)
 
-                display_id = make_display_id(snap_id, "snap")
+                display_id = resolve_display_id(snap_id, "snap", redact)
                 source_display = (
-                    make_display_id(volume_id, "vol") if volume_id else "unknown"
+                    resolve_display_id(volume_id, "vol", redact)
+                    if volume_id
+                    else "unknown"
                 )
 
                 evidence = [

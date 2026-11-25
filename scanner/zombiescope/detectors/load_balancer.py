@@ -16,7 +16,7 @@ from typing import Any
 import boto3
 
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import make_display_id
+from zombiescope.redact import resolve_display_id
 
 # ---------------------------------------------------------------------------
 # Price table
@@ -49,16 +49,18 @@ class LoadBalancerDetector(BaseDetector):
 
     # -- detect --------------------------------------------------------------
 
-    def detect(self, session: boto3.Session, region: str) -> list[Finding]:
+    def detect(
+        self, session: boto3.Session, region: str, redact: bool = True
+    ) -> list[Finding]:
         findings: list[Finding] = []
-        findings.extend(self._detect_elbv2(session, region))
-        findings.extend(self._detect_clb(session, region))
+        findings.extend(self._detect_elbv2(session, region, redact))
+        findings.extend(self._detect_clb(session, region, redact))
         return findings
 
     # ---- ALB / NLB via elbv2 -----------------------------------------------
 
     def _detect_elbv2(
-        self, session: boto3.Session, region: str
+        self, session: boto3.Session, region: str, redact: bool = True
     ) -> list[Finding]:
         elbv2 = session.client("elbv2", region_name=region)
         findings: list[Finding] = []
@@ -112,7 +114,7 @@ class LoadBalancerDetector(BaseDetector):
 
                 monthly = self.monthly_cost(lb_type, region)
                 _, used_fallback = _get_lb_rate(lb_type, region)
-                display_id = make_display_id(lb_arn, lb_type)
+                display_id = resolve_display_id(lb_arn, lb_type, redact)
 
                 evidence = [
                     f"Load balancer type: {lb_type.upper()}",
@@ -152,7 +154,7 @@ class LoadBalancerDetector(BaseDetector):
     # ---- CLB (classic) -------------------------------------------------------
 
     def _detect_clb(
-        self, session: boto3.Session, region: str
+        self, session: boto3.Session, region: str, redact: bool = True
     ) -> list[Finding]:
         elb = session.client("elb", region_name=region)
         findings: list[Finding] = []
@@ -193,7 +195,7 @@ class LoadBalancerDetector(BaseDetector):
 
                 monthly = self.monthly_cost("clb", region)
                 _, used_fallback = _get_lb_rate("clb", region)
-                display_id = make_display_id(lb_name, "clb")
+                display_id = resolve_display_id(lb_name, "clb", redact)
 
                 evidence = [
                     f"Load balancer type: CLB (Classic)",
