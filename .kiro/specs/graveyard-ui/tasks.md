@@ -199,7 +199,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - _Satisfies: REQ-GU-051, REQ-GU-022_
 
 - [ ] 12. Sound toggle
-  - [x] 12.1 Implement `SoundToggle` component: labelled toggle, off by default; lazily creates
+  - [ ] 12.1 Implement `SoundToggle` component: labelled toggle, off by default; lazily creates
     `AudioContext`; plays short synthesised tones (Web Audio API only, no audio files) on
     tombstone hover/activate when enabled.
     - Create `web/src/components/SoundToggle.tsx`.

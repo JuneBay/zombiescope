@@ -46,7 +46,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ## Phase 4 – Scan orchestration
 
-- [x] **T15** – Write `scanner/zombiescope/scan.py`: `scan_region(session, region, detectors) -> tuple[list[Finding], dict | None]`; wraps each detector call in a try/except that appends to `regions_skipped` on error; applies the retry decorator (via `retry.py`) to boto3 session creation per region. *(R17, R18)*
+- [ ] **T15** – Write `scanner/zombiescope/scan.py`: `scan_region(session, region, detectors) -> tuple[list[Finding], dict | None]`; wraps each detector call in a try/except that appends to `regions_skipped` on error; applies the retry decorator (via `retry.py`) to boto3 session creation per region. *(R17, R18)*
 
 - [x] **T16** – Extend `scan.py` with `scan_all(regions, detectors, max_workers=5) -> ScanResult` using `ThreadPoolExecutor`; each worker calls `scan_region` with its own boto3 `Session`. *(R02, R18)*
 
@@ -58,7 +58,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 - [x] **T18** – Write `scanner/zombiescope/cli.py`: `argparse`-based entry point accepting `--regions`, `--out`, `--coroner`, `--redact`/`--no-redact`. Calls `RegionDiscovery` or uses the explicit list (R01, R02). Calls `scan_all`, then `ReportBuilder`. Catches `NoCredentialsError` and exits with code 1 and the message from R19. *(R01, R02, R19)*
 
-- [x] **T19** – Write `tests/test_read_only.py`: statically scans all `.py` files under `scanner/zombiescope/` using `ast.parse`, finds all `boto3` client method calls, and fails if any operation name does not start with `Describe`, `List`, or `Get`. Exempt list: `create-snapshot` referenced only inside string literals (exorcism plan templates), not as actual boto3 calls. *(R03)*
+- [ ] **T19** – Write `tests/test_read_only.py`: statically scans all `.py` files under `scanner/zombiescope/` using `ast.parse`, finds all `boto3` client method calls, and fails if any operation name does not start with `Describe`, `List`, or `Get`. Exempt list: `create-snapshot` referenced only inside string literals (exorcism plan templates), not as actual boto3 calls. *(R03)*
 
 ---
 
