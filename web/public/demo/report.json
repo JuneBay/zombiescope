@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "meta": {
-    "scanned_at": "2026-11-25T15:05:36+00:00",
+    "scanned_at": "2026-11-25T15:57:12+00:00",
     "scanner_version": "0.1.0",
     "regions_scanned": [
       "ap-northeast-2",
@@ -23,9 +23,10 @@
       "size_label": "500 GiB",
       "age_days": 143,
       "evidence": [
-        "Volume is in available state",
-        "Type: gp3",
-        "Created 143 days ago"
+        "Volume state: available (not attached to any instance)",
+        "Volume type: gp3",
+        "Size: 500 GiB",
+        "Age: 143 days since creation"
       ],
       "monthly_cost_usd": 40.0,
       "cost_is_estimate": true,
@@ -48,9 +49,10 @@
       "size_label": "200 GiB",
       "age_days": 87,
       "evidence": [
-        "Volume is in available state",
-        "Type: io1",
-        "Created 87 days ago"
+        "Volume state: available (not attached to any instance)",
+        "Volume type: io1",
+        "Size: 200 GiB",
+        "Age: 87 days since creation"
       ],
       "monthly_cost_usd": 27.6,
       "cost_is_estimate": true,
@@ -73,13 +75,14 @@
       "size_label": "50 GiB",
       "age_days": 45,
       "evidence": [
-        "Volume is in available state",
-        "Type: gp2",
-        "Created 45 days ago"
+        "Volume state: available (not attached to any instance)",
+        "Volume type: gp2",
+        "Size: 50 GiB",
+        "Age: 45 days since creation"
       ],
-      "monthly_cost_usd": 5.5,
+      "monthly_cost_usd": 5.7,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $5.50\n\n# Step 1 \u2013 create a final snapshot before deleting (data safety)\naws ec2 create-snapshot \\\n  --volume-id vol-demo0003 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region ap-northeast-2\n\n# Step 2 \u2013 confirm snapshot is complete, then delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0003 \\\n  --region ap-northeast-2\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $5.70\n\n# Step 1 \u2013 create a final snapshot before deleting (data safety)\naws ec2 create-snapshot \\\n  --volume-id vol-demo0003 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region ap-northeast-2\n\n# Step 2 \u2013 confirm snapshot is complete, then delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0003 \\\n  --region ap-northeast-2\n",
       "coroner": {
         "cause_of_death": "This EBS volume has been unattached for 45 days. It is storing 50 GiB of data but serving no instance, yet AWS charges you for the unused storage every month.",
         "risk": "Deleting this volume permanently destroys its data if no snapshot has been taken. Verify the data is no longer needed before proceeding.",
@@ -98,9 +101,9 @@
       "size_label": "N/A",
       "age_days": 60,
       "evidence": [
-        "Not associated with any instance",
+        "Elastic IP not associated with any resource",
         "Domain: vpc",
-        "Allocated 60 days ago"
+        "Allocated 60 days ago (synthetic demo value)"
       ],
       "monthly_cost_usd": 3.65,
       "cost_is_estimate": true,
@@ -123,13 +126,13 @@
       "size_label": "N/A",
       "age_days": 120,
       "evidence": [
-        "Not associated with any instance",
+        "Elastic IP not associated with any resource",
         "Domain: vpc",
-        "Allocated 120 days ago"
+        "Allocated 120 days ago (synthetic demo value)"
       ],
-      "monthly_cost_usd": 4.01,
+      "monthly_cost_usd": 3.65,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Unassociated Elastic IP (Tombstone)\n# Estimated monthly savings: $4.01\n# No data-loss risk: Elastic IPs hold no data.\n\n# Release the unassociated Elastic IP\naws ec2 release-address \\\n  --allocation-id eip-demo0005 \\\n  --region eu-west-1\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Unassociated Elastic IP (Tombstone)\n# Estimated monthly savings: $3.65\n# No data-loss risk: Elastic IPs hold no data.\n\n# Release the unassociated Elastic IP\naws ec2 release-address \\\n  --allocation-id eip-demo0005 \\\n  --region eu-west-1\n",
       "coroner": {
         "cause_of_death": "This Elastic IP address has been unassociated (not attached to any instance) for at least 120 days. AWS charges for idle EIPs whether they are in use or not.",
         "risk": "Releasing an EIP is low-risk: no data is stored or lost. However, the public IP is released and reassigned; if you need it again, you must allocate a new address.",
@@ -148,14 +151,16 @@
       "size_label": "300 GiB",
       "age_days": 75,
       "evidence": [
-        "Instance is in stopped state",
-        "Contains 2 attached EBS volumes",
-        "Total storage: 300 GiB (gp3)",
-        "Last stopped 75 days ago"
+        "Instance state: stopped",
+        "Attached EBS volumes: 2",
+        "Volume vol-demo0020: 200 GiB gp3",
+        "Volume vol-demo0021: 100 GiB gp3",
+        "Total attached storage: 300 GiB",
+        "Age: 75 days since stopped"
       ],
       "monthly_cost_usd": 24.0,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n# Estimated monthly savings: $24.00\n\n# Step 1 \u2013 confirm all snapshots are complete, then terminate instance\naws ec2 terminate-instances \\\n  --instance-ids i-demo0006 \\\n  --region us-west-2\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n# Estimated monthly savings: $24.00\n\n# Step 1 \u2013 snapshot volume before terminating\naws ec2 create-snapshot \\\n  --volume-id vol-demo0020 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region us-west-2\n\n# Step 2 \u2013 snapshot volume before terminating\naws ec2 create-snapshot \\\n  --volume-id vol-demo0021 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region us-west-2\n\n# Step 3 \u2013 confirm all snapshots are complete, then terminate instance\naws ec2 terminate-instances \\\n  --instance-ids i-demo0006 \\\n  --region us-west-2\n",
       "coroner": {
         "cause_of_death": "This EC2 instance has been stopped for 75 days, yet the 300 GiB of attached EBS storage is still reserved and charged monthly. A stopped instance with data but no traffic is a common zombie.",
         "risk": "Terminating a stopped instance destroys its EBS volumes unless you create snapshots first. No data is lost if you capture snapshots before deletion, but you cannot restart the instance afterward.",
@@ -174,14 +179,15 @@
       "size_label": "100 GiB",
       "age_days": 30,
       "evidence": [
-        "Instance is in stopped state",
-        "Contains 1 attached EBS volume",
-        "Total storage: 100 GiB (gp2)",
-        "Last stopped 30 days ago"
+        "Instance state: stopped",
+        "Attached EBS volumes: 1",
+        "Volume vol-demo0022: 100 GiB gp2",
+        "Total attached storage: 100 GiB",
+        "Age: 30 days since stopped"
       ],
-      "monthly_cost_usd": 11.0,
+      "monthly_cost_usd": 11.4,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n# Estimated monthly savings: $11.00\n\n# Step 1 \u2013 confirm all snapshots are complete, then terminate instance\naws ec2 terminate-instances \\\n  --instance-ids i-demo0007 \\\n  --region ap-northeast-2\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n# Estimated monthly savings: $11.40\n\n# Step 1 \u2013 snapshot volume before terminating\naws ec2 create-snapshot \\\n  --volume-id vol-demo0022 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region ap-northeast-2\n\n# Step 2 \u2013 confirm all snapshots are complete, then terminate instance\naws ec2 terminate-instances \\\n  --instance-ids i-demo0007 \\\n  --region ap-northeast-2\n",
       "coroner": {
         "cause_of_death": "This EC2 instance has been stopped for 30 days, yet the 100 GiB of attached EBS storage is still reserved and charged monthly. A stopped instance with data but no traffic is a common zombie.",
         "risk": "Terminating a stopped instance destroys its EBS volumes unless you create snapshots first. No data is lost if you capture snapshots before deletion, but you cannot restart the instance afterward.",
@@ -200,13 +206,14 @@
       "size_label": "150 GiB",
       "age_days": 180,
       "evidence": [
-        "Snapshot is orphaned (source volume does not exist)",
-        "Not referenced by any AMI",
-        "Created 180 days ago"
+        "Snapshot age: 180 days",
+        "Size: 150 GiB",
+        "Source volume: no longer exists",
+        "Not referenced by any AMI"
       ],
-      "monthly_cost_usd": 1.5,
+      "monthly_cost_usd": 7.5,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $1.50\n# Note: the snapshot IS the backup \u2013 no prior snapshot step is needed.\n# Verify there are no AMI dependencies before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0008 \\\n  --region us-east-1\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $7.50\n# Note: the snapshot IS the backup \u2013 no prior snapshot step is needed.\n# Verify there are no AMI dependencies before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0008 \\\n  --region us-east-1\n",
       "coroner": {
         "cause_of_death": "This EBS snapshot is over 180 days old, its source volume no longer exists, and it is not referenced by any AMI. AWS will charge you monthly for snapshot storage that serves no purpose.",
         "risk": "Deleting a snapshot is permanent and unrecoverable. However, since the source volume is gone and no AMI references this snapshot, it is safe to delete if you have no other backups of the data it represents.",
@@ -222,16 +229,17 @@
       "resource_type": "AWS::EC2::Snapshot",
       "display_id": "snap-demo0009",
       "region": "eu-west-1",
-      "size_label": "80 GiB",
+      "size_label": "8 GiB",
       "age_days": 95,
       "evidence": [
-        "Snapshot is orphaned (source volume does not exist)",
-        "Not referenced by any AMI",
-        "Created 95 days ago"
+        "Snapshot age: 95 days",
+        "Size: 8 GiB",
+        "Source volume: no longer exists",
+        "Not referenced by any AMI"
       ],
-      "monthly_cost_usd": 0.88,
+      "monthly_cost_usd": 0.4,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $0.88\n# Note: the snapshot IS the backup \u2013 no prior snapshot step is needed.\n# Verify there are no AMI dependencies before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0009 \\\n  --region eu-west-1\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $0.40\n# Note: the snapshot IS the backup \u2013 no prior snapshot step is needed.\n# Verify there are no AMI dependencies before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0009 \\\n  --region eu-west-1\n",
       "coroner": {
         "cause_of_death": "This EBS snapshot is over 95 days old, its source volume no longer exists, and it is not referenced by any AMI. AWS will charge you monthly for snapshot storage that serves no purpose.",
         "risk": "Deleting a snapshot is permanent and unrecoverable. However, since the source volume is gone and no AMI references this snapshot, it is safe to delete if you have no other backups of the data it represents.",
@@ -250,14 +258,14 @@
       "size_label": "N/A",
       "age_days": 120,
       "evidence": [
-        "Application Load Balancer",
-        "Type: ALB",
-        "No healthy targets (0 registered instances)",
-        "0 target groups with healthy targets"
+        "Load balancer type: ALB",
+        "Target groups: 0",
+        "Healthy targets: 0",
+        "Load balancer state: active"
       ],
-      "monthly_cost_usd": 16.5,
+      "monthly_cost_usd": 16.43,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $16.50\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0010 \\\n  --region us-east-1\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0010 \\\n  --region us-east-1\n",
       "coroner": {
         "cause_of_death": "This load balancer has no healthy targets and has likely been unused for 120 days. AWS charges for the load balancer itself every hour, regardless of traffic or targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
@@ -276,14 +284,14 @@
       "size_label": "N/A",
       "age_days": 60,
       "evidence": [
-        "Network Load Balancer",
-        "Type: NLB",
-        "No healthy targets (0 registered instances)",
-        "2 target groups with 0 healthy targets"
+        "Load balancer type: NLB",
+        "Target groups: 2",
+        "Healthy targets: 0",
+        "Load balancer state: active"
       ],
-      "monthly_cost_usd": 16.5,
+      "monthly_cost_usd": 18.4,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $16.50\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn nlb-demo0011 \\\n  --region eu-west-1\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $18.40\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn nlb-demo0011 \\\n  --region eu-west-1\n",
       "coroner": {
         "cause_of_death": "This load balancer has no healthy targets and has likely been unused for 60 days. AWS charges for the load balancer itself every hour, regardless of traffic or targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
@@ -302,13 +310,13 @@
       "size_label": "N/A",
       "age_days": 45,
       "evidence": [
-        "Classic Load Balancer",
-        "Type: CLB",
-        "No instances in service (0/0 healthy)"
+        "Load balancer type: CLB (Classic)",
+        "Registered instances: 0",
+        "Healthy instances (InService): 0"
       ],
-      "monthly_cost_usd": 18.0,
+      "monthly_cost_usd": 18.25,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $18.00\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn clb-demo0012 \\\n  --region us-west-2\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $18.25\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elb delete-load-balancer \\\n  --load-balancer-name clb-demo0012 \\\n  --region us-west-2\n",
       "coroner": {
         "cause_of_death": "This load balancer has no healthy targets and has likely been unused for 45 days. AWS charges for the load balancer itself every hour, regardless of traffic or targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
@@ -327,8 +335,9 @@
       "size_label": "N/A",
       "age_days": 35,
       "evidence": [
-        "State: available",
-        "Total bytes out (14 days): 512 KiB",
+        "NAT gateway state: available",
+        "Bytes out to destination (past 14 days): 524,288",
+        "Threshold for zombie classification: 1,048,576 bytes (1 MiB)",
         "Observation window: 14 days"
       ],
       "monthly_cost_usd": 32.85,
@@ -352,13 +361,14 @@
       "size_label": "N/A",
       "age_days": 88,
       "evidence": [
-        "State: available",
-        "Total bytes out (14 days): 204800 bytes (< 1 MB)",
+        "NAT gateway state: available",
+        "Bytes out to destination (past 14 days): 204,800",
+        "Threshold for zombie classification: 1,048,576 bytes (1 MiB)",
         "Observation window: 14 days"
       ],
-      "monthly_cost_usd": 36.14,
+      "monthly_cost_usd": 43.07,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: NAT Gateway with Low Traffic (Tombstone)\n# Estimated monthly savings: $36.14\n# No data-loss risk: NAT gateways hold no persistent data.\n\n# Delete the low-traffic NAT gateway\naws ec2 delete-nat-gateway \\\n  --nat-gateway-id nat-demo0014 \\\n  --region ap-northeast-2\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: NAT Gateway with Low Traffic (Tombstone)\n# Estimated monthly savings: $43.07\n# No data-loss risk: NAT gateways hold no persistent data.\n\n# Delete the low-traffic NAT gateway\naws ec2 delete-nat-gateway \\\n  --nat-gateway-id nat-demo0014 \\\n  --region ap-northeast-2\n",
       "coroner": {
         "cause_of_death": "This NAT Gateway has been idle or underutilized for 88 days and processed virtually no outbound traffic in the past 14 days but is still charged hourly. It is likely abandoned or temporarily idle pending cleanup.",
         "risk": "Deleting a NAT Gateway is low-risk from a data perspective: it does not store data. However, any instance relying on this NAT for outbound access will lose connectivity.",
@@ -377,9 +387,10 @@
       "size_label": "1000 GiB",
       "age_days": 200,
       "evidence": [
-        "Volume is in available state",
-        "Type: st1 (throughput-optimized)",
-        "Created 200 days ago"
+        "Volume state: available (not attached to any instance)",
+        "Volume type: st1",
+        "Size: 1000 GiB",
+        "Age: 200 days since creation"
       ],
       "monthly_cost_usd": 45.0,
       "cost_is_estimate": true,
@@ -402,13 +413,13 @@
       "size_label": "N/A",
       "age_days": 180,
       "evidence": [
-        "Not associated with any instance",
+        "Elastic IP not associated with any resource",
         "Domain: vpc",
-        "Allocated 180 days ago"
+        "Allocated 180 days ago (synthetic demo value)"
       ],
-      "monthly_cost_usd": 4.01,
+      "monthly_cost_usd": 3.65,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Unassociated Elastic IP (Tombstone)\n# Estimated monthly savings: $4.01\n# No data-loss risk: Elastic IPs hold no data.\n\n# Release the unassociated Elastic IP\naws ec2 release-address \\\n  --allocation-id eip-demo0016 \\\n  --region us-west-2\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Unassociated Elastic IP (Tombstone)\n# Estimated monthly savings: $3.65\n# No data-loss risk: Elastic IPs hold no data.\n\n# Release the unassociated Elastic IP\naws ec2 release-address \\\n  --allocation-id eip-demo0016 \\\n  --region us-west-2\n",
       "coroner": {
         "cause_of_death": "This Elastic IP address has been unassociated (not attached to any instance) for at least 180 days. AWS charges for idle EIPs whether they are in use or not.",
         "risk": "Releasing an EIP is low-risk: no data is stored or lost. However, the public IP is released and reassigned; if you need it again, you must allocate a new address.",
@@ -427,13 +438,14 @@
       "size_label": "250 GiB",
       "age_days": 110,
       "evidence": [
-        "Snapshot is orphaned (source volume does not exist)",
-        "Not referenced by any AMI",
-        "Created 110 days ago"
+        "Snapshot age: 110 days",
+        "Size: 250 GiB",
+        "Source volume: no longer exists",
+        "Not referenced by any AMI"
       ],
-      "monthly_cost_usd": 2.88,
+      "monthly_cost_usd": 12.5,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $2.88\n# Note: the snapshot IS the backup \u2013 no prior snapshot step is needed.\n# Verify there are no AMI dependencies before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0017 \\\n  --region us-west-2\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $12.50\n# Note: the snapshot IS the backup \u2013 no prior snapshot step is needed.\n# Verify there are no AMI dependencies before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0017 \\\n  --region us-west-2\n",
       "coroner": {
         "cause_of_death": "This EBS snapshot is over 110 days old, its source volume no longer exists, and it is not referenced by any AMI. AWS will charge you monthly for snapshot storage that serves no purpose.",
         "risk": "Deleting a snapshot is permanent and unrecoverable. However, since the source volume is gone and no AMI references this snapshot, it is safe to delete if you have no other backups of the data it represents.",
@@ -452,14 +464,14 @@
       "size_label": "N/A",
       "age_days": 50,
       "evidence": [
-        "Application Load Balancer",
-        "Type: ALB",
-        "No healthy targets (0 registered instances)",
-        "1 target group with 0 healthy targets"
+        "Load balancer type: ALB",
+        "Target groups: 1",
+        "Healthy targets: 0",
+        "Load balancer state: active"
       ],
-      "monthly_cost_usd": 18.15,
+      "monthly_cost_usd": 16.43,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $18.15\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0018 \\\n  --region ap-northeast-2\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0018 \\\n  --region ap-northeast-2\n",
       "coroner": {
         "cause_of_death": "This load balancer has no healthy targets and has likely been unused for 50 days. AWS charges for the load balancer itself every hour, regardless of traffic or targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
@@ -478,13 +490,14 @@
       "size_label": "75 GiB",
       "age_days": 60,
       "evidence": [
-        "Volume is in available state",
-        "Type: gp3",
-        "Created 60 days ago"
+        "Volume state: available (not attached to any instance)",
+        "Volume type: gp3",
+        "Size: 75 GiB",
+        "Age: 60 days since creation"
       ],
-      "monthly_cost_usd": 6.0,
+      "monthly_cost_usd": 11.4,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $6.00\n\n# Step 1 \u2013 create a final snapshot before deleting (data safety)\naws ec2 create-snapshot \\\n  --volume-id vol-demo0019 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region sa-east-1\n\n# Step 2 \u2013 confirm snapshot is complete, then delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0019 \\\n  --region sa-east-1\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $11.40\n\n# Step 1 \u2013 create a final snapshot before deleting (data safety)\naws ec2 create-snapshot \\\n  --volume-id vol-demo0019 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region sa-east-1\n\n# Step 2 \u2013 confirm snapshot is complete, then delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0019 \\\n  --region sa-east-1\n",
       "coroner": {
         "cause_of_death": "This EBS volume has been unattached for 60 days. It is storing 75 GiB of data but serving no instance, yet AWS charges you for the unused storage every month.",
         "risk": "Deleting this volume permanently destroys its data if no snapshot has been taken. Verify the data is no longer needed before proceeding.",

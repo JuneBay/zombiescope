@@ -18,16 +18,18 @@ from pathlib import Path
 from typing import Any
 
 import boto3
+from botocore.exceptions import ClientError
 
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import resolve_display_id
+from zombiescope.redact import resolve_display_id, with_redaction_notice
+from zombiescope.resources import load_price_table
+from zombiescope.retry import aws_call, paginate_all
 
 # ---------------------------------------------------------------------------
 # Price table (snapshot rates from ebs.json)
 # ---------------------------------------------------------------------------
 
-_PRICES_PATH = Path(__file__).parent.parent / "prices" / "ebs.json"
-_PRICE_DATA: dict[str, Any] = json.loads(_PRICES_PATH.read_text())
+_PRICE_DATA: dict[str, Any] = load_price_table("ebs")
 _REGIONS: dict[str, dict[str, float]] = _PRICE_DATA["regions"]
 _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 
@@ -68,23 +70,20 @@ class OrphanSnapshotDetector(BaseDetector):
         # Build the set of snapshot IDs referenced by account-owned AMIs once,
         # so we don't call DescribeImages per snapshot (and avoid the
         # block-device-mapping.snapshot-id filter which is not widely supported).
+        # If the AMI listing fails, the error propagates: treating every
+        # snapshot as unreferenced would report false orphans.
         ami_snap_ids: set[str] = set()
-        try:
-            ami_paginator = ec2.get_paginator("describe_images")
-            for ami_page in ami_paginator.paginate(Owners=["self"]):
-                for image in ami_page.get("Images", []):
-                    for bdm in image.get("BlockDeviceMappings", []):
-                        ebs = bdm.get("Ebs", {})
-                        snap_ref = ebs.get("SnapshotId")
-                        if snap_ref:
-                            ami_snap_ids.add(snap_ref)
-        except Exception:
-            pass  # If we can't list AMIs, assume no references (conservative).
+        ami_paginator = ec2.get_paginator("describe_images")
+        for ami_page in paginate_all(ami_paginator, Owners=["self"]):
+            for image in ami_page.get("Images", []):
+                for bdm in image.get("BlockDeviceMappings", []):
+                    ebs = bdm.get("Ebs", {})
+                    snap_ref = ebs.get("SnapshotId")
+                    if snap_ref:
+                        ami_snap_ids.add(snap_ref)
 
         paginator = ec2.get_paginator("describe_snapshots")
-        pages = paginator.paginate(
-            OwnerIds=["self"],
-        )
+        pages = paginate_all(paginator, OwnerIds=["self"])
 
         for page in pages:
             for snap in page["Snapshots"]:
@@ -106,13 +105,17 @@ class OrphanSnapshotDetector(BaseDetector):
                 size_gib: int = snap.get("VolumeSize", 0)
                 age_days = max(0, (now - start_time).days)
 
-                # Check if source volume still exists
+                # Check if source volume still exists. "Not found" means it is
+                # gone; any other error propagates (no false orphan).
                 volume_exists = False
                 if volume_id:
                     try:
-                        resp = ec2.describe_volumes(VolumeIds=[volume_id])
+                        resp = aws_call(ec2.describe_volumes, VolumeIds=[volume_id])
                         volume_exists = len(resp.get("Volumes", [])) > 0
-                    except Exception:
+                    except ClientError as exc:
+                        code = exc.response.get("Error", {}).get("Code", "")
+                        if code != "InvalidVolume.NotFound":
+                            raise
                         volume_exists = False
 
                 if volume_exists:
@@ -155,8 +158,8 @@ class OrphanSnapshotDetector(BaseDetector):
                         evidence=evidence,
                         monthly_cost_usd=monthly,
                         cost_is_estimate=True,
-                        exorcism_plan=self.exorcism(
-                            display_id, region, cost=monthly
+                        exorcism_plan=with_redaction_notice(
+                            self.exorcism(display_id, region, cost=monthly), redact
                         ),
                     )
                 )

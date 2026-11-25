@@ -5,6 +5,10 @@ import userEvent from '@testing-library/user-event';
 import App from '../../App';
 import demoReport from '../../../public/demo/report.json';
 
+// Sum of the demo findings' monthly costs (generated from the scanner's price tables).
+const DEMO_TOTAL =
+  Math.round(demoReport.findings.reduce((sum, f) => sum + f.monthly_cost_usd, 0) * 100) / 100;
+
 describe('Demo graveyard integration', () => {
   beforeEach(() => {
     cleanup();
@@ -73,7 +77,7 @@ describe('Demo graveyard integration', () => {
       expect(getTombstoneCount()).toBe(19);
     }, { timeout: 5000 });
 
-    expect(getBannerTotal()).toBeCloseTo(314.17, 2);
+    expect(getBannerTotal()).toBeCloseTo(DEMO_TOTAL, 2);
 
     // Find and click first region checkbox to uncheck it
     const regionCheckboxes = screen.getAllByRole('checkbox');
@@ -84,7 +88,7 @@ describe('Demo graveyard integration', () => {
     await waitFor(() => {
       expect(getTombstoneCount()).toBeLessThan(19);
     }, { timeout: 5000 });
-    expect(getBannerTotal()).toBeLessThan(314.17);
+    expect(getBannerTotal()).toBeLessThan(DEMO_TOTAL);
   });
 
   it('should show coroner panel and display cause of death', async () => {

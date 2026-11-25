@@ -28,6 +28,8 @@ For development (tests, mypy): `pip install -e "scanner[dev]"`.
 
 Credentials come from the default boto3 credential chain (environment variables, `~/.aws/credentials`, and so on).
 
+With the default `--redact`, resource IDs in the report are hashes, so AWS rejects them: every cleanup script starts with `# REVIEW BEFORE RUNNING` followed by the line `# IDs are redacted; replace them with the real IDs before running.`, and you must also swap in the real IDs in the tag commands the viewer shows. Use `--no-redact` if you want reports with the real IDs.
+
 ### IAM permissions
 
 The scanner makes only read-only calls. The IAM actions it needs are:

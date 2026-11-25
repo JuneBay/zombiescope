@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zombiescope.dev/schema/report/1.0.0",
+  "title": "ZombieScope Report",
+  "description": "Output produced by the ZombieScope scanner. Contains no account IDs, ARNs, or credentials.",
+  "type": "object",
+  "required": ["schema_version", "meta", "findings"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "Must match the version segment in the schema $id."
+    },
+    "meta": { "$ref": "#/$defs/Meta" },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Finding" }
+    }
+  },
+  "$defs": {
+    "Meta": {
+      "type": "object",
+      "required": [
+        "scanned_at",
+        "scanner_version",
+        "regions_scanned",
+        "regions_skipped",
+        "coroner_enabled",
+        "redacted"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scanned_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO 8601 UTC timestamp of scan start."
+        },
+        "scanner_version": {
+          "type": "string",
+          "description": "Package version string, e.g. '0.1.0'."
+        },
+        "regions_scanned": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Region codes that completed successfully."
+        },
+        "regions_skipped": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SkippedRegion" },
+          "description": "Regions that could not be scanned, with reasons."
+        },
+        "coroner_enabled": {
+          "type": "boolean",
+          "description": "Whether --coroner was active during this scan."
+        },
+        "redacted": {
+          "type": "boolean",
+          "description": "Whether --redact was active (resource IDs are hashed)."
+        }
+      }
+    },
+    "SkippedRegion": {
+      "type": "object",
+      "required": ["region", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "region": { "type": "string" },
+        "reason": { "type": "string" }
+      }
+    },
+    "Finding": {
+      "type": "object",
+      "required": [
+        "detector_id",
+        "resource_type",
+        "display_id",
+        "region",
+        "size_label",
+        "age_days",
+        "evidence",
+        "monthly_cost_usd",
+        "cost_is_estimate",
+        "exorcism_plan",
+        "coroner"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "detector_id": {
+          "type": "string",
+          "description": "Unique detector identifier, e.g. 'ebs_unattached'."
+        },
+        "resource_type": {
+          "type": "string",
+          "description": "AWS CloudFormation resource type, e.g. 'AWS::EC2::Volume'."
+        },
+        "display_id": {
+          "type": "string",
+          "description": "Sanitised (hashed or raw) resource identifier shown to users."
+        },
+        "region": {
+          "type": "string",
+          "description": "AWS region code, e.g. 'us-east-1'."
+        },
+        "size_label": {
+          "type": "string",
+          "description": "Human-readable size, e.g. '100 GiB' or 'N/A'."
+        },
+        "age_days": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Days since the resource became idle."
+        },
+        "evidence": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "description": "Plain-English evidence items explaining why the resource is a zombie."
+        },
+        "monthly_cost_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Estimated monthly cost in USD, rounded to 2 decimal places."
+        },
+        "cost_is_estimate": {
+          "type": "boolean",
+          "const": true,
+          "description": "Always true – costs are estimates based on static price tables."
+        },
+        "exorcism_plan": {
+          "type": "string",
+          "description": "AWS CLI cleanup script. Never executed by the scanner."
+        },
+        "coroner": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/Coroner" }
+          ],
+          "description": "Rule-based or AI explanation; null when --coroner was not passed."
+        }
+      }
+    },
+    "Coroner": {
+      "type": "object",
+      "required": ["cause_of_death", "risk", "check_first"],
+      "additionalProperties": false,
+      "properties": {
+        "cause_of_death": {
+          "type": "string",
+          "description": "One or two sentences explaining why the resource is considered dead."
+        },
+        "risk": {
+          "type": "string",
+          "description": "One sentence describing data-loss or operational risk of deleting."
+        },
+        "check_first": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "description": "Checks the user should perform before deleting."
+        }
+      }
+    }
+  }
+}

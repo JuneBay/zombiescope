@@ -14,14 +14,15 @@ from typing import Any
 import boto3
 
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import resolve_display_id
+from zombiescope.redact import resolve_display_id, with_redaction_notice
+from zombiescope.resources import load_price_table
+from zombiescope.retry import aws_call
 
 # ---------------------------------------------------------------------------
 # Price table
 # ---------------------------------------------------------------------------
 
-_PRICES_PATH = Path(__file__).parent.parent / "prices" / "eip.json"
-_PRICE_DATA: dict[str, Any] = json.loads(_PRICES_PATH.read_text())
+_PRICE_DATA: dict[str, Any] = load_price_table("eip")
 _REGIONS: dict[str, dict[str, float]] = _PRICE_DATA["regions"]
 _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 
@@ -53,7 +54,7 @@ class ElasticIpDetector(BaseDetector):
         ec2 = session.client("ec2", region_name=region)
         findings: list[Finding] = []
 
-        resp = ec2.describe_addresses()
+        resp = aws_call(ec2.describe_addresses)
         for addr in resp.get("Addresses", []):
             # Only unassociated EIPs
             if "AssociationId" in addr:
@@ -93,11 +94,13 @@ class ElasticIpDetector(BaseDetector):
                     display_id=display_id,
                     region=region,
                     size_label="N/A",
-                    age_days=0,  # EIPs have no creation timestamp from DescribeAddresses
+                    age_days=0,  # DescribeAddresses gives no age; the coroner states none.
                     evidence=evidence,
                     monthly_cost_usd=monthly,
                     cost_is_estimate=True,
-                    exorcism_plan=self.exorcism(display_id, region, cost=monthly),
+                    exorcism_plan=with_redaction_notice(
+                        self.exorcism(display_id, region, cost=monthly), redact
+                    ),
                 )
             )
 

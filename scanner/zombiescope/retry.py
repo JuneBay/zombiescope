@@ -39,6 +39,9 @@ _THROTTLE_CODES: frozenset[str] = frozenset(
     }
 )
 
+# Public alias used by scan.py to classify errors that outlast the retries.
+THROTTLE_CODES: frozenset[str] = _THROTTLE_CODES
+
 _BASE_DELAY: float = 1.0
 _MAX_RETRIES: int = 5
 _DELAY_CAP: float = 32.0
@@ -88,3 +91,26 @@ def aws_retry(func: F) -> F:
                 delay *= 2.0
 
     return wrapper  # type: ignore[return-value]
+
+
+def is_throttle_error(exc: BaseException) -> bool:
+    """Return True if *exc* is an AWS throttling ClientError."""
+    return isinstance(exc, botocore.exceptions.ClientError) and _is_throttle_error(exc)
+
+
+@aws_retry
+def aws_call(method: Callable[..., Any], /, *args: Any, **kwargs: Any) -> Any:
+    """Call one boto3 client method with throttling retry.
+
+    Example: ``aws_call(ec2.describe_addresses)``.
+    """
+    return method(*args, **kwargs)
+
+
+@aws_retry
+def paginate_all(paginator: Any, /, **kwargs: Any) -> list[dict[str, Any]]:
+    """Collect every page of a boto3 paginator, with throttling retry.
+
+    A throttle error part-way through restarts the listing from the first page.
+    """
+    return list(paginator.paginate(**kwargs))

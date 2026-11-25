@@ -17,14 +17,15 @@ from typing import Any
 import boto3
 
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import resolve_display_id
+from zombiescope.redact import resolve_display_id, with_redaction_notice
+from zombiescope.resources import load_price_table
+from zombiescope.retry import aws_call, paginate_all
 
 # ---------------------------------------------------------------------------
 # Price table
 # ---------------------------------------------------------------------------
 
-_PRICES_PATH = Path(__file__).parent.parent / "prices" / "nat.json"
-_PRICE_DATA: dict[str, Any] = json.loads(_PRICES_PATH.read_text())
+_PRICE_DATA: dict[str, Any] = load_price_table("nat")
 _REGIONS: dict[str, dict[str, float]] = _PRICE_DATA["regions"]
 _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 
@@ -58,8 +59,8 @@ class NatGatewayDetector(BaseDetector):
         findings: list[Finding] = []
 
         paginator = ec2.get_paginator("describe_nat_gateways")
-        pages = paginator.paginate(
-            Filters=[{"Name": "state", "Values": ["available"]}]
+        pages = paginate_all(
+            paginator, Filters=[{"Name": "state", "Values": ["available"]}]
         )
 
         end_time = datetime.now(timezone.utc)
@@ -105,12 +106,12 @@ class NatGatewayDetector(BaseDetector):
                         display_id=display_id,
                         region=region,
                         size_label="N/A",
-                        age_days=0,
+                        age_days=0,  # The API gives no reliable idle age.
                         evidence=evidence,
                         monthly_cost_usd=monthly,
                         cost_is_estimate=True,
-                        exorcism_plan=self.exorcism(
-                            display_id, region, cost=monthly
+                        exorcism_plan=with_redaction_notice(
+                            self.exorcism(display_id, region, cost=monthly), redact
                         ),
                     )
                 )
@@ -121,36 +122,39 @@ class NatGatewayDetector(BaseDetector):
     def _get_total_bytes(
         cw: Any, nat_id: str, start_time: datetime, end_time: datetime
     ) -> int:
-        """Return total NatGatewayBytesOutToDestination bytes via CloudWatch."""
-        try:
-            resp = cw.get_metric_data(
-                MetricDataQueries=[
-                    {
-                        "Id": "nat_bytes",
-                        "MetricStat": {
-                            "Metric": {
-                                "Namespace": "AWS/NATGateway",
-                                "MetricName": "NatGatewayBytesOutToDestination",
-                                "Dimensions": [
-                                    {
-                                        "Name": "NatGatewayId",
-                                        "Value": nat_id,
-                                    }
-                                ],
-                            },
-                            "Period": 86400,  # 1 day in seconds
-                            "Stat": "Sum",
+        """Return total NatGatewayBytesOutToDestination bytes via CloudWatch.
+
+        Errors propagate: a failed lookup must not be read as "0 bytes",
+        which would flag a busy NAT gateway as idle.
+        """
+        resp = aws_call(
+            cw.get_metric_data,
+            MetricDataQueries=[
+                {
+                    "Id": "nat_bytes",
+                    "MetricStat": {
+                        "Metric": {
+                            "Namespace": "AWS/NATGateway",
+                            "MetricName": "NatGatewayBytesOutToDestination",
+                            "Dimensions": [
+                                {
+                                    "Name": "NatGatewayId",
+                                    "Value": nat_id,
+                                }
+                            ],
                         },
-                        "ReturnData": True,
-                    }
-                ],
-                StartTime=start_time,
-                EndTime=end_time,
-            )
-            values = resp["MetricDataResults"][0].get("Values", [])
-            return int(sum(values))
-        except Exception:
-            return 0
+                        "Period": 86400,  # 1 day in seconds
+                        "Stat": "Sum",
+                    },
+                    "ReturnData": True,
+                }
+            ],
+            StartTime=start_time,
+            EndTime=end_time,
+        )
+        results = resp.get("MetricDataResults", [])
+        values = results[0].get("Values", []) if results else []
+        return int(sum(values))
 
     # -- monthly_cost --------------------------------------------------------
 

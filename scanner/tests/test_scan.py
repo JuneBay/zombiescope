@@ -215,3 +215,138 @@ def test_detector_isolation_non_critical_error():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+# ---------------------------------------------------------------------------
+# Review 4, item 3: permission / auth / opt-in / connection / throttling
+# errors are recorded as "region skipped" with a reason.
+# ---------------------------------------------------------------------------
+
+from unittest.mock import MagicMock, patch
+
+from botocore.exceptions import ConnectTimeoutError, EndpointConnectionError
+
+from zombiescope.detectors.elastic_ip import ElasticIpDetector
+
+
+class _RaisingDetector(BaseDetector):
+    DETECTOR_ID = "raising"
+    RESOURCE_TYPE = "AWS::Mock::Raising"
+
+    def __init__(self, exc: Exception) -> None:
+        self.exc = exc
+
+    def detect(self, session, region):
+        raise self.exc
+
+    @staticmethod
+    def monthly_cost(*args, **kwargs):
+        return 0.0
+
+    @staticmethod
+    def exorcism(display_id, region, **kwargs):
+        return "# no-op"
+
+
+def _client_error(code: str) -> ClientError:
+    return ClientError({"Error": {"Code": code, "Message": code}}, "DescribeVolumes")
+
+
+@pytest.mark.parametrize(
+    "code, expected",
+    [
+        ("AccessDenied", "access denied"),
+        ("AccessDeniedException", "access denied"),
+        ("UnauthorizedOperation", "access denied"),
+        ("AuthFailure", "authentication failed"),
+        ("InvalidClientTokenId", "authentication failed"),
+        ("OptInRequired", "region not enabled"),
+        ("Throttling", "throttled"),
+        ("ThrottlingException", "throttled"),
+        ("RequestLimitExceeded", "throttled"),
+        ("TooManyRequestsException", "throttled"),
+    ],
+)
+def test_region_skipped_for_error_code(code: str, expected: str) -> None:
+    session = MagicMock()
+    findings, skipped = scan_region(
+        session, "eu-west-1", [_RaisingDetector(_client_error(code)), MockDetectorSuccess()]
+    )
+    assert skipped is not None
+    assert skipped["region"] == "eu-west-1"
+    assert expected in skipped["reason"]
+    assert code in skipped["reason"]
+    assert findings == []  # later detectors do not run in a skipped region
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        EndpointConnectionError(endpoint_url="https://ec2.xx-east-9.amazonaws.com"),
+        ConnectTimeoutError(endpoint_url="https://ec2.xx-east-9.amazonaws.com"),
+    ],
+)
+def test_region_skipped_for_connection_errors(exc: Exception) -> None:
+    findings, skipped = scan_region(MagicMock(), "xx-east-9", [_RaisingDetector(exc)])
+    assert skipped is not None
+    assert "endpoint unreachable" in skipped["reason"]
+    assert type(exc).__name__ in skipped["reason"]
+
+
+def test_region_scanned_for_other_client_error() -> None:
+    """An unrelated error code still affects only that detector."""
+    findings, skipped = scan_region(
+        MagicMock(),
+        "us-east-1",
+        [_RaisingDetector(_client_error("InvalidParameterValue")), MockDetectorSuccess()],
+    )
+    assert skipped is None
+    assert len(findings) == 1
+
+
+def test_scan_all_records_unauthorized_region_as_skipped() -> None:
+    with mock_aws():
+        result = scan_all(
+            ["us-east-1"], [_RaisingDetector(_client_error("UnauthorizedOperation"))]
+        )
+    assert result.regions_scanned == []
+    assert result.regions_skipped[0]["region"] == "us-east-1"
+    assert "UnauthorizedOperation" in result.regions_skipped[0]["reason"]
+
+
+def _session_with_ec2(ec2: MagicMock) -> MagicMock:
+    session = MagicMock()
+    session.client.return_value = ec2
+    return session
+
+
+def test_throttling_is_retried_by_detector_calls() -> None:
+    """A detector's AWS call is retried on throttling and then succeeds."""
+    ec2 = MagicMock()
+    ec2.describe_addresses.side_effect = [
+        _client_error("RequestLimitExceeded"),
+        _client_error("Throttling"),
+        {"Addresses": [{"AllocationId": "eipalloc-1", "PublicIp": "203.0.113.1", "Domain": "vpc"}]},
+    ]
+    with patch("time.sleep") as sleep:
+        findings, skipped = scan_region(
+            _session_with_ec2(ec2), "us-east-1", [ElasticIpDetector()]
+        )
+    assert skipped is None
+    assert len(findings) == 1
+    assert ec2.describe_addresses.call_count == 3
+    assert sleep.call_count == 2
+
+
+def test_persistent_throttling_skips_region() -> None:
+    """Throttling that outlasts the retries records the region as skipped."""
+    ec2 = MagicMock()
+    ec2.describe_addresses.side_effect = _client_error("RequestLimitExceeded")
+    with patch("time.sleep"):
+        findings, skipped = scan_region(
+            _session_with_ec2(ec2), "us-east-1", [ElasticIpDetector()]
+        )
+    assert ec2.describe_addresses.call_count == 6  # 1 call + 5 retries
+    assert skipped is not None
+    assert "throttled" in skipped["reason"]
+    assert "RequestLimitExceeded" in skipped["reason"]

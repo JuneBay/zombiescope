@@ -15,14 +15,15 @@ from typing import Any
 import boto3
 
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import resolve_display_id
+from zombiescope.redact import resolve_display_id, with_redaction_notice
+from zombiescope.resources import load_price_table
+from zombiescope.retry import paginate_all
 
 # ---------------------------------------------------------------------------
 # Price table
 # ---------------------------------------------------------------------------
 
-_PRICES_PATH = Path(__file__).parent.parent / "prices" / "ebs.json"
-_PRICE_DATA: dict[str, Any] = json.loads(_PRICES_PATH.read_text())
+_PRICE_DATA: dict[str, Any] = load_price_table("ebs")
 _REGIONS: dict[str, dict[str, float]] = _PRICE_DATA["regions"]
 _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 
@@ -56,8 +57,8 @@ class EbsUnattachedDetector(BaseDetector):
         findings: list[Finding] = []
 
         paginator = ec2.get_paginator("describe_volumes")
-        pages = paginator.paginate(
-            Filters=[{"Name": "status", "Values": ["available"]}]
+        pages = paginate_all(
+            paginator, Filters=[{"Name": "status", "Values": ["available"]}]
         )
 
         now = datetime.now(timezone.utc)
@@ -104,8 +105,11 @@ class EbsUnattachedDetector(BaseDetector):
                         evidence=evidence,
                         monthly_cost_usd=monthly,
                         cost_is_estimate=True,
-                        exorcism_plan=self.exorcism(
-                            display_id, region, cost=monthly, volume_type=vol_type
+                        exorcism_plan=with_redaction_notice(
+                            self.exorcism(
+                                display_id, region, cost=monthly, volume_type=vol_type
+                            ),
+                            redact,
                         ),
                     )
                 )

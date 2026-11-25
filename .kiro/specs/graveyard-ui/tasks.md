@@ -198,10 +198,10 @@ drive every data transformation and are covered by fast-check property-based tes
       `web/src/components/__tests__/a11y.test.tsx`.
     - _Satisfies: REQ-GU-051, REQ-GU-022_
 
-- [ ] 12. Sound toggle
-  - [ ] 12.1 Implement `SoundToggle` component: labelled toggle, off by default; lazily creates
+- [x] 12. Sound toggle
+  - [x] 12.1 Implement `SoundToggle` component: labelled toggle, off by default; lazily creates
     `AudioContext`; plays short synthesised tones (Web Audio API only, no audio files) on
-    tombstone hover/activate when enabled.
+    tombstone activate (open) when enabled. No tone on hover.
     - Create `web/src/components/SoundToggle.tsx`.
     - _Satisfies: REQ-GU-060_
   - [x] 12.2 Write unit test for `SoundToggle`.

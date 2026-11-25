@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import styles from './LandingScreen.module.css';
 
 interface LandingScreenProps {
@@ -7,6 +7,14 @@ interface LandingScreenProps {
   parseError: string | null;
 }
 
+/** True when the file name ends in .json, in any letter case (report.JSON is fine). */
+export function isJsonFileName(name: string): boolean {
+  return name.toLowerCase().endsWith('.json');
+}
+
+export const NOT_JSON_MESSAGE =
+  'That file is not a .json file. Choose the report.json file that the scanner wrote.';
+
 export function LandingScreen({
   onLoadDemo,
   onLoadFile,
@@ -14,10 +22,14 @@ export function LandingScreen({
 }: LandingScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dropZoneRef = useRef<HTMLDivElement>(null);
+  const [fileTypeError, setFileTypeError] = useState<string | null>(null);
 
   const handleFileSelect = (file: File) => {
-    if (file.name.endsWith('.json')) {
+    if (isJsonFileName(file.name)) {
+      setFileTypeError(null);
       onLoadFile(file);
+    } else {
+      setFileTypeError(`${NOT_JSON_MESSAGE} (You chose "${file.name}".)`);
     }
   };
 
@@ -59,7 +71,13 @@ export function LandingScreen({
     <div className={styles.container}>
       <h1 className={styles.heading}>Enter the graveyard</h1>
 
-      {parseError && (
+      {fileTypeError && (
+        <div className={styles.errorMessage} role="alert">
+          {fileTypeError}
+        </div>
+      )}
+
+      {!fileTypeError && parseError && (
         <div className={styles.errorMessage} role="alert">
           {parseError}
         </div>
@@ -86,7 +104,7 @@ export function LandingScreen({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".json"
+            accept=".json,.JSON,application/json"
             onChange={handleInputChange}
             className={styles.fileInput}
             aria-label="Select JSON report file"

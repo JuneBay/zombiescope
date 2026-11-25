@@ -19,13 +19,48 @@ from typing import Any
 import boto3
 from botocore.exceptions import (
     ClientError,
+    ConnectionError as BotocoreConnectionError,
     NoCredentialsError,
     EndpointResolutionError,
 )
 
 from zombiescope.detectors.base import BaseDetector, Finding
+from zombiescope.retry import THROTTLE_CODES
 
 logger = logging.getLogger(__name__)
+
+# Error codes that mean "this region cannot be scanned with these credentials".
+_ACCESS_DENIED_CODES: frozenset[str] = frozenset(
+    {"AccessDenied", "AccessDeniedException", "UnauthorizedOperation"}
+)
+_AUTH_FAILURE_CODES: frozenset[str] = frozenset(
+    {
+        "AuthFailure",
+        "InvalidClientTokenId",
+        "UnrecognizedClientException",
+        "SignatureDoesNotMatch",
+        "ExpiredToken",
+        "ExpiredTokenException",
+    }
+)
+_OPT_IN_CODES: frozenset[str] = frozenset({"OptInRequired"})
+
+
+def region_skip_reason_for_code(code: str) -> str | None:
+    """Return the "region skipped" reason for an AWS error code, or None.
+
+    None means the error affects only one detector, not the whole region.
+    Throttling codes reach here only after the retry helper gave up.
+    """
+    if code in _ACCESS_DENIED_CODES:
+        return f"access denied ({code})"
+    if code in _AUTH_FAILURE_CODES:
+        return f"authentication failed ({code})"
+    if code in _OPT_IN_CODES:
+        return f"region not enabled for this account ({code})"
+    if code in THROTTLE_CODES:
+        return f"throttled by AWS after retries ({code})"
+    return None
 
 
 @dataclass
@@ -86,48 +121,43 @@ def scan_region(
         is skipped, but other detectors' findings are retained.
     """
     findings: list[Finding] = []
-    skipped: dict[str, str] | None = None
 
     for detector in detectors:
         try:
             detector_findings = _call_detect(detector, session, region, redact)
             findings.extend(detector_findings)
-        except ClientError as exc:
-            code = exc.response.get("Error", {}).get("Code", "")
-            if code in ("AccessDenied", "AuthFailure"):
-                # Fatal: no access to this region at all
-                reason = "access denied"
-                skipped = {"region": region, "reason": reason}
-                logger.warning("Region %s skipped: %s", region, reason)
-                return findings, skipped
-            else:
-                # Non-fatal: just this detector failed; log and continue
-                logger.warning(
-                    "Region %s, detector %s skipped: ClientError %s",
-                    region,
-                    detector.DETECTOR_ID,
-                    code,
-                )
-        except EndpointResolutionError as exc:
-            # Fatal: region endpoint unreachable
-            reason = "endpoint unreachable"
-            skipped = {"region": region, "reason": reason}
-            logger.warning("Region %s skipped: %s", region, reason)
-            return findings, skipped
-        except NoCredentialsError as exc:
+        except NoCredentialsError:
             # Fatal: credentials completely missing; propagate as fatal
             raise
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code", "")
+            reason = region_skip_reason_for_code(code)
+            if reason is not None:
+                logger.warning("Region %s skipped: %s", region, reason)
+                return findings, {"region": region, "reason": reason}
+            # Non-fatal: just this detector failed; log and continue
+            logger.warning(
+                "Region %s, detector %s failed: ClientError %s",
+                region,
+                detector.DETECTOR_ID,
+                code,
+            )
+        except (EndpointResolutionError, BotocoreConnectionError) as exc:
+            # Fatal: region endpoint unreachable (DNS, connect timeout, ...)
+            reason = f"endpoint unreachable ({type(exc).__name__})"
+            logger.warning("Region %s skipped: %s", region, reason)
+            return findings, {"region": region, "reason": reason}
         except Exception as exc:
             # Non-fatal: just this detector failed; log and continue
             logger.warning(
-                "Region %s, detector %s skipped: %s: %s",
+                "Region %s, detector %s failed: %s: %s",
                 region,
                 detector.DETECTOR_ID,
                 type(exc).__name__,
                 exc,
             )
 
-    return findings, skipped
+    return findings, None
 
 
 def scan_all(

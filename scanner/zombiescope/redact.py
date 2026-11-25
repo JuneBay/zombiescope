@@ -28,6 +28,20 @@ def make_display_id(raw_id: str, prefix: str) -> str:
     return f"{prefix}-{digest}"
 
 
+REDACTION_NOTICE = "# IDs are redacted; replace them with the real IDs before running."
+
+
+def with_redaction_notice(plan: str, redact: bool) -> str:
+    """Insert the redaction notice as the second line of *plan* when *redact* is true.
+
+    The first line stays ``# REVIEW BEFORE RUNNING`` (detector contract).
+    """
+    if not redact:
+        return plan
+    first, sep, rest = plan.partition("\n")
+    return f"{first}\n{REDACTION_NOTICE}{sep}{rest}" if sep else f"{first}\n{REDACTION_NOTICE}\n"
+
+
 def resolve_display_id(raw_id: str, prefix: str, redact: bool = True) -> str:
     """Return the hashed display id when *redact* is true, else the raw id."""
     return make_display_id(raw_id, prefix) if redact else raw_id

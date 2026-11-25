@@ -8,12 +8,19 @@ and represents realistic data.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
 import jsonschema
 
 from zombiescope.report import _validate_against_schema
+from zombiescope.detectors.ebs_unattached import EbsUnattachedDetector
+from zombiescope.detectors.elastic_ip import ElasticIpDetector
+from zombiescope.detectors.load_balancer import LoadBalancerDetector
+from zombiescope.detectors.nat_gateway import NatGatewayDetector
+from zombiescope.detectors.orphan_snapshot import OrphanSnapshotDetector
+from zombiescope.detectors.stopped_instance import StoppedInstanceDetector
 
 
 DEMO_REPORT_PATH = Path(__file__).parent.parent.parent / "web" / "public" / "demo" / "report.json"
@@ -225,13 +232,97 @@ class TestDemoReport:
             )
 
     def test_demo_report_data_bearing_resources_have_snapshot_step(self, demo_report):
-        """Exorcism plans for EBS and stopped instances include snapshot step."""
+        """Exorcism plans for EBS and stopped instances include an actual
+        ``aws ec2 create-snapshot`` command (not just the word "snapshot"),
+        one per volume, placed before the destructive command."""
         data_bearing_detectors = {"ebs_unattached", "stopped_instance"}
         
         for finding in demo_report["findings"]:
             if finding["detector_id"] in data_bearing_detectors:
                 plan = finding["exorcism_plan"]
-                assert "snapshot" in plan.lower(), (
+                assert "aws ec2 create-snapshot" in plan, (
                     f"Finding {finding['display_id']} ({finding['detector_id']}) "
-                    f"is data-bearing but exorcism plan has no snapshot step"
+                    f"is data-bearing but exorcism plan has no create-snapshot command"
                 )
+                destructive = (
+                    "aws ec2 delete-volume"
+                    if finding["detector_id"] == "ebs_unattached"
+                    else "aws ec2 terminate-instances"
+                )
+                assert destructive in plan
+                assert plan.index("aws ec2 create-snapshot") < plan.index(destructive)
+
+                if finding["detector_id"] == "stopped_instance":
+                    vols = _stopped_instance_volumes(finding)
+                    assert vols, f"{finding['display_id']}: no volume evidence"
+                    assert plan.count("aws ec2 create-snapshot") == len(vols)
+                    for vid, _, _ in vols:
+                        assert re.match(r"^vol-demo\d{4}$", vid)
+                        assert f"--volume-id {vid}" in plan
+
+    def test_demo_classic_lb_uses_classic_elb_command(self, demo_report):
+        """The classic load balancer uses ``aws elb``, by name, and the classic resource type."""
+        clbs = [f for f in demo_report["findings"] if f["display_id"].startswith("clb-demo")]
+        assert clbs, "demo report has no classic load balancer"
+        for f in clbs:
+            plan = f["exorcism_plan"]
+            assert "aws elb delete-load-balancer" in plan
+            assert f"--load-balancer-name {f['display_id']}" in plan
+            assert "aws elbv2" not in plan
+            assert "--load-balancer-arn" not in plan
+            assert f["resource_type"] == "AWS::ElasticLoadBalancing::LoadBalancer"
+
+    def test_demo_costs_match_detector_cost_functions(self, demo_report):
+        """Each demo monthly_cost_usd equals the detector's monthly_cost for the
+        finding's stated size, type and region (no hard-coded numbers)."""
+        for f in demo_report["findings"]:
+            det, region = f["detector_id"], f["region"]
+            if det == "ebs_unattached":
+                size = _size_gib(f["size_label"])
+                vtype = _evidence_value(f, "Volume type: ")
+                expected = EbsUnattachedDetector.monthly_cost(size, vtype, region)
+            elif det == "elastic_ip":
+                expected = ElasticIpDetector.monthly_cost(region)
+            elif det == "stopped_instance":
+                vols = _stopped_instance_volumes(f)
+                assert sum(sz for _, sz, _ in vols) == _size_gib(f["size_label"])
+                expected = StoppedInstanceDetector.monthly_cost(
+                    [float(sz) for _, sz, _ in vols], [vt for _, _, vt in vols], region
+                )
+            elif det == "orphan_snapshot":
+                expected = OrphanSnapshotDetector.monthly_cost(_size_gib(f["size_label"]), region)
+            elif det == "load_balancer":
+                lb_type = f["display_id"].split("-", 1)[0]
+                assert lb_type in ("alb", "nlb", "clb")
+                expected = LoadBalancerDetector.monthly_cost(lb_type, region)
+            elif det == "nat_gateway":
+                expected = NatGatewayDetector.monthly_cost(region)
+            else:
+                pytest.fail(f"unknown detector {det}")
+            assert f["monthly_cost_usd"] == expected, (
+                f"{f['display_id']}: demo cost {f['monthly_cost_usd']} != "
+                f"detector cost {expected}"
+            )
+
+
+def _size_gib(label: str) -> int:
+    m = re.fullmatch(r"(\d+) GiB", label)
+    assert m, f"unexpected size label {label!r}"
+    return int(m.group(1))
+
+
+def _evidence_value(finding: dict, prefix: str) -> str:
+    for item in finding["evidence"]:
+        if item.startswith(prefix):
+            return item[len(prefix):].strip()
+    raise AssertionError(f"{finding['display_id']}: no evidence starting with {prefix!r}")
+
+
+def _stopped_instance_volumes(finding: dict) -> list[tuple[str, int, str]]:
+    """Parse 'Volume vol-demo0020: 200 GiB gp3' evidence lines."""
+    vols = []
+    for item in finding["evidence"]:
+        m = re.fullmatch(r"Volume (\S+): (\d+) GiB (\w+)", item)
+        if m:
+            vols.append((m.group(1), int(m.group(2)), m.group(3)))
+    return vols

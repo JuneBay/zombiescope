@@ -20,13 +20,12 @@ from zombiescope.detectors.base import Finding
 # Get the package version
 from . import __version__
 
-# Path to the shared schema
-_SCHEMA_PATH = Path(__file__).parent.parent.parent / "schema" / "report.schema.json"
+from zombiescope.resources import load_report_schema
 
 
 def _load_schema() -> dict[str, Any]:
-    """Load and return the JSON schema."""
-    return json.loads(_SCHEMA_PATH.read_text(encoding='utf-8'))
+    """Load and return the JSON schema bundled with the package."""
+    return load_report_schema()
 
 
 def _validate_against_schema(report: dict[str, Any]) -> None:

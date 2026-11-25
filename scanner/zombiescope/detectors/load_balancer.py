@@ -14,20 +14,24 @@ from pathlib import Path
 from typing import Any
 
 import boto3
-
+from botocore.exceptions import ClientError
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import resolve_display_id
+from zombiescope.redact import resolve_display_id, with_redaction_notice
+from zombiescope.resources import load_price_table
+from zombiescope.retry import aws_call, paginate_all
 
 # ---------------------------------------------------------------------------
 # Price table
 # ---------------------------------------------------------------------------
 
-_PRICES_PATH = Path(__file__).parent.parent / "prices" / "elb.json"
-_PRICE_DATA: dict[str, Any] = json.loads(_PRICES_PATH.read_text())
+_PRICE_DATA: dict[str, Any] = load_price_table("elb")
 _REGIONS: dict[str, dict[str, float]] = _PRICE_DATA["regions"]
 _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 
 _HOURS_PER_MONTH = 730
+
+# Classic load balancers use a different CloudFormation resource type.
+CLB_RESOURCE_TYPE = "AWS::ElasticLoadBalancing::LoadBalancer"
 
 
 def _get_lb_rate(lb_type: str, region: str) -> tuple[float, bool]:
@@ -66,48 +70,42 @@ class LoadBalancerDetector(BaseDetector):
         findings: list[Finding] = []
 
         paginator = elbv2.get_paginator("describe_load_balancers")
-        for page in paginator.paginate():
+        for page in paginate_all(paginator):
             for lb in page.get("LoadBalancers", []):
                 lb_arn: str = lb["LoadBalancerArn"]
                 lb_name: str = lb["LoadBalancerName"]
                 lb_type_raw: str = lb.get("Type", "application").lower()
                 lb_type = "alb" if lb_type_raw == "application" else "nlb"
 
-                # Check tags for ignore flag
-                try:
-                    tag_resp = elbv2.describe_tags(ResourceArns=[lb_arn])
-                    tags = {}
-                    for td in tag_resp.get("TagDescriptions", []):
-                        tags = {t["Key"]: t["Value"] for t in td.get("Tags", [])}
-                    if tags.get("zombiescope:ignore", "").lower() == "true":
-                        continue
-                except Exception:
-                    pass
+                # Check tags for ignore flag. A failed lookup must not turn an
+                # ignored (or unknown) load balancer into a finding: let it raise.
+                tag_resp = aws_call(elbv2.describe_tags, ResourceArns=[lb_arn])
+                tags = {}
+                for td in tag_resp.get("TagDescriptions", []):
+                    tags = {t["Key"]: t["Value"] for t in td.get("Tags", [])}
+                if tags.get("zombiescope:ignore", "").lower() == "true":
+                    continue
 
-                # Get target groups (raises TargetGroupNotFoundException when none exist)
+                # Get target groups. "No target groups" is a real answer;
+                # any other failure must reach scan_region (no false zombie).
                 try:
-                    tg_resp = elbv2.describe_target_groups(LoadBalancerArn=lb_arn)
+                    tg_resp = aws_call(elbv2.describe_target_groups, LoadBalancerArn=lb_arn)
                     target_groups = tg_resp.get("TargetGroups", [])
-                except Exception:
+                except ClientError as exc:
+                    if exc.response.get("Error", {}).get("Code") != "TargetGroupNotFound":
+                        raise
                     target_groups = []
                 num_tgs = len(target_groups)
 
-                # Count healthy targets across all target groups
+                # Count healthy targets across all target groups. A failed
+                # health lookup raises instead of counting as "0 healthy".
                 total_healthy = 0
                 for tg in target_groups:
                     tg_arn = tg["TargetGroupArn"]
-                    try:
-                        health_resp = elbv2.describe_target_health(
-                            TargetGroupArn=tg_arn
-                        )
-                        for desc in health_resp.get("TargetHealthDescriptions", []):
-                            if (
-                                desc.get("TargetHealth", {}).get("State")
-                                == "healthy"
-                            ):
-                                total_healthy += 1
-                    except Exception:
-                        pass
+                    health_resp = aws_call(elbv2.describe_target_health, TargetGroupArn=tg_arn)
+                    for desc in health_resp.get("TargetHealthDescriptions", []):
+                        if desc.get("TargetHealth", {}).get("State") == "healthy":
+                            total_healthy += 1
 
                 if total_healthy > 0:
                     continue  # Has healthy targets; not a zombie.
@@ -135,16 +133,19 @@ class LoadBalancerDetector(BaseDetector):
                         display_id=display_id,
                         region=region,
                         size_label="N/A",
-                        age_days=0,
+                        age_days=0,  # The API gives no reliable idle age.
                         evidence=evidence,
                         monthly_cost_usd=monthly,
                         cost_is_estimate=True,
-                        exorcism_plan=self.exorcism(
-                            display_id,
-                            region,
-                            cost=monthly,
-                            lb_type=lb_type,
-                            use_elbv2=True,
+                        exorcism_plan=with_redaction_notice(
+                            self.exorcism(
+                                display_id,
+                                region,
+                                cost=monthly,
+                                lb_type=lb_type,
+                                use_elbv2=True,
+                            ),
+                            redact,
                         ),
                     )
                 )
@@ -160,42 +161,43 @@ class LoadBalancerDetector(BaseDetector):
         findings: list[Finding] = []
 
         paginator = elb.get_paginator("describe_load_balancers")
-        for page in paginator.paginate():
+        for page in paginate_all(paginator):
             for lb in page.get("LoadBalancerDescriptions", []):
                 lb_name: str = lb["LoadBalancerName"]
 
-                # Check tags for ignore flag
-                try:
-                    tag_resp = elb.describe_tags(LoadBalancerNames=[lb_name])
-                    tags = {}
-                    for td in tag_resp.get("TagDescriptions", []):
-                        tags = {t["Key"]: t["Value"] for t in td.get("Tags", [])}
-                    if tags.get("zombiescope:ignore", "").lower() == "true":
-                        continue
-                except Exception:
-                    pass
+                # Check tags for ignore flag. A failed lookup must not create a
+                # finding: let the error reach scan_region.
+                tag_resp = aws_call(elb.describe_tags, LoadBalancerNames=[lb_name])
+                tags = {}
+                for td in tag_resp.get("TagDescriptions", []):
+                    tags = {t["Key"]: t["Value"] for t in td.get("Tags", [])}
+                if tags.get("zombiescope:ignore", "").lower() == "true":
+                    continue
 
-                # Count registered instances and healthy ones
+                # Count registered instances and healthy ones. A failed health
+                # lookup raises instead of counting as "0 healthy".
                 registered = lb.get("Instances", [])
                 num_registered = len(registered)
 
                 healthy_count = 0
-                try:
-                    health_resp = elb.describe_instance_health(
-                        LoadBalancerName=lb_name
-                    )
-                    for inst_state in health_resp.get("InstanceStates", []):
-                        if inst_state.get("State") == "InService":
-                            healthy_count += 1
-                except Exception:
-                    pass
+                health_resp = aws_call(elb.describe_instance_health, LoadBalancerName=lb_name)
+                for inst_state in health_resp.get("InstanceStates", []):
+                    if inst_state.get("State") == "InService":
+                        healthy_count += 1
 
                 if healthy_count > 0:
                     continue  # Has healthy instances; not a zombie.
 
                 monthly = self.monthly_cost("clb", region)
                 _, used_fallback = _get_lb_rate("clb", region)
-                display_id = resolve_display_id(lb_name, "clb", redact)
+                # Classic LB names are only unique per region, so the region is
+                # part of the display id (hashed when redacting).
+                if redact:
+                    display_id = resolve_display_id(f"{region}/{lb_name}", "clb", True)
+                    cmd_name = display_id
+                else:
+                    display_id = f"{lb_name}@{region}"
+                    cmd_name = lb_name
 
                 evidence = [
                     f"Load balancer type: CLB (Classic)",
@@ -211,20 +213,24 @@ class LoadBalancerDetector(BaseDetector):
                 findings.append(
                     Finding(
                         detector_id=self.DETECTOR_ID,
-                        resource_type=self.RESOURCE_TYPE,
+                        resource_type=CLB_RESOURCE_TYPE,
                         display_id=display_id,
                         region=region,
                         size_label="N/A",
-                        age_days=0,
+                        age_days=0,  # The API gives no reliable age.
                         evidence=evidence,
                         monthly_cost_usd=monthly,
                         cost_is_estimate=True,
-                        exorcism_plan=self.exorcism(
-                            display_id,
-                            region,
-                            cost=monthly,
-                            lb_type="clb",
-                            use_elbv2=False,
+                        exorcism_plan=with_redaction_notice(
+                            self.exorcism(
+                                display_id,
+                                region,
+                                cost=monthly,
+                                lb_type="clb",
+                                use_elbv2=False,
+                                resource_name=cmd_name,
+                            ),
+                            redact,
                         ),
                     )
                 )
@@ -252,6 +258,7 @@ class LoadBalancerDetector(BaseDetector):
         cost: float = 0.0,
         lb_type: str = "alb",
         use_elbv2: bool = True,
+        resource_name: str | None = None,
         **kwargs: Any,
     ) -> str:
         if use_elbv2:
@@ -263,7 +270,7 @@ class LoadBalancerDetector(BaseDetector):
         else:
             cmd = (
                 f"aws elb delete-load-balancer \\\n"
-                f"  --load-balancer-name {display_id} \\\n"
+                f"  --load-balancer-name {resource_name or display_id} \\\n"
                 f"  --region {region}"
             )
 

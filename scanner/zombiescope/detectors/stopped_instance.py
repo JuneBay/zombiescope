@@ -19,14 +19,15 @@ from typing import Any
 import boto3
 
 from zombiescope.detectors.base import BaseDetector, Finding
-from zombiescope.redact import resolve_display_id
+from zombiescope.redact import resolve_display_id, with_redaction_notice
+from zombiescope.resources import load_price_table
+from zombiescope.retry import aws_call, paginate_all
 
 # ---------------------------------------------------------------------------
 # Price table (reuse ebs.json)
 # ---------------------------------------------------------------------------
 
-_PRICES_PATH = Path(__file__).parent.parent / "prices" / "ebs.json"
-_PRICE_DATA: dict[str, Any] = json.loads(_PRICES_PATH.read_text())
+_PRICE_DATA: dict[str, Any] = load_price_table("ebs")
 _REGIONS: dict[str, dict[str, float]] = _PRICE_DATA["regions"]
 _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 _DEFAULT_VOLUME_TYPE = "gp3"
@@ -64,8 +65,9 @@ class StoppedInstanceDetector(BaseDetector):
         findings: list[Finding] = []
 
         paginator = ec2.get_paginator("describe_instances")
-        pages = paginator.paginate(
-            Filters=[{"Name": "instance-state-name", "Values": ["stopped"]}]
+        pages = paginate_all(
+            paginator,
+            Filters=[{"Name": "instance-state-name", "Values": ["stopped"]}],
         )
 
         now = datetime.now(timezone.utc)
@@ -96,7 +98,7 @@ class StoppedInstanceDetector(BaseDetector):
 
                     if volume_ids:
                         try:
-                            vols_resp = ec2.describe_volumes(VolumeIds=volume_ids)
+                            vols_resp = aws_call(ec2.describe_volumes, VolumeIds=volume_ids)
                             for v in vols_resp.get("Volumes", []):
                                 vt = v.get("VolumeType", "gp3")
                                 sz = float(v.get("Size", 0))
@@ -167,12 +169,15 @@ class StoppedInstanceDetector(BaseDetector):
                             evidence=evidence,
                             monthly_cost_usd=monthly,
                             cost_is_estimate=True,
-                            exorcism_plan=self.exorcism(
-                                display_id,
-                                region,
-                                cost=monthly,
-                                volume_ids=volume_ids,
-                                redact=redact,
+                            exorcism_plan=with_redaction_notice(
+                                self.exorcism(
+                                    display_id,
+                                    region,
+                                    cost=monthly,
+                                    volume_ids=volume_ids,
+                                    redact=redact,
+                                ),
+                                redact,
                             ),
                         )
                     )

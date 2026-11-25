@@ -132,6 +132,28 @@ class RuleBasedCoroner:
         },
     }
 
+    # Wording used when the scanner has no reliable age for the resource
+    # (age_days == 0 for these types: the AWS APIs do not say how long the
+    # resource has been idle). These texts state no number of days.
+    NO_AGE_CAUSE_OF_DEATH: dict[str, str] = {
+        "elastic_ip": (
+            "This Elastic IP address is not associated with any instance or network "
+            "interface. AWS charges an hourly fee for every public IPv4 address, "
+            "including idle ones. AWS does not report how long it has been idle."
+        ),
+        "load_balancer": (
+            "This load balancer has no healthy targets, so it is not serving traffic. "
+            "AWS charges for the load balancer itself every hour, regardless of traffic "
+            "or targets. AWS does not report how long it has been without targets."
+        ),
+        "nat_gateway": (
+            "This NAT Gateway processed virtually no outbound traffic during the "
+            "observation window shown in the evidence, but it is still charged hourly. "
+            "It is likely abandoned or idle pending cleanup. AWS does not report how "
+            "long it has been idle."
+        ),
+    }
+
     def explain(self, finding: Finding) -> dict[str, Any]:
         """Generate a coroner explanation for a finding.
 
@@ -157,11 +179,15 @@ class RuleBasedCoroner:
 
         template = self.EXPLANATIONS[finding.detector_id]
 
-        # Format cause_of_death with available evidence
-        cause_of_death = template["cause_of_death"].format(
-            age_days=finding.age_days,
-            size_label=finding.size_label,
-        )
+        # Format cause_of_death with available evidence. Types without a
+        # reliable age (age_days == 0) use wording that states no day count.
+        if finding.age_days == 0 and finding.detector_id in self.NO_AGE_CAUSE_OF_DEATH:
+            cause_of_death = self.NO_AGE_CAUSE_OF_DEATH[finding.detector_id]
+        else:
+            cause_of_death = template["cause_of_death"].format(
+                age_days=finding.age_days,
+                size_label=finding.size_label,
+            )
 
         risk = template["risk"]
         check_first = template["check_first"]

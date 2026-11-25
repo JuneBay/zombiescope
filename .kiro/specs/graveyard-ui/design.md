@@ -279,7 +279,7 @@ touching source code.
 
 **Responsibilities:**
 - Renders a clearly labelled toggle ("Sound effects").
-- When enabled, plays short synthesised tones via the Web Audio API on tombstone hover/activate.
+- When enabled, plays short synthesised tones via the Web Audio API on tombstone activate (open). No tone plays on hover.
 - Never loads audio files.
 
 ---
