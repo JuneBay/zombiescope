@@ -1,0 +1,113 @@
+.filterBar {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  background-color: rgba(26, 26, 46, 0.9);
+  border: 1px solid #ffd700;
+  border-radius: 8px;
+  padding: 1.5rem;
+  color: #e0e0e0;
+}
+
+.filterSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sectionTitle {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #ffd700;
+  margin: 0;
+}
+
+.optionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.checkboxLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  color: #e0e0e0;
+  font-size: 0.9rem;
+}
+
+.checkboxLabel input[type='checkbox'] {
+  cursor: pointer;
+  width: 18px;
+  height: 18px;
+  accent-color: #ffd700;
+}
+
+.checkboxLabel input[type='checkbox']:focus {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+}
+
+.checkboxLabel:hover {
+  color: #ffd700;
+}
+
+.costInputs {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.costLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #e0e0e0;
+  font-size: 0.9rem;
+}
+
+.costLabel span {
+  font-weight: 500;
+}
+
+.costInput {
+  width: 100px;
+  padding: 0.5rem;
+  background-color: rgba(0, 0, 0, 0.3);
+  border: 1px solid #666;
+  border-radius: 4px;
+  color: #e0e0e0;
+  font-size: 0.9rem;
+}
+
+.costInput:focus {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+  border-color: #ffd700;
+}
+
+.costInput::placeholder {
+  color: #999;
+}
+
+@media (max-width: 375px) {
+  .filterBar {
+    padding: 1rem;
+    gap: 1rem;
+  }
+
+  .costInputs {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .costLabel {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .costInput {
+    width: 100%;
+  }
+}

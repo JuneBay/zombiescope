@@ -69,17 +69,20 @@ export function Tombstone({ finding, onOpen, onResurrect }: TombstoneProps) {
         <div className={styles.cost}>{epitaph.monthlyCost}</div>
       </div>
 
-      <button
-        className={styles.resurrectBtn}
-        onClick={(e) => {
-          e.stopPropagation();
-          onResurrect();
-        }}
-        aria-label={`Resurrect (mark intentionally alive) ${epitaph.displayId}`}
-        title="Mark as intentionally alive"
-      >
-        ⛪
-      </button>
+      <div className={styles.resurrectContainer}>
+        <button
+          className={styles.resurrectBtn}
+          onClick={(e) => {
+            e.stopPropagation();
+            onResurrect();
+          }}
+          aria-label={`Resurrect (mark intentionally alive) ${epitaph.displayId}`}
+          title="Mark as intentionally alive"
+        >
+          ⛪
+        </button>
+        <div className={styles.resurrectLabel}>Resurrect (keep this resource)</div>
+      </div>
     </div>
   );
 }

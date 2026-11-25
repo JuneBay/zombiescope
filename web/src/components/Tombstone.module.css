@@ -111,6 +111,7 @@
 .resourceType {
   font-weight: bold;
   color: #ffd700;
+  overflow-wrap: anywhere;
 }
 
 .displayId {
@@ -133,10 +134,17 @@
 }
 
 /* Resurrect button */
-.resurrectBtn {
+.resurrectContainer {
   position: absolute;
   top: -10px;
   right: -10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.resurrectBtn {
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -161,6 +169,15 @@
 .resurrectBtn:focus {
   outline: 2px solid #ffd700;
   outline-offset: 2px;
+}
+
+.resurrectLabel {
+  font-size: 0.65rem;
+  color: #ffd700;
+  text-align: center;
+  font-weight: 600;
+  max-width: 60px;
+  line-height: 1.2;
 }
 
 /* Legend */

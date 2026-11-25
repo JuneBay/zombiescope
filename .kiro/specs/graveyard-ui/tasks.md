@@ -132,13 +132,13 @@ drive every data transformation and are covered by fast-check property-based tes
     - File: `web/src/components/__tests__/Tombstone.test.tsx`
     - _Satisfies: REQ-GU-013_
 
-- [ ] 7. FilterBar and SortControl components
-  - [ ] 7.1 Implement `FilterBar` with region multi-select, resource-type multi-select, and min/max
+- [x] 7. FilterBar and SortControl components
+  - [x] 7.1 Implement `FilterBar` with region multi-select, resource-type multi-select, and min/max
     USD inputs; derive option lists from `report.findings`.
     - Create `web/src/components/FilterBar.tsx` and `FilterBar.module.css`.
     - All controls keyboard-accessible (Tab, Enter/Space).
     - _Satisfies: REQ-GU-020, REQ-GU-022_
-  - [ ] 7.2 Implement `SortControl` with "Cost (highest first)" and "Age (oldest first)" options.
+  - [x] 7.2 Implement `SortControl` with "Cost (highest first)" and "Age (oldest first)" options.
     - Create `web/src/components/SortControl.tsx`.
     - _Satisfies: REQ-GU-021, REQ-GU-022_
   - [ ]* 7.3 Write unit tests for `FilterBar` and `SortControl`.
@@ -147,8 +147,8 @@ drive every data transformation and are covered by fast-check property-based tes
     - File: `web/src/components/__tests__/FilterBar.test.tsx`
     - _Satisfies: REQ-GU-020, REQ-GU-021_
 
-- [ ] 8. CoronerPanel component
-  - [ ] 8.1 Implement `CoronerPanel` as a modal/drawer: renders `cause_of_death`, `risk`,
+- [x] 8. CoronerPanel component
+  - [x] 8.1 Implement `CoronerPanel` as a modal/drawer: renders `cause_of_death`, `risk`,
     `check_first[]`, `evidence[]`; "No coroner report available." fallback; exorcism plan in
     `<code>` labelled "Exorcism plan (cleanup script)"; copy-to-clipboard button; focus
     management (focus-in on open, focus-return on close); "Review before running" notice.
