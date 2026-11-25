@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "web-lib-property-tests",
+      "description": "Run the web tests under src/lib when a file in web/src/lib is saved.",
+      "trigger": "PostFileSave",
+      "matcher": "web[\\\\/]src[\\\\/]lib[\\\\/]",
+      "action": { "type": "command", "command": "npm --prefix web run test -- src/lib" },
+      "timeout": 180
+    }
+  ]
+}

@@ -187,7 +187,7 @@ drive every data transformation and are covered by fast-check property-based tes
     `prefers-reduced-motion` media query via a `useMediaQuery` hook.
     - Create `web/src/components/MotionToggle.tsx` and `web/src/hooks/useMediaQuery.ts`.
     - _Satisfies: REQ-GU-052_
-  - [x] 11.3 Verify 375 px responsive layout: replace any fixed widths that cause horizontal scroll
+  - [ ] 11.3 Verify 375 px responsive layout: replace any fixed widths that cause horizontal scroll
     with fluid units; test with Vitest snapshot at 375 px.
     - Modify relevant CSS modules as needed.
     - _Satisfies: REQ-GU-053_

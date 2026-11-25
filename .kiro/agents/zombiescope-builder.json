@@ -1,0 +1,33 @@
+{
+  "name": "zombiescope-builder",
+  "description": "Implementation agent for ZombieScope. Loads the steering files, blocks any AWS CLI call that changes an account, and ends every run with the real web test result.",
+  "prompt": "You implement ZombieScope tasks. Follow the steering files. Never mark a task [x] unless every file it names exists, every new component is imported by another file, and the tests pass. Never delete or weaken tests. Never run an aws CLI command that is not Describe/List/Get.",
+  "tools": ["read", "write", "shell"],
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/structure.md",
+    "file://.kiro/steering/tech.md"
+  ],
+  "permissions": {
+    "rules": [
+      { "capability": "shell", "match": ["aws * delete-*", "aws * terminate-*", "aws * release-*", "aws * deregister-*"], "effect": "deny" }
+    ]
+  },
+  "hooks": [
+    {
+      "name": "block-mutating-aws-cli",
+      "description": "Block any aws CLI call that is not a Describe/List/Get call (delete, terminate, stop, release, deregister, modify, put, remove, detach, disassociate, create and all other changes).",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": { "type": "command", "command": "node .kiro/scripts/shell-guard.mjs aws-readonly" }
+    },
+    {
+      "name": "web-tests-on-stop",
+      "description": "Run the web tests when the agent finishes so every run ends with the real result.",
+      "trigger": "Stop",
+      "action": { "type": "command", "command": "npm --prefix web run test" },
+      "timeout": 300
+    }
+  ],
+  "welcomeMessage": "ZombieScope builder: read-only AWS, tests run at the end of every turn."
+}

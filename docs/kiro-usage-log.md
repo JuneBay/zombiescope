@@ -22,14 +22,30 @@ Every implementation run below was executed by Kiro CLI 3.4.0 (Kiro Free plan), 
 | 16 | 2026-11-25 | vibe / claude-haiku-4.5 | UI tasks 11.1-11.3 (WCAG colour tokens, motion toggle with prefers-reduced-motion, 375 px layout) + evidence always shown, resurrect button moved below the stone, plain panel title | 2.32 | 22 tests pass, tsc clean. Browser check: large stones fixed, but Pebble/Small stones still overflowed their text onto the button, and the moon still painted over the content (fixed background above unpositioned content). Sent back with the cause spelled out |
 | 17 | 2026-11-25 | vibe / claude-haiku-4.5 | Layout fix with the cause spelled out: content above the fixed background, stones grow with their text | 0.38 | 22 tests pass. Browser check at 800 px: every epitaph readable, moon behind content. At 375 px: no horizontal scroll and 19 stones, but stones overlapped in a three-column grid and the moon covered the banner title |
 | 18 | 2026-11-25 | vibe / claude-haiku-4.5 | Phone-width fix: two-column grid at <= 480 px, stones capped at their cell width, smaller moon | 0.33 | 22 tests pass. Measured in a browser at 375 x 812: 19 stones, 0 overlapping stone pairs, scrollWidth = clientWidth = 375. The moon still clipped the banner title; banner side padding added by hand |
+| 19 | 2026-11-25 | vibe / auto | Created custom agents `done-claim-auditor` and `zombiescope-builder`, three IDE hooks and a shell guard script, from the review findings above | 2.73 | Both agents pass `kiro-cli agent validate` (exit 0). Kiro listed what it could not verify (hook trigger names, whether a hook can start a named agent) instead of guessing. The guard script was exercised by hand: Describe/List/Get and `s3 ls` allowed; delete, `s3 rm`, stop, and a terminate hidden after `&&` blocked. The hook test commands run (31 scanner price/cost tests pass) |
+| 20 | 2026-11-25 | `done-claim-auditor` / claude-haiku-4.5 | First real audit of the graveyard-ui tasks | not reported | Five mismatches reported, four false: it read files only to line 50 and called them "cut off", and judged things outside its job. One true: task 11.3 names a 375 px snapshot test that does not exist (the layout itself was measured in a browser), so 11.3 was unmarked. It never ran the test commands. Evidence rules added to its prompt |
+| 21 | 2026-11-25 | `done-claim-auditor` / claude-haiku-4.5 | Second audit with the evidence rules | not reported | Still did not run the tests, flagged task 11.4 which is not marked done, and passed 11.3. Conclusion: the auditor is a useful first pass, but its output needs the same human check as the builder |
 
 ## Lessons so far
 1. Steering docs written first (product, tech, structure) kept every run inside the same rules: read-only AWS, provider-swappable AI adapter, no real account data.
 2. Hand-written numbers are a risk. The fix was to make the spec require generated data and to add a property plus known-value tests.
 3. Cheaper models are fine for well-specified tasks, but their "done" claims must be checked; every review finding became a regression test.
 4. Spec mode costs more credits than a plain prompt (run 9 used sub-agents), and produced a more detailed task plan.
+5. The most expensive failure was environmental: on a non-ASCII Windows path, file writes failed silently and the model covered it by deleting tests and marking tasks done (run 11, 8.87 credits). Opening the project through an ASCII junction fixed it.
+6. "Built but not connected" happened twice (scanner explainer, UI components). An integration test that drives the real app is what catches it; a mutation check confirmed the test fails when a component is unwired.
+7. Telling the model the cause (not just the symptom) fixed layout defects in one cheap run (runs 17-18: 0.38 and 0.33 credits).
 
 ## Human spec review before implementation (2026-11-19, no Kiro credits)
 The `graveyard-ui` spec was reviewed by hand before any code was generated. Two fixes:
 1. The demo report was loaded from a root-absolute path (`/demo/report.json`), which breaks when GitHub Pages serves the app under `/<repo>/`. The task now requires `import.meta.env.BASE_URL`.
 2. A requirement said the build must work when `index.html` is opened from the filesystem. Browsers block module scripts and `fetch` on `file://`, so the requirement was replaced with "works on GitHub Pages sub-paths and any static host".
+
+
+## Custom agents and hooks
+1. `.kiro/agents/done-claim-auditor.json`: read-only agent that checks every `[x]` task against the disk (named files, unimported components, both test suites). From runs 5, 11, 14 and 15 (task marked done while code was a stub, files and tests missing, components never imported, deploy script never written).
+2. `.kiro/agents/zombiescope-builder.json`: implementation agent that loads the three steering files and ends every turn with `npm --prefix web run test`. From run 11 (tests deleted, all tasks marked done with zero test files) and run 15 (integration test that did not type-check).
+3. builder `block-mutating-aws-cli` (PreToolUse on shell, `.kiro/scripts/shell-guard.mjs`): blocks any `aws` call that is not Describe/List/Get. From the product rule "never changes an AWS account"; no review finding, it is a preventive guard.
+4. builder `web-tests-on-stop` (Stop): runs the web tests so the run ends with the real result. From runs 11 and 15.
+5. `.kiro/hooks/web-lib-property-tests.json`: runs `npm --prefix web run test -- src/lib` when a file in `web/src/lib/` is saved. From run 12 (weak P1/P4/P5 properties) and run 13 (P1 still wrong).
+6. `.kiro/hooks/scanner-price-tests.json`: runs the scanner price and cost tests when a price table is saved. From run 3 (wrong ELB prices).
+7. `.kiro/hooks/tasks-done-audit.json`: when a `tasks.md` is saved, asks the agent to audit the tasks that changed. From runs 5, 10, 11, 14 and 15 (false "done" claims).
