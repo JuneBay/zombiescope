@@ -6,6 +6,7 @@ import { LandingScreen } from "./components/LandingScreen";
 import { GraveyardScene } from "./components/GraveyardScene";
 import { CoronerPanel } from "./components/CoronerPanel";
 import { SparedSection } from "./components/SparedSection";
+import { MotionToggle } from "./components/MotionToggle";
 
 export default function App() {
   const [appState, dispatch] = useReducer(appReducer, initialAppState);
@@ -27,6 +28,15 @@ export default function App() {
       // Silent fallback on quota error
     }
   }, [appState.resurrected]);
+
+  // Set data-reduced-motion attribute on document root
+  useEffect(() => {
+    if (appState.motionReduced) {
+      document.documentElement.setAttribute('data-reduced-motion', '');
+    } else {
+      document.documentElement.removeAttribute('data-reduced-motion');
+    }
+  }, [appState.motionReduced]);
 
   const handleLoadDemo = async () => {
     try {
@@ -90,6 +100,8 @@ export default function App() {
             onResurrect={(displayId) => dispatch({ type: "RESURRECT", displayId })}
             onUpdateFilters={(filters) => dispatch({ type: "UPDATE_FILTERS", filters })}
             onUpdateSort={(sort) => dispatch({ type: "UPDATE_SORT", sort })}
+            motionReduced={appState.motionReduced}
+            onToggleMotion={(reduced) => dispatch({ type: "SET_MOTION_REDUCED", reduced })}
           />
 
           {appState.panelFinding && (

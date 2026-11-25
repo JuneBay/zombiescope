@@ -3,6 +3,7 @@ import { Tombstone, SizeLegend } from './Tombstone';
 import { CostBanner } from './CostBanner';
 import { FilterBar } from './FilterBar';
 import { SortControl } from './SortControl';
+import { MotionToggle } from './MotionToggle';
 import { applyFilters, sortFindings } from '../lib/filters';
 import { computeTotalCost } from '../lib/costs';
 import { FilterState, SortKey, ResurrectStore } from '../state/appReducer';
@@ -13,10 +14,12 @@ interface GraveyardSceneProps {
   filters: FilterState;
   sort: SortKey;
   resurrected: ResurrectStore;
+  motionReduced: boolean;
   onTombstoneOpen: (finding: Finding) => void;
   onResurrect: (displayId: string) => void;
   onUpdateFilters: (filters: FilterState) => void;
   onUpdateSort: (sort: SortKey) => void;
+  onToggleMotion: (reduced: boolean) => void;
 }
 
 export function GraveyardScene({
@@ -24,10 +27,12 @@ export function GraveyardScene({
   filters,
   sort,
   resurrected,
+  motionReduced,
   onTombstoneOpen,
   onResurrect,
   onUpdateFilters,
   onUpdateSort,
+  onToggleMotion,
 }: GraveyardSceneProps) {
   const visibleFindings = sortFindings(applyFilters(findings, filters, resurrected), sort);
   const totalCost = computeTotalCost(visibleFindings);
@@ -47,14 +52,20 @@ export function GraveyardScene({
         <CostBanner totalCost={totalCost} />
 
         <div className={styles.controls}>
-          <FilterBar
-            findings={findings}
-            filters={filters}
-            onFiltersChange={onUpdateFilters}
-          />
-          <SortControl
-            sort={sort}
-            onSortChange={onUpdateSort}
+          <div className={styles.filterSort}>
+            <FilterBar
+              findings={findings}
+              filters={filters}
+              onFiltersChange={onUpdateFilters}
+            />
+            <SortControl
+              sort={sort}
+              onSortChange={onUpdateSort}
+            />
+          </div>
+          <MotionToggle
+            motionReduced={motionReduced}
+            onToggle={onToggleMotion}
           />
         </div>
 

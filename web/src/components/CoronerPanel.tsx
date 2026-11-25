@@ -100,7 +100,7 @@ export function CoronerPanel({
       >
         <div className={styles.header}>
           <h2 id="panel-title" className={styles.title}>
-            Coroner's Report: {epitaph.displayId}
+            Coroner's report <span className={styles.plainLabel}>(details)</span>: {epitaph.displayId}
           </h2>
           <button
             ref={closeButtonRef}
@@ -130,7 +130,7 @@ export function CoronerPanel({
           </div>
 
           {/* Coroner section */}
-          {hasCoroner ? (
+          {hasCoroner && (
             <div className={styles.section}>
               <h3 className={styles.sectionTitle}>Coroner's assessment</h3>
               {finding.coroner?.cause_of_death && (
@@ -155,20 +155,24 @@ export function CoronerPanel({
                   </ul>
                 </div>
               )}
-              {finding.evidence && finding.evidence.length > 0 && (
-                <div className={styles.subsection}>
-                  <h4 className={styles.subsectionTitle}>Evidence</h4>
-                  <ul className={styles.list}>
-                    {finding.evidence.map((item, idx) => (
-                      <li key={idx}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </div>
-          ) : (
+          )}
+
+          {!hasCoroner && (
             <div className={styles.section}>
               <p className={styles.noCoroner}>No coroner report available.</p>
+            </div>
+          )}
+
+          {/* Evidence section — always shown, comes from scanner */}
+          {finding.evidence && finding.evidence.length > 0 && (
+            <div className={styles.section}>
+              <h3 className={styles.sectionTitle}>Evidence</h3>
+              <ul className={styles.list}>
+                {finding.evidence.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
             </div>
           )}
 

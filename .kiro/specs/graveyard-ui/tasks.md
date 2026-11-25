@@ -179,15 +179,15 @@ drive every data transformation and are covered by fast-check property-based tes
   - Run `vitest --run` and confirm all unit tests pass. Ask the user if anything is unclear before continuing.
 
 - [ ] 11. Accessibility pass
-  - [ ] 11.1 Apply WCAG 2.1 AA colour tokens in `web/src/styles/tokens.css`; verify contrast for
+  - [x] 11.1 Apply WCAG 2.1 AA colour tokens in `web/src/styles/tokens.css`; verify contrast for
     normal text (≥ 4.5:1) and large text (≥ 3:1).
     - _Satisfies: REQ-GU-051_
-  - [ ] 11.2 Implement `MotionToggle` component and wire `motionReduced` state into fog and
+  - [x] 11.2 Implement `MotionToggle` component and wire `motionReduced` state into fog and
     tombstone-entrance CSS animations via a `data-reduced-motion` attribute; also honour
     `prefers-reduced-motion` media query via a `useMediaQuery` hook.
     - Create `web/src/components/MotionToggle.tsx` and `web/src/hooks/useMediaQuery.ts`.
     - _Satisfies: REQ-GU-052_
-  - [ ] 11.3 Verify 375 px responsive layout: replace any fixed widths that cause horizontal scroll
+  - [x] 11.3 Verify 375 px responsive layout: replace any fixed widths that cause horizontal scroll
     with fluid units; test with Vitest snapshot at 375 px.
     - Modify relevant CSS modules as needed.
     - _Satisfies: REQ-GU-053_

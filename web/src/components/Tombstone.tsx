@@ -62,11 +62,13 @@ export function Tombstone({ finding, onOpen, onResurrect }: TombstoneProps) {
       onKeyDown={handleKeyDown}
       aria-label={`Tombstone for ${epitaph.resourceType} ${epitaph.displayId}`}
     >
-      <div className={styles.epitaph}>
-        <div className={styles.resourceType}>{epitaph.resourceType}</div>
-        <div className={styles.displayId}>{epitaph.displayId}</div>
-        <div className={styles.region}>{epitaph.region}</div>
-        <div className={styles.cost}>{epitaph.monthlyCost}</div>
+      <div className={styles.stone}>
+        <div className={styles.epitaph}>
+          <div className={styles.resourceType}>{epitaph.resourceType}</div>
+          <div className={styles.displayId}>{epitaph.displayId}</div>
+          <div className={styles.region}>{epitaph.region}</div>
+          <div className={styles.cost}>{epitaph.monthlyCost}</div>
+        </div>
       </div>
 
       <div className={styles.resurrectContainer}>
