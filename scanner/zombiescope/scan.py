@@ -200,10 +200,11 @@ def scan_region(
           {"region": ..., "reason": ...} if the region could not be scanned.
 
     Errors:
-        The region is skipped (no findings, no *failed* entries) when:
+        The region is skipped (no findings) when:
         - authentication fails or the region needs opt-in,
         - the endpoint is unreachable (connection error or read timeout),
-        - every detector was denied access or throttled after retries.
+        - every detector failed (denied, throttled or any other error); in
+          this case the failed checks are also added to *failed*.
         Any other error, including access denied or throttling on only some of
         the detectors, drops that one detector, is logged and is added to
         *failed*; the other detectors keep running and keep their findings.
@@ -263,9 +264,14 @@ def scan_region(
             _record_failure(local_failed, region, detector, type(exc).__name__)
 
     if detectors and len(denied_reasons) == len(detectors):
-        # Every detector was denied or throttled: nothing in the region was read.
-        reason = denied_reasons[0]
+        # Every detector was denied or throttled: nothing in the region was
+        # read. The failed checks stay listed, and the reason names every
+        # distinct cause (in order of first appearance).
+        distinct = list(dict.fromkeys(denied_reasons))
+        reason = f"every check denied or throttled ({', '.join(distinct)})"
         logger.warning("Region %s skipped: %s", region, reason)
+        if failed is not None:
+            failed.extend(local_failed)
         return [], {"region": region, "reason": reason}
 
     if detectors and len(local_failed) == len(detectors):

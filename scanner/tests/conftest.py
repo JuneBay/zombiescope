@@ -25,6 +25,22 @@ def _nat_gateways_are_old_enough(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _load_balancers_are_old_enough(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make load balancers that moto creates "now" look 30 days old.
+
+    The detector skips load balancers younger than 14 days. Tests that
+    exercise that rule patch ``load_balancer._now_utc`` themselves.
+    """
+    from zombiescope.detectors import load_balancer
+
+    monkeypatch.setattr(
+        load_balancer,
+        "_now_utc",
+        lambda: datetime.now(timezone.utc) + timedelta(days=30),
+    )
+
+
+@pytest.fixture(autouse=True)
 def _no_age_floor_for_fresh_moto_resources(monkeypatch: pytest.MonkeyPatch) -> None:
     """Let volumes and stopped instances that moto creates "now" be reported.
 

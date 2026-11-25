@@ -4,10 +4,13 @@ Detector: Orphaned EBS Snapshots (orphan_snapshot)
 Finds snapshots that are:
   - owned by this account (owner-id=self)
   - older than 90 days
-  - whose source volume no longer exists
+  - whose source volume is not found (copies have an arbitrary volume ID, so
+    this does not prove the volume is gone)
   - not referenced by any AMI (disabled AMIs included)
 
-Snapshots tagged `zombiescope:ignore=true` or `zombiescope:backup`, and
+Snapshots tagged `zombiescope:ignore=true` or `zombiescope:backup`, snapshots
+with a tag key starting with `aws:backup:` or `aws:dlm:` (managed by AWS Backup
+or Data Lifecycle Manager), and
 snapshots whose description starts with "ZombieScope pre-delete backup"
 (made by the cleanup plans), are skipped.
 """
@@ -38,6 +41,9 @@ _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 
 _ORPHAN_AGE_THRESHOLD_DAYS = 90
 
+# Tag key prefixes set by AWS Backup and Data Lifecycle Manager.
+_MANAGED_TAG_PREFIXES = ("aws:backup:", "aws:dlm:")
+
 SNAPSHOT_COST_NOTE = (
     "Note: estimate uses the full source volume size; AWS bills only the "
     "blocks stored, so the real cost may be lower"
@@ -59,7 +65,7 @@ def _now_utc() -> datetime:
 
 
 class OrphanSnapshotDetector(BaseDetector):
-    """Detects orphaned EBS snapshots (source volume gone, no AMI ref, age > 90d)."""
+    """Detects orphaned EBS snapshots (source volume not found, no AMI ref, age > 90d)."""
 
     DETECTOR_ID = "orphan_snapshot"
     RESOURCE_TYPE = "AWS::EC2::Snapshot"
@@ -107,6 +113,10 @@ class OrphanSnapshotDetector(BaseDetector):
                 if BACKUP_TAG_KEY in tags or str(snap.get("Description", "")).startswith(
                     BACKUP_DESCRIPTION
                 ):
+                    continue
+                # Snapshots managed by AWS Backup or Data Lifecycle Manager are
+                # owned by a backup service, not orphans.
+                if any(k.startswith(_MANAGED_TAG_PREFIXES) for k in tags):
                     continue
                 start_time: datetime = snap["StartTime"]
                 if start_time.tzinfo is None:
@@ -182,7 +192,8 @@ class OrphanSnapshotDetector(BaseDetector):
         evidence = [
             f"Snapshot age: {age_days} days",
             f"Size: {size_gib} GiB",
-            f"Source volume: {source_display} (no longer exists)",
+            f"Source volume: {source_display} not found (this snapshot may be a "
+            "copy; copies have an arbitrary volume ID)",
             "Not referenced by any AMI",
             SNAPSHOT_COST_NOTE,
         ]
@@ -222,6 +233,9 @@ set -euo pipefail
 # Zombie: Orphaned EBS Snapshot (Tombstone)
 # Estimated monthly savings: ${cost:.2f}
 # Note: the snapshot IS the backup - no prior snapshot step is needed.
+# The source volume ID was not found, but a copy of a snapshot (for example a
+# cross-region or cross-account disaster-recovery copy) has an arbitrary volume
+# ID. Check that this snapshot is not a copy you keep on purpose.
 # Verify there are no AMI dependencies before deleting.
 
 # Delete the orphaned snapshot

@@ -6,12 +6,14 @@ unused targets, and CLBs (via elb) with no registered instance. A load balancer
 whose targets are all unhealthy is NOT idle: AWS fails open and routes to them.
 An ALB whose listeners redirect or return fixed responses is not reported.
 
-Load balancers tagged `zombiescope:ignore=true` are skipped.
+Load balancers tagged `zombiescope:ignore=true` are skipped, and so are load
+balancers created less than 14 days ago (CreatedTime unknown: not skipped).
 """
 
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +50,24 @@ def _get_lb_rate(lb_type: str, region: str) -> tuple[float, bool]:
 
 
 _STATIC_ACTION_TYPES = ("redirect", "fixed-response")
+
+# A load balancer younger than this has not had time to get its targets
+# (same floor as volumes, stopped instances and NAT gateways).
+_MIN_AGE_DAYS = 14
+
+
+def _now_utc() -> datetime:
+    """Return current UTC time. Extracted so tests can monkeypatch it."""
+    return datetime.now(timezone.utc)
+
+
+def _is_old_enough(created: datetime | None) -> bool | None:
+    """True if created at least 14 days ago, False if younger, None if unknown."""
+    if created is None:
+        return None
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    return _now_utc() - created >= timedelta(days=_MIN_AGE_DAYS)
 
 
 # Load balancers fail open: when every registered target is unhealthy, AWS
@@ -121,6 +141,11 @@ class LoadBalancerDetector(BaseDetector):
                     continue
                 if lb.get("State", {}).get("Code") == "provisioning":
                     continue  # Not ready yet; too new to judge.
+                # Younger than the observation window: its targets may not be
+                # registered yet (for example a deployment in progress).
+                created_known = _is_old_enough(lb.get("CreatedTime"))
+                if created_known is False:
+                    continue
                 lb_type = "alb" if lb_type_raw == "application" else "nlb"
 
                 # Check tags for ignore flag. A failed lookup must not turn an
@@ -135,8 +160,13 @@ class LoadBalancerDetector(BaseDetector):
                 # Get target groups. "No target groups" is a real answer;
                 # any other failure must reach scan_region (no false zombie).
                 try:
-                    tg_resp = aws_call(elbv2.describe_target_groups, LoadBalancerArn=lb_arn)
-                    target_groups = tg_resp.get("TargetGroups", [])
+                    tg_pages = paginate_all(
+                        elbv2.get_paginator("describe_target_groups"),
+                        LoadBalancerArn=lb_arn,
+                    )
+                    target_groups = [
+                        tg for page_ in tg_pages for tg in page_.get("TargetGroups", [])
+                    ]
                 except ClientError as exc:
                     if exc.response.get("Error", {}).get("Code") != "TargetGroupNotFound":
                         raise
@@ -176,6 +206,7 @@ class LoadBalancerDetector(BaseDetector):
                     num_tgs,
                     lb.get("State", {}).get("Code", "unknown"),
                     target_states,
+                    created_unknown=created_known is None,
                 )
 
                 findings.append(
@@ -239,6 +270,9 @@ class LoadBalancerDetector(BaseDetector):
         for page in paginate_all(paginator):
             for lb in page.get("LoadBalancerDescriptions", []):
                 lb_name: str = lb["LoadBalancerName"]
+                created_known = _is_old_enough(lb.get("CreatedTime"))
+                if created_known is False:
+                    continue  # Too new: instances may not be registered yet.
 
                 # Check tags for ignore flag. A failed lookup must not create a
                 # finding: let the error reach scan_region.
@@ -277,7 +311,9 @@ class LoadBalancerDetector(BaseDetector):
                     display_id = f"{lb_name}@{region}"
                     cmd_name = lb_name
 
-                evidence = self.build_clb_evidence(region, num_registered)
+                evidence = self.build_clb_evidence(
+                    region, num_registered, created_unknown=created_known is None
+                )
 
                 findings.append(
                     Finding(
@@ -325,6 +361,7 @@ class LoadBalancerDetector(BaseDetector):
         num_tgs: int,
         state: str,
         target_states: list[str] | None = None,
+        created_unknown: bool = False,
     ) -> list[str]:
         """Evidence lines for an idle ALB/NLB (also used by the demo)."""
         return [
@@ -332,16 +369,20 @@ class LoadBalancerDetector(BaseDetector):
             f"Target groups: {num_tgs}",
             f"Registered targets: {_format_target_states(target_states or [])}",
             f"Load balancer state: {state}",
+            *(["Created: unknown"] if created_unknown else []),
             *LoadBalancerDetector._fallback_note(lb_type, region),
         ]
 
     @staticmethod
-    def build_clb_evidence(region: str, num_registered: int) -> list[str]:
+    def build_clb_evidence(
+        region: str, num_registered: int, created_unknown: bool = False
+    ) -> list[str]:
         """Evidence lines for an idle Classic load balancer (also used by the demo)."""
         return [
             "Load balancer type: CLB (Classic)",
             f"Registered instances: {num_registered}",
             "Healthy instances (InService): 0",
+            *(["Created: unknown"] if created_unknown else []),
             *LoadBalancerDetector._fallback_note("clb", region),
         ]
 

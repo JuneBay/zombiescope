@@ -86,16 +86,22 @@ class RuleBasedCoroner:
         },
         "orphan_snapshot": {
             "cause_of_death": (
-                "This EBS snapshot is over {age_days} days old, its source volume no "
-                "longer exists, and it is not referenced by any AMI. AWS will charge you "
-                "monthly for snapshot storage that serves no purpose."
+                "This EBS snapshot is over {age_days} days old, its source volume ID "
+                "is not found, and it is not referenced by any AMI. Snapshot copies "
+                "(for example cross-region or cross-account disaster-recovery copies) "
+                "carry an arbitrary volume ID, so this may be a copy kept on purpose. "
+                "AWS charges you monthly for snapshot storage."
             ),
             "risk": (
-                "Deleting a snapshot is permanent and unrecoverable. Since the source "
-                "volume is gone and no AMI references this snapshot, it is safe to "
-                "delete only if you no longer need the data or have another backup of it."
+                "Deleting a snapshot is permanent and unrecoverable. The source "
+                "volume ID is not found and no AMI references this snapshot, but "
+                "it may be a copy (for example a disaster-recovery copy) with an "
+                "arbitrary volume ID. Delete it only if you are sure it is not a "
+                "copy you keep on purpose and you no longer need the data or have "
+                "another backup of it."
             ),
             "check_first": [
+                "Check that the snapshot is not a copy you keep on purpose (for example a cross-region or cross-account disaster-recovery copy).",
                 "Verify you have an alternative backup of this data.",
                 "Check if any non-standard tooling (custom backup scripts) might reference it.",
                 "Confirm the snapshot is older than your organization's retention policy.",
@@ -204,9 +210,11 @@ class RuleBasedCoroner:
 
         if det == "orphan_snapshot" and age == 0:
             return (
-                "This EBS snapshot is less than a day old, its source volume no "
-                "longer exists, and it is not referenced by any AMI. AWS will charge "
-                "you monthly for snapshot storage that serves no purpose."
+                "This EBS snapshot is less than a day old, its source volume ID is "
+                "not found, and it is not referenced by any AMI. Snapshot copies "
+                "(for example cross-region or cross-account disaster-recovery copies) "
+                "carry an arbitrary volume ID, so this may be a copy kept on purpose. "
+                "AWS charges you monthly for snapshot storage."
             )
 
         return str(template["cause_of_death"]).format(age_days=age, size_label=size)

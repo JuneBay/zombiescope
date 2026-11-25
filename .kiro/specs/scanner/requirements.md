@@ -96,12 +96,13 @@
 
 ## R07 – Detector: orphaned EBS snapshots
 
-**US-07** As a user I want to find EBS snapshots whose source volume no longer exists and that are not referenced by any AMI, so that I can avoid paying indefinitely for stale backups.
+**US-07** As a user I want to find EBS snapshots whose source volume ID is not found and that are not referenced by any AMI, so that I can avoid paying indefinitely for stale backups.
 
 - WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeSnapshots` with filter `owner-id=self` to restrict to account-owned snapshots.
 - WHEN evaluating a snapshot THEN THE SYSTEM SHALL call `ec2.DescribeVolumes` to check whether the `VolumeId` in the snapshot still exists.
 - WHEN evaluating a snapshot THEN THE SYSTEM SHALL call `ec2.DescribeImages` with `Owners=["self"]` and `IncludeDisabled=true` (by default disabled AMIs are left out) and treat a snapshot referenced by any of those AMIs as in use.
-- WHEN a snapshot is older than 90 days AND its source volume does not exist AND it is not referenced by any AMI THEN THE SYSTEM SHALL create a finding with evidence including: snapshot age in days, size in GiB, and source volume ID (redacted).
+- WHEN a snapshot is older than 90 days AND its source volume is not found AND it is not referenced by any AMI THEN THE SYSTEM SHALL create a finding with evidence including: snapshot age in days, size in GiB, and the source volume ID (redacted) with the text "not found (this snapshot may be a copy; copies have an arbitrary volume ID)". THE SYSTEM SHALL NOT state that the source volume no longer exists, because snapshots made by a copy operation carry an arbitrary volume ID (https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_Snapshot.html). The plan header and the coroner texts SHALL say the volume ID is not found and that the user must check the snapshot is not a copy kept on purpose (for example a cross-region or cross-account disaster-recovery copy).
+- WHEN the snapshot has any tag whose key starts with `aws:backup:` or `aws:dlm:` (managed by AWS Backup or Data Lifecycle Manager) THEN THE SYSTEM SHALL skip it.
 - WHEN the snapshot has the tag `zombiescope:backup` or its description starts with "ZombieScope pre-delete backup" (made by the cleanup plans) THEN THE SYSTEM SHALL skip it.
 - WHEN the snapshot has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
 
@@ -112,12 +113,13 @@
 **US-08** As a user I want to find load balancers that have no registered or healthy targets, so that I can recover the per-hour LB charge.
 
 - WHEN scanning a region THEN THE SYSTEM SHALL call `elbv2.DescribeLoadBalancers` to list ALBs and NLBs, and `elb.DescribeLoadBalancers` to list CLBs.
-- FOR EACH ALB or NLB THEN THE SYSTEM SHALL call `elbv2.DescribeTargetGroups` and then `elbv2.DescribeTargetHealth` for each target group. THE SYSTEM SHALL create a finding only when no target is registered in any target group, or every registered target is in state `unused` or `draining`. A registered target in any other state (`healthy`, `unhealthy`, `initial`, `unavailable`) means the load balancer is in use, because AWS fails open and routes to all targets when every target is unhealthy (ALB: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html, NLB: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html).
+- FOR EACH ALB or NLB THEN THE SYSTEM SHALL call `elbv2.DescribeTargetGroups` (all pages, through the paginator) and then `elbv2.DescribeTargetHealth` for each target group. THE SYSTEM SHALL create a finding only when no target is registered in any target group, or every registered target is in state `unused` or `draining`. A registered target in any other state (`healthy`, `unhealthy`, `initial`, `unavailable`) means the load balancer is in use, because AWS fails open and routes to all targets when every target is unhealthy (ALB: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html, NLB: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html).
 - A target in state `unavailable` with reason `Target.HealthCheckDisabled` (the default for Lambda target groups) SHALL count as in use.
 - WHEN an ALB has no target in use (no target groups, or no registered target other than `unused`/`draining`) THEN THE SYSTEM SHALL call `elbv2.DescribeListeners` and `elbv2.DescribeRules`, whatever its number of target groups; if any listener default action or rule action is `redirect` or `fixed-response`, THE SYSTEM SHALL NOT create a finding. If these calls fail, the detector fails (recorded in `meta.detectors_failed`) and no finding is created.
 - THE SYSTEM SHALL skip load balancers in state `provisioning` and Gateway load balancers (the price table has no Gateway Load Balancer rate).
 - FOR EACH CLB THE SYSTEM SHALL create a finding only when it has no registered instance at all. A CLB whose registered instances are all `OutOfService` is not reported (same rule as ALB/NLB). `elb.DescribeInstanceHealth` supplies the evidence line "Healthy instances (InService): N".
 - WHEN a load balancer finding is created THEN THE SYSTEM SHALL record evidence including: LB type (ALB/NLB/CLB), number of target groups (ALB/NLB) or registered instances (CLB), and the registered target count with their states (for example "Registered targets: 2 (draining 2)").
+- THE SYSTEM SHALL skip load balancers created less than 14 days ago (elbv2 and elb `CreatedTime`; same 14-day floor as volumes, stopped instances and NAT gateways), because their targets may not be registered yet. WHEN `CreatedTime` is missing THE SYSTEM SHALL NOT skip the load balancer and SHALL add the evidence line "Created: unknown".
 - WHEN the load balancer has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
 
 ---
@@ -237,7 +239,7 @@
 **US-17** As a user I want a failed region to be recorded in the report rather than crashing the whole scan, so that I still get results for all healthy regions.
 
 - WHEN a check (one detector) in a region raises an exception THEN THE SYSTEM SHALL catch it, log the region and reason to stderr, record `{region, detector_id, reason}` in `meta.detectors_failed`, keep the findings of the other checks in that region, and continue.
-- WHEN a region cannot be read at all (authentication failure, region opt-in required, unreachable endpoint) or every check in it is denied or throttled THEN THE SYSTEM SHALL append a `regions_skipped` entry with the reason (for example `"reason": "access denied"`), keep no findings for that region, and continue scanning other regions.
+- WHEN a region cannot be read at all (authentication failure, region opt-in required, unreachable endpoint) or every check in it failed (denied, throttled or any other error) THEN THE SYSTEM SHALL append a `regions_skipped` entry with the reason, keep no findings for that region, and continue scanning other regions. WHEN every check failed, THE SYSTEM SHALL also keep the failed checks in `meta.detectors_failed`, and the reason SHALL list every distinct cause (for example `every check denied or throttled (access denied (AccessDenied), throttled by AWS after retries (Throttling))`).
 - WHEN an `EndpointResolutionError` or connection error occurs THEN THE SYSTEM SHALL record `"reason": "endpoint unreachable"` and continue.
 
 ---
@@ -246,7 +248,7 @@
 
 **US-18** As a user I want the scanner to handle AWS API throttling gracefully, so that it does not fail when the account has many resources.
 
-- WHEN a boto3 call raises a `ThrottlingException` or `RequestLimitExceeded` error THEN THE SYSTEM SHALL retry with exponential back-off (base 1 s, max 5 retries, cap 32 s) before recording the region as skipped.
+- WHEN a boto3 call raises a `ThrottlingException` or `RequestLimitExceeded` error THEN THE SYSTEM SHALL retry with exponential back-off (base 1 s, max 5 retries, cap 32 s). WHEN throttling outlasts the retries THE SYSTEM SHALL record that one check in `meta.detectors_failed`; the region is skipped only when every check in it failed.
 - WHEN scanning across regions THEN THE SYSTEM SHALL limit concurrent region goroutines to no more than 5 (using `concurrent.futures.ThreadPoolExecutor(max_workers=5)`).
 
 ---

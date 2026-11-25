@@ -41,7 +41,7 @@ scanner/
     cli.py               # argparse entry point; orchestrates the scan
     scan.py              # scan_region(); ThreadPoolExecutor coordination
     report.py            # ReportBuilder, schema validation, file write
-    redact.py            # deterministic SHA-256 hash shortener
+    redact.py            # HMAC-SHA256 display ids (random per-scan key)
     retry.py             # exponential back-off decorator for boto3 calls
     coroner/
       rule_based.py      # RuleBasedCoroner; produces coroner object from finding

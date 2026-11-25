@@ -221,6 +221,8 @@ class StoppedInstanceDetector(BaseDetector):
             f"Total attached storage: {sum(sizes_gib):.0f} GiB",
             f"Age: {age_days} days {age_basis}",
         ]
+        if not stop_known:
+            evidence.append("Stop time: unknown (age counted from launch)")
         if kept_count:
             evidence.append(
                 f"Volumes kept by AWS after termination "

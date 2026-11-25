@@ -105,6 +105,7 @@ class _FakeElbv2:
 
         fns = {
             "describe_load_balancers": lambda **kw: {"LoadBalancers": self.lbs},
+            "describe_target_groups": lambda **kw: {"TargetGroups": self.target_groups},
             "describe_listeners": lambda **kw: {"Listeners": self.listeners},
             "describe_rules": rules,
         }

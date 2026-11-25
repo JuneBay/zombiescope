@@ -121,6 +121,7 @@ class NatGatewayDetector(BaseDetector):
                                     resolve_display_id(a, "eipalloc", redact)
                                     for a in alloc_ids
                                 ],
+                                private=ngw.get("ConnectivityType") == "private",
                             ),
                             redact,
                         ),
@@ -233,10 +234,15 @@ class NatGatewayDetector(BaseDetector):
         *,
         cost: float = 0.0,
         allocation_ids: list[str] | None = None,
+        private: bool = False,
         **kwargs: Any,
     ) -> str:
         alloc_ids = allocation_ids or []
-        if alloc_ids:
+        release = ""
+        listing = ""
+        if private:
+            pass
+        elif alloc_ids:
             release = "".join(
                 f"# aws ec2 release-address \\\n"
                 f"#   --allocation-id {a} \\\n"
@@ -253,6 +259,21 @@ class NatGatewayDetector(BaseDetector):
                 f"#   --no-cli-pager\n"
             )
             listing = "(none listed; look it up with describe-nat-gateways)"
+        if private:
+            step3 = (
+                f"# This is a private NAT gateway: it has no Elastic IP, so there is\n"
+                f"# no address to release.\n"
+            )
+        else:
+            step3 = (
+                f"# Step 3 (optional) - release the Elastic IP of this NAT gateway.\n"
+                f"# Deleting the NAT gateway does NOT release its address; it stays\n"
+                f"# allocated and keeps billing as an idle Elastic IP.\n"
+                f"# Allocation ID(s): {listing}\n"
+                f"# WARNING: releasing the address is permanent; you lose this IP and\n"
+                f"# cannot get the same one back. Uncomment only if nothing allowlists it.\n"
+                f"{release}"
+            )
         return (
             f"# REVIEW BEFORE RUNNING\n"
             f"set -euo pipefail\n"
@@ -272,13 +293,7 @@ class NatGatewayDetector(BaseDetector):
             f"  --region {region} \\\n"
             f"  --no-cli-pager\n"
             f"\n"
-            f"# Step 3 (optional) - release the Elastic IP of this NAT gateway.\n"
-            f"# Deleting the NAT gateway does NOT release its address; it stays\n"
-            f"# allocated and keeps billing as an idle Elastic IP.\n"
-            f"# Allocation ID(s): {listing}\n"
-            f"# WARNING: releasing the address is permanent; you lose this IP and\n"
-            f"# cannot get the same one back. Uncomment only if nothing allowlists it.\n"
-            f"{release}"
+            f"{step3}"
         )
 
 

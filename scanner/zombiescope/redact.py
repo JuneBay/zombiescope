@@ -3,7 +3,7 @@ Resource-ID sanitisation.
 
 make_display_id(raw_id, prefix) -> str
 
-Returns e.g. "vol-a1b2c3d4":
+Returns e.g. "vol-a1b2c3d4e5f6":
   HMAC-SHA256(key, raw_id)[:12 hex chars] prefixed with `prefix` and a hyphen.
   (12 hex chars = 48 bits, so two resources in one large report are very
   unlikely to share a display id.)

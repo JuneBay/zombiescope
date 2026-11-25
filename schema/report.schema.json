@@ -53,7 +53,7 @@
         "detectors_failed": {
           "type": "array",
           "items": { "$ref": "#/$defs/FailedDetector" },
-          "description": "Checks (detectors) that were denied, throttled or failed in a scanned region; their findings for that region are missing, while the other checks' findings are kept. A region is listed in regions_skipped instead only when it cannot be read at all or every check in it is denied or throttled."
+          "description": "Checks (detectors) that were denied, throttled or failed in a region; their findings for that region are missing, while the other checks' findings are kept. A region is also listed in regions_skipped when it cannot be read at all or every check in it failed (denied, throttled or any other error); in that case its failed checks stay listed here too."
         },
         "coroner_enabled": {
           "type": "boolean",

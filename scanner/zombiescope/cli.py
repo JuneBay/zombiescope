@@ -7,14 +7,19 @@ from pathlib import Path
 from typing import Any
 
 import boto3
-
+from botocore.exceptions import ClientError
 from zombiescope.detectors.ebs_unattached import EbsUnattachedDetector
 from zombiescope.detectors.elastic_ip import ElasticIpDetector
 from zombiescope.detectors.stopped_instance import StoppedInstanceDetector
 from zombiescope.detectors.orphan_snapshot import OrphanSnapshotDetector
 from zombiescope.detectors.load_balancer import LoadBalancerDetector
 from zombiescope.detectors.nat_gateway import NatGatewayDetector
-from zombiescope.scan import CREDENTIAL_ERRORS, CREDENTIALS_MESSAGE, scan_all
+from zombiescope.scan import (
+    CREDENTIAL_ERRORS,
+    CREDENTIALS_MESSAGE,
+    _CREDENTIAL_FAILURE_CODES,
+    scan_all,
+)
 from zombiescope.retry import aws_call
 from zombiescope.report import ReportBuilder
 from zombiescope.coroner.rule_based import RuleBasedCoroner
@@ -66,8 +71,10 @@ def _discover_regions() -> list[str]:
 
 
 def _parse_regions(value: str) -> list[str]:
-    """Split a comma-separated region list; strip spaces and drop empty names."""
-    return [r for r in (part.strip() for part in value.split(",")) if r]
+    """Split a comma-separated region list; strip spaces, drop empty names and
+    duplicates (the first occurrence keeps its place)."""
+    names = (part.strip() for part in value.split(","))
+    return list(dict.fromkeys(r for r in names if r))
 
 
 def main() -> None:
@@ -127,7 +134,14 @@ def _run_scan(args: argparse.Namespace) -> None:
         # Determine regions to scan
         if args.regions.lower() == "all":
             logger.info("Discovering enabled regions...")
-            regions = _discover_regions()
+            try:
+                regions = _discover_regions()
+            except ClientError as exc:
+                code = exc.response.get("Error", {}).get("Code", "")
+                if code in _CREDENTIAL_FAILURE_CODES:
+                    print(CREDENTIALS_MESSAGE, file=sys.stderr)
+                    sys.exit(1)
+                raise
         else:
             regions = _parse_regions(args.regions)
             if not regions:
