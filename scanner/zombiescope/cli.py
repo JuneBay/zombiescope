@@ -16,6 +16,7 @@ from zombiescope.detectors.orphan_snapshot import OrphanSnapshotDetector
 from zombiescope.detectors.load_balancer import LoadBalancerDetector
 from zombiescope.detectors.nat_gateway import NatGatewayDetector
 from zombiescope.scan import scan_all
+from zombiescope.retry import aws_call
 from zombiescope.report import ReportBuilder
 from zombiescope.coroner.rule_based import RuleBasedCoroner
 
@@ -45,7 +46,8 @@ def _discover_regions() -> list[str]:
     """
     try:
         ec2 = boto3.client("ec2", region_name="us-east-1")
-        response = ec2.describe_regions(
+        response = aws_call(
+            ec2.describe_regions,
             Filters=[
                 {
                     "Name": "opt-in-status",
@@ -145,6 +147,7 @@ def _run_scan(args: argparse.Namespace) -> None:
             coroner=coroner,
             redacted=args.redact,
             detectors_failed=scan_result.detectors_failed,
+            scanned_at=scan_result.scanned_at or None,
         )
         builder.validate()
 
@@ -169,7 +172,26 @@ def _run_scan(args: argparse.Namespace) -> None:
         )
         if scan_result.regions_skipped:
             print(
-                f"  Regions skipped: {len(scan_result.regions_skipped)}",
+                f"  Regions skipped (not scanned): {len(scan_result.regions_skipped)}",
+                file=sys.stderr,
+            )
+            for s in scan_result.regions_skipped:
+                print(f"    {s['region']}: {s['reason']}", file=sys.stderr)
+        if scan_result.detectors_failed:
+            print(
+                f"  Checks failed (zombies of that type may be missing): "
+                f"{len(scan_result.detectors_failed)}",
+                file=sys.stderr,
+            )
+            for d in scan_result.detectors_failed:
+                print(
+                    f"    {d['region']}, {d['detector_id']}: {d['reason']}",
+                    file=sys.stderr,
+                )
+        if not scan_result.regions_scanned:
+            print(
+                "  Nothing was scanned: every region was skipped. "
+                "The report has no findings because no region could be read.",
                 file=sys.stderr,
             )
 

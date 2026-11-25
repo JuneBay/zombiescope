@@ -337,7 +337,7 @@ export interface Finding {
 }
 
 export interface Report {
-  schema_version: "1.0.0";
+  schema_version: "1.0.0" | "1.1.0";
   meta: Meta;
   findings: Finding[];
 }

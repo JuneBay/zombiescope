@@ -46,7 +46,8 @@ export interface Finding {
 }
 
 export interface Report {
-  schema_version: "1.0.0";
+  /** "1.0.0" reports (no detectors_failed) are still accepted by the viewer. */
+  schema_version: "1.0.0" | "1.1.0";
   meta: Meta;
   findings: Finding[];
 }

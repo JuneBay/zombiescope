@@ -78,7 +78,7 @@ class TestDemoReport:
 
     def test_demo_report_schema_version(self, demo_report):
         """Demo report schema_version is correct."""
-        assert demo_report["schema_version"] == "1.0.0"
+        assert demo_report["schema_version"] == "1.1.0"
 
     def test_demo_report_meta_fields(self, demo_report):
         """Demo report meta has all required fields."""

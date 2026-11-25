@@ -23,7 +23,7 @@ export function ReportNotices({ meta }: ReportNoticesProps) {
         <div className={styles.warning} role="status" data-testid="notice-regions-skipped">
           <h2 className={styles.title}>Regions skipped (not scanned)</h2>
           <p className={styles.text}>
-            Zombies in these regions are not shown in this graveyard.
+            These regions were not scanned, so zombies in them are not shown in this graveyard.
           </p>
           <ul className={styles.list}>
             {skipped.map((s) => (

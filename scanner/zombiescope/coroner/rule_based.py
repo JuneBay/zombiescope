@@ -69,9 +69,11 @@ class RuleBasedCoroner:
                 "monthly. A stopped instance with data but no traffic is a common zombie."
             ),
             "risk": (
-                "Terminating a stopped instance destroys its EBS volumes unless you "
-                "create snapshots first. No data is lost if you capture snapshots before "
-                "deletion, but you cannot restart the instance afterward."
+                "Terminating a stopped instance destroys the EBS volumes marked "
+                "DeleteOnTermination=true. Volumes marked DeleteOnTermination=false are "
+                "kept by AWS and keep costing money, so the plan deletes them after "
+                "their snapshot is complete. The plan snapshots every attached volume "
+                "first, so no data is lost, but you cannot restart the instance afterward."
             ),
             "check_first": [
                 "Verify this instance is no longer part of your active infrastructure.",
@@ -86,9 +88,9 @@ class RuleBasedCoroner:
                 "monthly for snapshot storage that serves no purpose."
             ),
             "risk": (
-                "Deleting a snapshot is permanent and unrecoverable. However, since the "
-                "source volume is gone and no AMI references this snapshot, it is safe to "
-                "delete if you have no other backups of the data it represents."
+                "Deleting a snapshot is permanent and unrecoverable. Since the source "
+                "volume is gone and no AMI references this snapshot, it is safe to "
+                "delete only if you no longer need the data or have another backup of it."
             ),
             "check_first": [
                 "Verify you have an alternative backup of this data.",

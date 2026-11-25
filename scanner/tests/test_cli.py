@@ -63,7 +63,7 @@ def test_cli_end_to_end_scan(capsys, monkeypatch):
         assert report_path.exists(), f"Report file not created at {report_path}"
         
         report = json.loads(report_path.read_text())
-        assert report["schema_version"] == "1.0.0"
+        assert report["schema_version"] == "1.1.0"
         
         # Should have findings for EBS and EIP
         findings = report["findings"]

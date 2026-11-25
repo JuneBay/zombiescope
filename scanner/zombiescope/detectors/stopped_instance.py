@@ -18,6 +18,7 @@ from typing import Any
 
 import boto3
 
+from zombiescope.detectors.ebs_unattached import type_rate_missing_note
 from zombiescope.detectors.base import BaseDetector, Finding
 from zombiescope.redact import resolve_display_id, with_redaction_notice
 from zombiescope.resources import load_price_table
@@ -91,10 +92,20 @@ class StoppedInstanceDetector(BaseDetector):
                         for b in bdms
                         if b.get("Ebs")
                     ]
+                    # Volumes with DeleteOnTermination=false survive
+                    # terminate-instances; the plan must delete them itself.
+                    # A missing flag is treated as true (AWS default for root).
+                    kept_volume_ids = [
+                        b["Ebs"]["VolumeId"]
+                        for b in bdms
+                        if b.get("Ebs")
+                        and b["Ebs"].get("DeleteOnTermination", True) is False
+                    ]
                     # We need sizes, so look up volumes
                     vol_sizes: list[float] = []
                     vol_types: list[str] = []
                     used_fallback = False
+                    type_notes: list[str] = []
 
                     if volume_ids:
                         vols_resp = aws_call(ec2.describe_volumes, VolumeIds=volume_ids)
@@ -106,6 +117,9 @@ class StoppedInstanceDetector(BaseDetector):
                             _, fb = _get_rate(region, vt)
                             if fb:
                                 used_fallback = True
+                            note = type_rate_missing_note(region, vt)
+                            if note and note not in type_notes:
+                                type_notes.append(note)
 
                     total_gib = sum(vol_sizes)
                     monthly = self.monthly_cost(vol_sizes, vol_types, region)
@@ -141,6 +155,12 @@ class StoppedInstanceDetector(BaseDetector):
                         f"Total attached storage: {total_gib:.0f} GiB",
                         f"Age: {age_days} days {age_basis}",
                     ]
+                    if kept_volume_ids:
+                        evidence.append(
+                            f"Volumes kept by AWS after termination "
+                            f"(DeleteOnTermination=false): {len(kept_volume_ids)}"
+                        )
+                    evidence.extend(type_notes)
                     if used_fallback:
                         evidence.append(
                             f"Note: price used us-east-1 fallback rate "
@@ -173,6 +193,7 @@ class StoppedInstanceDetector(BaseDetector):
                                     region,
                                     cost=monthly,
                                     volume_ids=volume_ids,
+                                    keep_volume_ids=kept_volume_ids,
                                     redact=redact,
                                 ),
                                 redact,
@@ -214,10 +235,19 @@ class StoppedInstanceDetector(BaseDetector):
         *,
         cost: float = 0.0,
         volume_ids: list[str] | None = None,
+        keep_volume_ids: list[str] | None = None,
         redact: bool = True,
         **kwargs: Any,
     ) -> str:
+        """Build the cleanup script.
+
+        *keep_volume_ids* are the volumes with DeleteOnTermination=false: AWS
+        keeps them when the instance is terminated, so the script waits for
+        termination and deletes each of them (every volume in *volume_ids*
+        has been snapshotted and the snapshot waited on before that).
+        """
         volume_ids = volume_ids or []
+        keep_volume_ids = keep_volume_ids or []
         snap_steps = ""
         step = 0
         for i, vid in enumerate(volume_ids, 1):
@@ -240,6 +270,24 @@ class StoppedInstanceDetector(BaseDetector):
             )
 
         terminate_step = step + 1
+        after_steps = ""
+        if keep_volume_ids:
+            step = terminate_step + 1
+            after_steps += (
+                f"\n# Step {step} – wait until the instance is terminated\n"
+                f"aws ec2 wait instance-terminated \\\n"
+                f"  --instance-ids {display_id} \\\n"
+                f"  --region {region}\n"
+            )
+            for vid in keep_volume_ids:
+                step += 1
+                after_steps += (
+                    f"\n# Step {step} – delete a volume with DeleteOnTermination=false "
+                    f"(AWS keeps it; its snapshot is complete above)\n"
+                    f"aws ec2 delete-volume \\\n"
+                    f"  --volume-id {resolve_display_id(vid, 'vol', redact)} \\\n"
+                    f"  --region {region}\n"
+                )
         return (
             f"# REVIEW BEFORE RUNNING\n"
             f"set -euo pipefail\n"
@@ -250,4 +298,5 @@ class StoppedInstanceDetector(BaseDetector):
             f"aws ec2 terminate-instances \\\n"
             f"  --instance-ids {display_id} \\\n"
             f"  --region {region}\n"
+            f"{after_steps}"
         )

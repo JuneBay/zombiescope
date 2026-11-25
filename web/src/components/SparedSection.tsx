@@ -1,5 +1,6 @@
 import { Finding } from '../types/report';
 import { ResurrectStore } from '../state/appReducer';
+import { getTagCommand as getTagCommandText } from '../lib/findingText';
 import styles from './SparedSection.module.css';
 
 interface SparedSectionProps {
@@ -20,14 +21,7 @@ export function SparedSection({
     return null;
   }
 
-  const getTagCommand = (finding: Finding): string => {
-    // For EC2 resources, return the ec2 create-tags command
-    if (finding.resource_type.includes('EC2') || finding.resource_type === 'aws:ec2:instance') {
-      return `aws ec2 create-tags --resources ${finding.display_id} --tags Key=zombiescope:ignore,Value=true`;
-    }
-    // For other resource types, return a generic comment
-    return `# Tag ${finding.display_id} with Key=zombiescope:ignore,Value=true`;
-  };
+  const getTagCommand = (finding: Finding): string => getTagCommandText(finding);
 
   return (
     <section className={styles.sparedSection}>

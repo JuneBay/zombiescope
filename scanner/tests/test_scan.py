@@ -103,12 +103,14 @@ def test_detector_isolation_one_fails():
 
 
 def test_detector_isolation_access_denied():
-    """AccessDenied is fatal and skips the entire region.
-    
-    Per R17: AccessDenied/AuthFailure cause the entire region to be skipped.
+    """AccessDenied on EVERY detector skips the region.
+
+    Review 6, item 2: access denied on only some detectors no longer skips the
+    region (see test_review6.py); the region is skipped when every detector is
+    denied, because nothing in it could be read.
     """
     detectors = [
-        MockDetectorSuccess(),
+        MockDetectorAccessDenied(),
         MockDetectorAccessDenied(),
     ]
     
@@ -116,8 +118,7 @@ def test_detector_isolation_access_denied():
         session = boto3.Session(region_name="us-east-1")
         findings, skipped = scan_region(session, "us-east-1", detectors)
         
-        # First detector runs before the second, so we may have 1 finding
-        # if it ran first. But check that we do get a skip entry.
+        assert findings == []
         assert skipped is not None
         assert skipped["region"] == "us-east-1"
         assert "access denied" in skipped["reason"].lower()
@@ -268,15 +269,29 @@ def _client_error(code: str) -> ClientError:
     ],
 )
 def test_region_skipped_for_error_code(code: str, expected: str) -> None:
+    """Every detector fails with the code, so nothing in the region was read."""
     session = MagicMock()
     findings, skipped = scan_region(
-        session, "eu-west-1", [_RaisingDetector(_client_error(code)), MockDetectorSuccess()]
+        session,
+        "eu-west-1",
+        [_RaisingDetector(_client_error(code)), _RaisingDetector(_client_error(code))],
     )
     assert skipped is not None
     assert skipped["region"] == "eu-west-1"
     assert expected in skipped["reason"]
     assert code in skipped["reason"]
-    assert findings == []  # later detectors do not run in a skipped region
+    assert findings == []
+
+
+@pytest.mark.parametrize("code", ["AuthFailure", "InvalidClientTokenId", "OptInRequired"])
+def test_auth_and_opt_in_skip_region_at_once(code: str) -> None:
+    """Auth and opt-in errors affect the whole region: later detectors do not run."""
+    findings, skipped = scan_region(
+        MagicMock(), "eu-west-1", [_RaisingDetector(_client_error(code)), MockDetectorSuccess()]
+    )
+    assert skipped is not None
+    assert code in skipped["reason"]
+    assert findings == []
 
 
 @pytest.mark.parametrize(

@@ -41,6 +41,14 @@ The scanner makes only read-only calls. The IAM actions it needs are:
 
 `scanner/tests/test_read_only.py` checks the scanner source for method calls that start with a mutating verb.
 
+### Regions skipped and checks failed
+
+If one check (for example NAT gateways) is denied or fails in a region, the scanner records it in `meta.detectors_failed`, keeps running the other checks and keeps their findings. The viewer then says zombies of that type may be missing for that region. A region is listed under "Regions skipped (not scanned)" only when it cannot be read at all: authentication failure, region opt-in required, an unreachable endpoint, or every check denied or throttled. A skipped region contributes no findings. If every region is skipped, the summary says nothing was scanned; the exit code is still 0.
+
+The stopped-instance cleanup script snapshots every attached volume first. For volumes marked `DeleteOnTermination=false`, which AWS keeps after `terminate-instances`, the script waits for the instance to terminate and then deletes them.
+
+Report `schema_version` is `1.1.0` (it added the optional `meta.detectors_failed`). The viewer also opens `1.0.0` reports.
+
 ## Web app
 
 ```

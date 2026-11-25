@@ -29,7 +29,7 @@ zombiescope scan [options]
         └─── writes report.json
 ```
 
-The scanner is **pure Python** (no server, no daemon). Every AWS call is wrapped in a retry decorator that handles throttling before bubbling up. Any exception that escapes a detector for a given region is caught at the `scan_region` boundary. Only access-denied, authentication, opt-in-required and throttling-after-retries error codes, and unreachable endpoints (connection errors and read timeouts), become a `regions_skipped` entry. Every other error drops that one detector for that region and is recorded in `meta.detectors_failed` as `{region, detector_id, reason}`.
+The scanner is **pure Python** (no server, no daemon). Every AWS call the detectors make, and the `describe_regions` call that discovers regions, is wrapped in a retry helper (`aws_call`, `paginate_all` in `retry.py`) that handles throttling before bubbling up; creating the boto3 `Session` is not wrapped. Any exception that escapes a detector for a given region is caught at the `scan_region` boundary. A region becomes a `regions_skipped` entry ("not scanned", and none of its findings are kept) only when the region itself cannot be read: authentication failure, region opt-in required, an unreachable endpoint (connection errors and read timeouts), or every detector in the region denied access or throttled after retries. Every other error, including access denied or throttling on only some detectors, drops that one detector for that region and is recorded in `meta.detectors_failed` as `{region, detector_id, reason}`; the other detectors keep running and keep their findings, and the region stays in `regions_scanned`. The viewer says "zombies of that type may be missing" for a failed check and "not scanned" for a skipped region.
 
 ---
 
@@ -84,11 +84,11 @@ Schema lives at `schema/report.schema.json`. The scanner validates its output be
 ```jsonc
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://zombiescope.dev/schema/report/1.0.0",
+  "$id": "https://zombiescope.dev/schema/report/1.1.0",
   "type": "object",
   "required": ["schema_version", "meta", "findings"],
   "properties": {
-    "schema_version": { "type": "string", "const": "1.0.0" },
+    "schema_version": { "type": "string", "const": "1.1.0" },
     "meta": { "$ref": "#/$defs/Meta" },
     "findings": {
       "type": "array",
@@ -124,11 +124,26 @@ Schema lives at `schema/report.schema.json`. The scanner validates its output be
       }
     },
     "coroner_enabled": { "type": "boolean" },
-    "redacted":        { "type": "boolean" }
+    "redacted":        { "type": "boolean" },
+    "detectors_failed": {
+      "description": "Optional (added in 1.1.0). Checks that failed in a scanned region.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["region", "detector_id", "reason"],
+        "properties": {
+          "region": { "type": "string" },
+          "detector_id": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    }
   },
   "additionalProperties": false
 }
 ```
+
+`schema_version` is "1.1.0": 1.1.0 added the optional `meta.detectors_failed`. The scanner writes only 1.1.0; the viewer also accepts 1.0.0 reports (they validate as 1.1.0 because the new field is optional). `meta.scanned_at` is the time `scan_all` started.
 
 ### Finding object
 
@@ -351,7 +366,7 @@ ThreadPoolExecutor(max_workers=5)
     as_completed: collect (region, findings | skipped)
 ```
 
-Each `scan_region` call creates its own boto3 `Session` to avoid shared state. Detectors within a region run sequentially (not concurrently) to stay well within throttle limits.
+`scan_all` creates one boto3 `Session` per region (in the calling thread) and passes it to `scan_region`, so no Session is shared between workers. Detectors within a region run sequentially (not concurrently) to stay well within throttle limits.
 
 ---
 

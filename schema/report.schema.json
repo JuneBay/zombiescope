@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://zombiescope.dev/schema/report/1.0.0",
+  "$id": "https://zombiescope.dev/schema/report/1.1.0",
   "title": "ZombieScope Report",
   "description": "Output produced by the ZombieScope scanner. Contains no account IDs, ARNs, or credentials.",
   "type": "object",
@@ -9,7 +9,7 @@
   "properties": {
     "schema_version": {
       "type": "string",
-      "const": "1.0.0",
+      "const": "1.1.0",
       "description": "Must match the version segment in the schema $id."
     },
     "meta": { "$ref": "#/$defs/Meta" },

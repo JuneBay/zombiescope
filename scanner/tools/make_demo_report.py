@@ -53,15 +53,15 @@ ELASTIC_IPS = [
     ("eip-demo0016", "us-west-2"),
 ]
 
-# (display_id, region, age_days, [(volume_id, size_gib, volume_type), ...])
+# (display_id, region, age_days, [(volume_id, size_gib, volume_type, delete_on_termination), ...])
 STOPPED_INSTANCES = [
     (
         "i-demo0006",
         "us-west-2",
         75,
-        [("vol-demo0020", 200, "gp3"), ("vol-demo0021", 100, "gp3")],
+        [("vol-demo0020", 200, "gp3", True), ("vol-demo0021", 100, "gp3", False)],
     ),
-    ("i-demo0007", "ap-northeast-2", 30, [("vol-demo0022", 100, "gp2")]),
+    ("i-demo0007", "ap-northeast-2", 30, [("vol-demo0022", 100, "gp2", True)]),
 ]
 
 # (display_id, region, size_gib, age_days)
@@ -135,9 +135,10 @@ def _eip_findings() -> list[Finding]:
 def _stopped_instance_findings() -> list[Finding]:
     out = []
     for iid, region, age, volumes in STOPPED_INSTANCES:
-        sizes = [float(sz) for _, sz, _ in volumes]
-        types = [vt for _, _, vt in volumes]
-        volume_ids = [vid for vid, _, _ in volumes]
+        sizes = [float(sz) for _, sz, _, _ in volumes]
+        types = [vt for _, _, vt, _ in volumes]
+        volume_ids = [vid for vid, _, _, _ in volumes]
+        kept_ids = [vid for vid, _, _, dot in volumes if not dot]
         cost = StoppedInstanceDetector.monthly_cost(sizes, types, region)
         total = int(sum(sizes))
         out.append(Finding(
@@ -150,13 +151,26 @@ def _stopped_instance_findings() -> list[Finding]:
             evidence=[
                 "Instance state: stopped",
                 f"Attached EBS volumes: {len(volumes)}",
-                *(f"Volume {vid}: {sz} GiB {vt}" for vid, sz, vt in volumes),
+                *(f"Volume {vid}: {sz} GiB {vt}" for vid, sz, vt, _ in volumes),
                 f"Total attached storage: {total} GiB",
                 f"Age: {age} days since stopped",
+                *(
+                    [
+                        "Volumes kept by AWS after termination "
+                        f"(DeleteOnTermination=false): {len(kept_ids)}"
+                    ]
+                    if kept_ids
+                    else []
+                ),
             ],
             monthly_cost_usd=cost,
             exorcism_plan=StoppedInstanceDetector.exorcism(
-                iid, region, cost=cost, volume_ids=volume_ids, redact=_REDACT
+                iid,
+                region,
+                cost=cost,
+                volume_ids=volume_ids,
+                keep_volume_ids=kept_ids,
+                redact=_REDACT,
             ),
         ))
     return out

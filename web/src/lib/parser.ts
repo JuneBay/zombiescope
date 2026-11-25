@@ -33,8 +33,20 @@ export function parseReport(raw: unknown): ParseResult {
       }
     }
 
+    // Reports written by scanner 1.0.0 stay readable: 1.1.0 only added the
+    // optional meta.detectors_failed field, so validate them as 1.1.0.
+    let toValidate: unknown = data;
+    if (
+      typeof data === 'object' &&
+      data !== null &&
+      !Array.isArray(data) &&
+      (data as Record<string, unknown>).schema_version === '1.0.0'
+    ) {
+      toValidate = { ...(data as Record<string, unknown>), schema_version: '1.1.0' };
+    }
+
     // Validate against schema
-    const valid = validateReport(data);
+    const valid = validateReport(toValidate);
     if (!valid && validateReport.errors) {
       const firstError = validateReport.errors[0];
       let failingField = firstError.instancePath;

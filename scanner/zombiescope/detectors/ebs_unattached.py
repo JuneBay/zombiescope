@@ -42,6 +42,15 @@ def _get_rate(region: str, volume_type: str) -> tuple[float, bool]:
     return rate, fallback
 
 
+def type_rate_missing_note(region: str, volume_type: str) -> str | None:
+    """Return an evidence line when *volume_type* has no rate in the price table
+    for *region* (the gp3 rate is then used), else None."""
+    region_rates = _REGIONS.get(region) or _REGIONS[_FALLBACK_REGION]
+    if volume_type in region_rates:
+        return None
+    return f"Note: rate for {volume_type} not in table; gp3 rate used"
+
+
 class EbsUnattachedDetector(BaseDetector):
     """Detects EBS volumes in `available` (unattached) state."""
 
@@ -91,6 +100,9 @@ class EbsUnattachedDetector(BaseDetector):
                         f"Note: price used us-east-1 fallback rate "
                         f"(region '{region}' not in price table)"
                     )
+                type_note = type_rate_missing_note(region, vol_type)
+                if type_note:
+                    evidence.append(type_note)
 
                 display_id = resolve_display_id(raw_id, "vol", redact)
 

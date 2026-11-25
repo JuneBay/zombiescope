@@ -22,6 +22,10 @@ from . import __version__
 
 from zombiescope.resources import load_report_schema
 
+# 1.1.0 added the optional meta.detectors_failed field. The viewer still
+# accepts 1.0.0 reports.
+SCHEMA_VERSION = "1.1.0"
+
 
 def _load_schema() -> dict[str, Any]:
     """Load and return the JSON schema bundled with the package."""
@@ -52,6 +56,7 @@ class ReportBuilder:
         coroner: Any | None = None,
         redacted: bool = True,
         detectors_failed: list[dict[str, str]] | None = None,
+        scanned_at: str | None = None,
     ):
         """Initialize with scan results.
 
@@ -61,6 +66,8 @@ class ReportBuilder:
             regions_skipped: List of {region, reason} for failed regions.
             coroner:         Optional coroner instance with explain(finding) -> dict.
             redacted:        Whether resource IDs were hashed (--redact flag).
+            scanned_at:      Scan start time (ScanResult.scanned_at). When
+                             omitted, the time of the first build() is used.
         """
         self.findings = findings
         self.regions_scanned = regions_scanned
@@ -68,6 +75,9 @@ class ReportBuilder:
         self.coroner = coroner
         self.redacted = redacted
         self.detectors_failed = detectors_failed or []
+        self.scanned_at = scanned_at or datetime.now(timezone.utc).isoformat(
+            timespec="seconds"
+        )
 
     def build(self) -> dict[str, Any]:
         """Build the complete report object ready for JSON serialization.
@@ -89,7 +99,7 @@ class ReportBuilder:
 
         # Build meta object
         meta = {
-            "scanned_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "scanned_at": self.scanned_at,
             "scanner_version": __version__,
             "regions_scanned": sorted(self.regions_scanned),
             "regions_skipped": sorted(self.regions_skipped, key=lambda x: x["region"]),
@@ -104,7 +114,7 @@ class ReportBuilder:
             )
 
         return {
-            "schema_version": "1.0.0",
+            "schema_version": SCHEMA_VERSION,
             "meta": meta,
             "findings": findings_data,
         }

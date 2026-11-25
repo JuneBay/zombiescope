@@ -70,7 +70,7 @@ describe('parser.property', () => {
     const result = parseReport(demoReport);
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.report.schema_version).toBe('1.0.0');
+      expect(result.report.schema_version).toBe('1.1.0');
       expect(Array.isArray(result.report.findings)).toBe(true);
     }
   });

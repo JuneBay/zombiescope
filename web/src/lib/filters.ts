@@ -1,5 +1,6 @@
 import { Finding } from '../types/report';
 import { FilterState, SortKey, ResurrectStore } from '../state/appReducer';
+import { hasKnownAge } from './findingText';
 
 /**
  * Returns the subset of findings that satisfy every active predicate in filters.
@@ -56,7 +57,14 @@ export function sortFindings(findings: Finding[], sort: SortKey): Finding[] {
   if (sort === 'cost_desc') {
     copied.sort((a, b) => b.monthly_cost_usd - a.monthly_cost_usd);
   } else if (sort === 'age_desc') {
-    copied.sort((a, b) => b.age_days - a.age_days);
+    // Findings whose age AWS does not report (age_days is a placeholder 0) go
+    // after every finding with a known age, even a known age of 0 days.
+    copied.sort((a, b) => {
+      const knownA = hasKnownAge(a);
+      const knownB = hasKnownAge(b);
+      if (knownA !== knownB) return knownA ? -1 : 1;
+      return b.age_days - a.age_days;
+    });
   }
   
   return copied;

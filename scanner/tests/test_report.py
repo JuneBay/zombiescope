@@ -58,7 +58,7 @@ def test_report_builder_valid_report():
         
         # Load and validate
         report = json.loads(out_path.read_text())
-        assert report["schema_version"] == "1.0.0"
+        assert report["schema_version"] == "1.1.0"
         assert len(report["findings"]) == 2
         assert report["meta"]["redacted"] is True
         assert report["meta"]["coroner_enabled"] is False

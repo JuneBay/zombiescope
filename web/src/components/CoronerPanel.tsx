@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Finding } from '../types/report';
 import { formatEpitaph } from '../lib/epitaph';
+import { formatAge, getTagCommand as getTagCommandText } from '../lib/findingText';
 import styles from './CoronerPanel.module.css';
 
 interface CoronerPanelProps {
@@ -80,14 +81,7 @@ export function CoronerPanel({
     });
   };
 
-  const getTagCommand = (): string => {
-    // For EC2 resources, return the ec2 create-tags command
-    if (finding.resource_type.includes('EC2') || finding.resource_type === 'aws:ec2:instance') {
-      return `aws ec2 create-tags --resources ${finding.display_id} --tags Key=zombiescope:ignore,Value=true`;
-    }
-    // For other resource types, return a generic comment
-    return `# Tag ${finding.display_id} with Key=zombiescope:ignore,Value=true`;
-  };
+  const getTagCommand = (): string => getTagCommandText(finding);
 
   return (
     <div className={styles.overlay} onClick={onClose} role="presentation">
@@ -125,7 +119,7 @@ export function CoronerPanel({
               <dt>Monthly cost:</dt>
               <dd>{epitaph.monthlyCost}</dd>
               <dt>Age:</dt>
-              <dd>{finding.age_days} days</dd>
+              <dd>{formatAge(finding)}</dd>
             </dl>
           </div>
 

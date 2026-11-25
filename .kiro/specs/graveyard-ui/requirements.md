@@ -12,7 +12,7 @@ leaves the user's machine.
 ## Glossary
 
 - **App**: The Graveyard UI static web application.
-- **Report**: A JSON file conforming to `schema/report.schema.json` schema version 1.0.0.
+- **Report**: A JSON file conforming to `schema/report.schema.json` schema version 1.1.0 (reports with version 1.0.0 are also accepted).
 - **Finding**: One entry in the `findings` array of a Report.
 - **Tombstone**: The visual representation of a Finding in the graveyard scene.
 - **Coroner**: The optional `coroner` object inside a Finding that explains cause of death, risk,

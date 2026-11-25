@@ -4,8 +4,10 @@ Scan orchestration module.
 scan_region(session, region, detectors) -> (findings, regions_skipped)
 scan_all(regions, detectors, max_workers=5) -> ScanResult
 
-Each worker gets its own boto3 Session. Errors per region are caught
-and recorded in regions_skipped instead of crashing the scan.
+scan_all creates one boto3 Session per region and passes it to scan_region.
+A region is recorded in regions_skipped only when it cannot be reached at all;
+a detector that fails on its own is recorded in detectors_failed and the other
+detectors in that region keep their findings.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import logging
 import inspect
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any
 
 import boto3
@@ -48,17 +51,28 @@ _OPT_IN_CODES: frozenset[str] = frozenset({"OptInRequired"})
 
 
 def region_skip_reason_for_code(code: str) -> str | None:
-    """Return the "region skipped" reason for an AWS error code, or None.
+    """Return the reason for an error code that makes the whole region
+    unscannable (authentication failure, region opt-in required), or None.
 
-    None means the error affects only one detector, not the whole region.
-    Throttling codes reach here only after the retry helper gave up.
+    Access denied and throttling are per-detector problems (see
+    ``detector_failure_reason_for_code``); they skip the region only when every
+    detector in it failed that way.
     """
-    if code in _ACCESS_DENIED_CODES:
-        return f"access denied ({code})"
     if code in _AUTH_FAILURE_CODES:
         return f"authentication failed ({code})"
     if code in _OPT_IN_CODES:
         return f"region not enabled for this account ({code})"
+    return None
+
+
+def detector_failure_reason_for_code(code: str) -> str | None:
+    """Return the reason for a denied or throttled call, or None for other codes.
+
+    These errors drop one detector. When every detector in a region fails this
+    way, nothing in the region could be read and the region is skipped.
+    """
+    if code in _ACCESS_DENIED_CODES:
+        return f"access denied ({code})"
     if code in THROTTLE_CODES:
         return f"throttled by AWS after retries ({code})"
     return None
@@ -78,8 +92,11 @@ class ScanResult:
     """List of {region, reason} for regions that failed."""
 
     detectors_failed: list[dict[str, str]] = field(default_factory=list)
-    """List of {region, detector_id, reason} for detectors that raised an
-    error that did not skip the region."""
+    """List of {region, detector_id, reason} for detectors that failed in a
+    scanned region; their findings for that region are missing."""
+
+    scanned_at: str = ""
+    """ISO 8601 UTC time at which scan_all started (empty if not recorded)."""
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to a structure suitable for JSON serialization."""
@@ -88,6 +105,7 @@ class ScanResult:
             "regions_scanned": self.regions_scanned,
             "regions_skipped": self.regions_skipped,
             "detectors_failed": self.detectors_failed,
+            "scanned_at": self.scanned_at,
         }
 
 
@@ -121,19 +139,25 @@ def scan_region(
 
     Returns:
         A tuple (findings_list, skipped_entry or None).
-        - findings_list is a list of Finding objects (may be partial if some
-          detectors failed).
-        - skipped_entry is None if scan succeeded, or a dict {"region": ..., "reason": ...}
-          if the entire region should be skipped due to a fatal error.
+        - findings_list holds the findings of the detectors that worked.
+          It is empty when the region is skipped.
+        - skipped_entry is None if the region was scanned, or a dict
+          {"region": ..., "reason": ...} if the region could not be scanned.
 
     Errors:
-        Only the listed codes (access denied, authentication failure, opt-in
-        required, throttling after retries) and unreachable endpoints
-        (connection or read timeout) skip the whole region. Any other error
-        drops that one detector, is logged, and is added to *failed*; other
-        detectors' findings are retained. Missing credentials propagate.
+        The region is skipped (no findings, no *failed* entries) when:
+        - authentication fails or the region needs opt-in,
+        - the endpoint is unreachable (connection error or read timeout),
+        - every detector was denied access or throttled after retries.
+        Any other error, including access denied or throttling on only some of
+        the detectors, drops that one detector, is logged and is added to
+        *failed*; the other detectors keep running and keep their findings.
+        Missing credentials propagate.
     """
     findings: list[Finding] = []
+    local_failed: list[dict[str, str]] = []
+    # Reasons of detectors that failed with access denied / throttling.
+    denied_reasons: list[str] = []
 
     for detector in detectors:
         try:
@@ -144,18 +168,25 @@ def scan_region(
             raise
         except ClientError as exc:
             code = exc.response.get("Error", {}).get("Code", "")
-            reason = region_skip_reason_for_code(code)
-            if reason is not None:
-                logger.warning("Region %s skipped: %s", region, reason)
-                return findings, {"region": region, "reason": reason}
-            # Non-fatal: just this detector failed; record it and continue
+            skip_reason = region_skip_reason_for_code(code)
+            if skip_reason is not None:
+                logger.warning("Region %s skipped: %s", region, skip_reason)
+                return [], {"region": region, "reason": skip_reason}
+            # Only this detector failed; record it and continue
             logger.warning(
                 "Region %s, detector %s failed: ClientError %s",
                 region,
                 detector.DETECTOR_ID,
                 code,
             )
-            _record_failure(failed, region, detector, f"ClientError {code or 'unknown'}")
+            denied = detector_failure_reason_for_code(code)
+            if denied is not None:
+                denied_reasons.append(denied)
+                _record_failure(local_failed, region, detector, denied)
+            else:
+                _record_failure(
+                    local_failed, region, detector, f"ClientError {code or 'unknown'}"
+                )
         except (
             EndpointResolutionError,
             BotocoreConnectionError,
@@ -164,7 +195,7 @@ def scan_region(
             # Fatal: region endpoint unreachable (DNS, connect or read timeout, ...)
             reason = f"endpoint unreachable ({type(exc).__name__})"
             logger.warning("Region %s skipped: %s", region, reason)
-            return findings, {"region": region, "reason": reason}
+            return [], {"region": region, "reason": reason}
         except Exception as exc:
             # Non-fatal: just this detector failed; record it and continue
             logger.warning(
@@ -174,8 +205,16 @@ def scan_region(
                 type(exc).__name__,
                 exc,
             )
-            _record_failure(failed, region, detector, type(exc).__name__)
+            _record_failure(local_failed, region, detector, type(exc).__name__)
 
+    if detectors and len(denied_reasons) == len(detectors):
+        # Every detector was denied or throttled: nothing in the region was read.
+        reason = denied_reasons[0]
+        logger.warning("Region %s skipped: %s", region, reason)
+        return [], {"region": region, "reason": reason}
+
+    if failed is not None:
+        failed.extend(local_failed)
     return findings, None
 
 
@@ -211,6 +250,7 @@ def scan_all(
         Each worker creates its own boto3 Session to avoid shared state.
     """
     findings: list[Finding] = []
+    scanned_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     regions_scanned: list[str] = []
     regions_skipped: list[dict[str, str]] = []
     detectors_failed: list[dict[str, str]] = []
@@ -257,6 +297,7 @@ def scan_all(
         detectors_failed=sorted(
             detectors_failed, key=lambda d: (d["region"], d["detector_id"])
         ),
+        scanned_at=scanned_at,
     )
 
 

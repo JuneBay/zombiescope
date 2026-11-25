@@ -141,7 +141,7 @@ def test_integration_full_scan_produces_valid_report():
     # ─────────────────────────────────────────────────────────────────────
     # Verify schema compliance more thoroughly
     # ─────────────────────────────────────────────────────────────────────
-    assert report["schema_version"] == "1.0.0"
+    assert report["schema_version"] == "1.1.0"
     assert "meta" in report
     assert "findings" in report
     
@@ -188,7 +188,7 @@ def test_integration_empty_scan_produces_valid_report():
     builder.validate()
     report = builder.build()
 
-    assert report["schema_version"] == "1.0.0"
+    assert report["schema_version"] == "1.1.0"
     assert len(report["findings"]) == 0
 
 
