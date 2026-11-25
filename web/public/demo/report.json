@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1.0",
   "meta": {
-    "scanned_at": "2026-11-25T19:47:50+00:00",
+    "scanned_at": "2026-11-25T20:36:40+00:00",
     "scanner_version": "0.1.0",
     "regions_scanned": [
       "ap-northeast-2",
@@ -30,7 +30,7 @@
       ],
       "monthly_cost_usd": 40.0,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $40.00\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0001 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region us-east-1 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\n\n# Step 2 - wait until the snapshot is complete\naws ec2 wait snapshot-completed \\\n  --snapshot-ids \"$SNAPSHOT_ID\" \\\n  --region us-east-1 \\\n  --no-cli-pager\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0001 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $40.00\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0001 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region us-east-1 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID\" \\\n    --region us-east-1 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0001 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
       "coroner": {
         "cause_of_death": "This EBS volume was created 143 days ago and is not attached to any instance. It is storing 500 GiB of data but serving no instance, yet AWS charges you for the unused storage every month. AWS does not report when it was detached.",
         "risk": "Deleting this volume permanently destroys its data if no snapshot has been taken. Verify the data is no longer needed before proceeding.",
@@ -57,7 +57,7 @@
       ],
       "monthly_cost_usd": 27.6,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $27.60\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0002 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region eu-west-1 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\n\n# Step 2 - wait until the snapshot is complete\naws ec2 wait snapshot-completed \\\n  --snapshot-ids \"$SNAPSHOT_ID\" \\\n  --region eu-west-1 \\\n  --no-cli-pager\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0002 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $27.60\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0002 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region eu-west-1 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID\" \\\n    --region eu-west-1 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0002 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
       "coroner": {
         "cause_of_death": "This EBS volume was created 87 days ago and is not attached to any instance. It is storing 200 GiB of data but serving no instance, yet AWS charges you for the unused storage every month. AWS does not report when it was detached.",
         "risk": "Deleting this volume permanently destroys its data if no snapshot has been taken. Verify the data is no longer needed before proceeding.",
@@ -83,7 +83,7 @@
       ],
       "monthly_cost_usd": 5.7,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $5.70\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0003 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region ap-northeast-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\n\n# Step 2 - wait until the snapshot is complete\naws ec2 wait snapshot-completed \\\n  --snapshot-ids \"$SNAPSHOT_ID\" \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0003 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $5.70\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0003 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region ap-northeast-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID\" \\\n    --region ap-northeast-2 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0003 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
       "coroner": {
         "cause_of_death": "This EBS volume was created 45 days ago and is not attached to any instance. It is storing 50 GiB of data but serving no instance, yet AWS charges you for the unused storage every month. AWS does not report when it was detached.",
         "risk": "Deleting this volume permanently destroys its data if no snapshot has been taken. Verify the data is no longer needed before proceeding.",
@@ -164,10 +164,10 @@
       ],
       "monthly_cost_usd": 24.0,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n# Estimated monthly savings: $24.00\n\n# Step 1 - snapshot volume before terminating\nSNAPSHOT_ID_1=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0020 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region us-west-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\n\n# Step 2 - wait until the snapshot is complete\naws ec2 wait snapshot-completed \\\n  --snapshot-ids \"$SNAPSHOT_ID_1\" \\\n  --region us-west-2 \\\n  --no-cli-pager\n\n# Step 3 - snapshot volume before terminating\nSNAPSHOT_ID_2=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0021 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region us-west-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\n\n# Step 4 - wait until the snapshot is complete\naws ec2 wait snapshot-completed \\\n  --snapshot-ids \"$SNAPSHOT_ID_2\" \\\n  --region us-west-2 \\\n  --no-cli-pager\n\n# Step 5 - terminate the instance (all snapshots are complete)\naws ec2 terminate-instances \\\n  --instance-ids i-demo0006 \\\n  --region us-west-2 \\\n  --no-cli-pager\n\n# Step 6 - wait until the instance is terminated\naws ec2 wait instance-terminated \\\n  --instance-ids i-demo0006 \\\n  --region us-west-2 \\\n  --no-cli-pager\n\n# Step 7 - delete a volume with DeleteOnTermination=false (AWS keeps it; its snapshot is complete above)\naws ec2 delete-volume \\\n  --volume-id vol-demo0021 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n# Estimated monthly savings: $24.00\n\n# Step 1 - snapshot volume before terminating\nSNAPSHOT_ID_1=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0020 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region us-west-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID_1\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_1_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID_1\" \\\n    --region us-west-2 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_1_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_1_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID_1 is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - snapshot volume before terminating\nSNAPSHOT_ID_2=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0021 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region us-west-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID_2\"\n\n# Step 4 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_2_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID_2\" \\\n    --region us-west-2 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_2_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_2_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID_2 is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 5 - terminate the instance (all snapshots are complete)\naws ec2 terminate-instances \\\n  --instance-ids i-demo0006 \\\n  --region us-west-2 \\\n  --no-cli-pager\n\n# Step 6 - wait until the instance is terminated\naws ec2 wait instance-terminated \\\n  --instance-ids i-demo0006 \\\n  --region us-west-2 \\\n  --no-cli-pager\n\n# Step 7 - delete a volume with DeleteOnTermination=false (AWS keeps it; its snapshot is complete above)\naws ec2 delete-volume \\\n  --volume-id vol-demo0021 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
       "coroner": {
         "cause_of_death": "This EC2 instance has been stopped for 75 days, yet the 300 GiB of attached EBS storage is still reserved and charged monthly. A stopped instance with data but no traffic is a common zombie.",
-        "risk": "Terminating a stopped instance destroys the EBS volumes marked DeleteOnTermination=true. Volumes marked DeleteOnTermination=false are kept by AWS and keep costing money, so the plan deletes them after their snapshot is complete. The plan snapshots every attached volume first, so no data is lost, but you cannot restart the instance afterward.",
+        "risk": "Terminating a stopped instance destroys the EBS volumes marked DeleteOnTermination=true. Volumes marked DeleteOnTermination=false are kept by AWS and keep costing money, so the plan deletes them after their snapshot is complete. The plan snapshots every attached volume first, so no data is lost, but you cannot restart the instance afterward. The plan does not keep the instance's configuration (AMI, launch settings, instance type, network and IAM settings); only the volume snapshots are kept.",
         "check_first": [
           "Verify this instance is no longer part of your active infrastructure.",
           "Review CloudWatch metrics to confirm no recent activity.",
@@ -190,10 +190,10 @@
       ],
       "monthly_cost_usd": 11.4,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n# Estimated monthly savings: $11.40\n\n# Step 1 - snapshot volume before terminating\nSNAPSHOT_ID_1=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0022 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region ap-northeast-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\n\n# Step 2 - wait until the snapshot is complete\naws ec2 wait snapshot-completed \\\n  --snapshot-ids \"$SNAPSHOT_ID_1\" \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n\n# Step 3 - terminate the instance (all snapshots are complete)\naws ec2 terminate-instances \\\n  --instance-ids i-demo0007 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n# Estimated monthly savings: $11.40\n\n# Step 1 - snapshot volume before terminating\nSNAPSHOT_ID_1=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0022 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region ap-northeast-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID_1\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_1_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID_1\" \\\n    --region ap-northeast-2 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_1_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_1_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID_1 is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - terminate the instance (all snapshots are complete)\naws ec2 terminate-instances \\\n  --instance-ids i-demo0007 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
       "coroner": {
         "cause_of_death": "This EC2 instance has been stopped for 30 days, yet the 100 GiB of attached EBS storage is still reserved and charged monthly. A stopped instance with data but no traffic is a common zombie.",
-        "risk": "Terminating a stopped instance destroys the EBS volumes marked DeleteOnTermination=true. Volumes marked DeleteOnTermination=false are kept by AWS and keep costing money, so the plan deletes them after their snapshot is complete. The plan snapshots every attached volume first, so no data is lost, but you cannot restart the instance afterward.",
+        "risk": "Terminating a stopped instance destroys the EBS volumes marked DeleteOnTermination=true. Volumes marked DeleteOnTermination=false are kept by AWS and keep costing money, so the plan deletes them after their snapshot is complete. The plan snapshots every attached volume first, so no data is lost, but you cannot restart the instance afterward. The plan does not keep the instance's configuration (AMI, launch settings, instance type, network and IAM settings); only the volume snapshots are kept.",
         "check_first": [
           "Verify this instance is no longer part of your active infrastructure.",
           "Review CloudWatch metrics to confirm no recent activity.",
@@ -265,19 +265,19 @@
       "evidence": [
         "Load balancer type: ALB",
         "Target groups: 0",
-        "Healthy targets: 0",
+        "Registered targets: 0",
         "Load balancer state: active"
       ],
       "monthly_cost_usd": 16.43,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0010 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data. It has no\n# registered targets (or only draining/unused ones), but DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0010 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
       "coroner": {
-        "cause_of_death": "This load balancer has no healthy targets, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
+        "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
         "check_first": [
           "Verify no auto-scaling group or external service is attached.",
           "Check if any DNS records point to this load balancer.",
-          "Confirm the target groups have been intentionally emptied."
+          "Confirm the target groups have no registered targets on purpose, or only draining ones."
         ]
       }
     },
@@ -291,19 +291,19 @@
       "evidence": [
         "Load balancer type: NLB",
         "Target groups: 2",
-        "Healthy targets: 0",
+        "Registered targets: 2 (draining 2)",
         "Load balancer state: active"
       ],
       "monthly_cost_usd": 18.4,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $18.40\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn nlb-demo0011 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $18.40\n# No data-loss risk: load balancers hold no data. It has no\n# registered targets (or only draining/unused ones), but DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn nlb-demo0011 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
       "coroner": {
-        "cause_of_death": "This load balancer has no healthy targets, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
+        "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
         "check_first": [
           "Verify no auto-scaling group or external service is attached.",
           "Check if any DNS records point to this load balancer.",
-          "Confirm the target groups have been intentionally emptied."
+          "Confirm the target groups have no registered targets on purpose, or only draining ones."
         ]
       }
     },
@@ -321,14 +321,14 @@
       ],
       "monthly_cost_usd": 18.25,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $18.25\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elb delete-load-balancer \\\n  --load-balancer-name clb-demo0012 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $18.25\n# No data-loss risk: load balancers hold no data. It has no\n# registered targets (or only draining/unused ones), but DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elb delete-load-balancer \\\n  --load-balancer-name clb-demo0012 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
       "coroner": {
-        "cause_of_death": "This load balancer has no healthy targets, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
+        "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
         "check_first": [
           "Verify no auto-scaling group or external service is attached.",
           "Check if any DNS records point to this load balancer.",
-          "Confirm the target groups have been intentionally emptied."
+          "Confirm the target groups have no registered targets on purpose, or only draining ones."
         ]
       }
     },
@@ -399,7 +399,7 @@
       ],
       "monthly_cost_usd": 45.0,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $45.00\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0015 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region us-west-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\n\n# Step 2 - wait until the snapshot is complete\naws ec2 wait snapshot-completed \\\n  --snapshot-ids \"$SNAPSHOT_ID\" \\\n  --region us-west-2 \\\n  --no-cli-pager\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0015 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $45.00\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0015 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region us-west-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID\" \\\n    --region us-west-2 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0015 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
       "coroner": {
         "cause_of_death": "This EBS volume was created 200 days ago and is not attached to any instance. It is storing 1000 GiB of data but serving no instance, yet AWS charges you for the unused storage every month. AWS does not report when it was detached.",
         "risk": "Deleting this volume permanently destroys its data if no snapshot has been taken. Verify the data is no longer needed before proceeding.",
@@ -474,19 +474,19 @@
       "evidence": [
         "Load balancer type: ALB",
         "Target groups: 1",
-        "Healthy targets: 0",
+        "Registered targets: 0",
         "Load balancer state: active"
       ],
       "monthly_cost_usd": 16.43,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data.\n\n# Delete the empty load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0018 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data. It has no\n# registered targets (or only draining/unused ones), but DNS names,\n# listeners and rules are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0018 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
       "coroner": {
-        "cause_of_death": "This load balancer has no healthy targets, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
+        "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
         "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
         "check_first": [
           "Verify no auto-scaling group or external service is attached.",
           "Check if any DNS records point to this load balancer.",
-          "Confirm the target groups have been intentionally emptied."
+          "Confirm the target groups have no registered targets on purpose, or only draining ones."
         ]
       }
     },
@@ -505,7 +505,7 @@
       ],
       "monthly_cost_usd": 11.4,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $11.40\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0019 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --region sa-east-1 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\n\n# Step 2 - wait until the snapshot is complete\naws ec2 wait snapshot-completed \\\n  --snapshot-ids \"$SNAPSHOT_ID\" \\\n  --region sa-east-1 \\\n  --no-cli-pager\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0019 \\\n  --region sa-east-1 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $11.40\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0019 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region sa-east-1 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID\" \\\n    --region sa-east-1 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0019 \\\n  --region sa-east-1 \\\n  --no-cli-pager\n",
       "coroner": {
         "cause_of_death": "This EBS volume was created 60 days ago and is not attached to any instance. It is storing 75 GiB of data but serving no instance, yet AWS charges you for the unused storage every month. AWS does not report when it was detached.",
         "risk": "Deleting this volume permanently destroys its data if no snapshot has been taken. Verify the data is no longer needed before proceeding.",

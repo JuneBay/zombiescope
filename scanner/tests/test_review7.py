@@ -154,17 +154,33 @@ def test_lambda_target_with_health_check_disabled_is_in_use() -> None:
     assert _detect(client) == []
 
 
-def test_unavailable_target_with_other_reason_is_still_idle() -> None:
+def test_unavailable_target_with_other_reason_is_not_idle_either() -> None:
+    # Changed on purpose (review 8, item 1): only "unused" and "draining"
+    # targets count as idle, so any other registered state keeps the LB alive.
     client = _FakeElbv2(
         [_lb()],
         _TG,
         [{"Target": {"Id": "i-1"},
           "TargetHealth": {"State": "unavailable", "Reason": "Target.NotRegistered"}}],
     )
-    assert len(_detect(client)) == 1
+    assert _detect(client) == []
 
 
-def test_target_group_with_all_targets_unhealthy_is_still_a_finding() -> None:
+def test_target_group_with_all_targets_unhealthy_is_not_a_finding() -> None:
+    # Changed on purpose (review 8, item 1): the load balancer fails open and
+    # routes to unhealthy targets. Was ..._is_still_a_finding.
+    client = _FakeElbv2(
+        [_lb()],
+        _TG,
+        [
+            {"Target": {"Id": "i-1"}, "TargetHealth": {"State": "unhealthy"}},
+            {"Target": {"Id": "i-2"}, "TargetHealth": {"State": "unhealthy"}},
+        ],
+    )
+    assert _detect(client) == []
+
+
+def test_unhealthy_plus_draining_mix_is_not_a_finding() -> None:
     client = _FakeElbv2(
         [_lb()],
         _TG,
@@ -173,7 +189,7 @@ def test_target_group_with_all_targets_unhealthy_is_still_a_finding() -> None:
             {"Target": {"Id": "i-2"}, "TargetHealth": {"State": "draining"}},
         ],
     )
-    assert len(_detect(client)) == 1
+    assert _detect(client) == []
 
 
 def test_gateway_load_balancer_is_skipped() -> None:

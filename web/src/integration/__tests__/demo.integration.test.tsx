@@ -194,7 +194,10 @@ describe('Demo graveyard integration', () => {
     await user.tab();
     const resurrectBtn = document.activeElement as HTMLElement;
     expect(resurrectBtn.getAttribute('aria-label') ?? '').toMatch(/^Resurrect/);
-    expect(firstTombstone.contains(resurrectBtn)).toBe(true);
+    // Changed on purpose (review 8, item 10): the resurrect button is no longer
+    // nested inside the open button; it is its sibling in the same container.
+    expect(firstTombstone.contains(resurrectBtn)).toBe(false);
+    expect(firstTombstone.parentElement!.contains(resurrectBtn)).toBe(true);
 
     await user.keyboard('{Enter}');
 

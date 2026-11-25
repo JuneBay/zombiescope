@@ -2,6 +2,8 @@
 Detector: Stopped EC2 Instances with EBS Storage (stopped_instance)
 
 Finds EC2 instances in `stopped` state that still have EBS volumes attached.
+Instances stopped less than 14 days ago (when the stop time is known) and
+instances with the tag `aws:autoscaling:groupName` are skipped.
 The cost reflects the EBS storage charges (instances in stopped state do not
 incur compute charges, but the attached EBS volumes do).
 
@@ -20,6 +22,8 @@ import boto3
 
 from zombiescope.detectors.ebs_unattached import (
     provisioned_perf_note,
+    snapshot_create_block,
+    snapshot_wait_block,
     type_rate_missing_note,
 )
 from zombiescope.detectors.base import BaseDetector, Finding
@@ -35,6 +39,12 @@ _PRICE_DATA: dict[str, Any] = load_price_table("ebs")
 _REGIONS: dict[str, dict[str, float]] = _PRICE_DATA["regions"]
 _FALLBACK_REGION: str = _PRICE_DATA["fallback_region"]
 _DEFAULT_VOLUME_TYPE = "gp3"
+
+# Instances stopped less than this many days ago are not reported (only when
+# the stop time is known).
+MIN_STOPPED_DAYS = 14
+# Instances that belong to an Auto Scaling group are not reported.
+ASG_TAG_KEY = "aws:autoscaling:groupName"
 
 
 def _get_rate(region: str, volume_type: str) -> tuple[float, bool]:
@@ -83,6 +93,8 @@ class StoppedInstanceDetector(BaseDetector):
                     tags = {t["Key"]: t["Value"] for t in inst.get("Tags", [])}
                     if tags.get("zombiescope:ignore", "").lower() == "true":
                         continue
+                    if ASG_TAG_KEY in tags:
+                        continue  # Auto Scaling stops and replaces its own instances.
 
                     raw_id: str = inst["InstanceId"]
                     bdms = inst.get("BlockDeviceMappings", [])
@@ -140,6 +152,11 @@ class StoppedInstanceDetector(BaseDetector):
                         if launch.tzinfo is None:
                             launch = launch.replace(tzinfo=timezone.utc)
                         age_days = max(0, (now - launch).days)
+
+                    # Too recently stopped to judge. With an unknown stop time
+                    # the launch age is not a stop age, so keep the finding.
+                    if stop_known and age_days < MIN_STOPPED_DAYS:
+                        continue
 
                     display_id = resolve_display_id(raw_id, "i", redact)
 
@@ -276,20 +293,12 @@ class StoppedInstanceDetector(BaseDetector):
             step += 1
             snap_steps += (
                 f"\n# Step {step} - snapshot volume before terminating\n"
-                f"{var}=$(aws ec2 create-snapshot \\\n"
-                f"  --volume-id {resolve_display_id(vid, 'vol', redact)} \\\n"
-                f"  --description \"ZombieScope pre-delete backup\" \\\n"
-                f"  --region {region} \\\n"
-                f"  --no-cli-pager \\\n"
-                f"  --query SnapshotId --output text)\n"
+                f"{snapshot_create_block(var, resolve_display_id(vid, 'vol', redact), region)}"
             )
             step += 1
             snap_steps += (
                 f"\n# Step {step} - wait until the snapshot is complete\n"
-                f"aws ec2 wait snapshot-completed \\\n"
-                f"  --snapshot-ids \"${var}\" \\\n"
-                f"  --region {region} \\\n"
-                f"  --no-cli-pager\n"
+                f"{snapshot_wait_block(var, region)}"
             )
 
         terminate_step = step + 1

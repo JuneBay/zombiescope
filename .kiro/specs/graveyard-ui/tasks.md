@@ -16,9 +16,9 @@ drive every data transformation and are covered by fast-check property-based tes
     - Create `web/vite.config.ts`, `web/tsconfig.json`, `web/package.json`.
     - Add `vitest` and `fast-check` dev dependencies; add `test` script (`vitest --run`).
     - _Satisfies: REQ-GU-001_
-  - [x] 1.2 Implement the `useHashRoute` hook and top-level `AppState` / `AppAction` reducer.
-    - Note: the reducer is built and used by `App.tsx`. `web/src/hooks/useHashRoute.ts` exists but is not used by any component; the app has no hash routing in this version.
-    - Create `web/src/hooks/useHashRoute.ts` and `web/src/state/appReducer.ts`.
+  - [x] 1.2 Implement the top-level `AppState` / `AppAction` reducer. (The `useHashRoute` hook was removed: the app has one page and no routing.)
+    - Note: the reducer is built and used by `App.tsx`. `web/src/hooks/useHashRoute.ts` was deleted because no component used it.
+    - Create `web/src/state/appReducer.ts`.
     - Export `AppState`, `FilterState`, `SortKey`, and all action types.
     - _Satisfies: REQ-GU-001_
 

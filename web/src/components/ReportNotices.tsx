@@ -3,17 +3,20 @@ import styles from './ReportNotices.module.css';
 
 interface ReportNoticesProps {
   meta: Meta;
+  /** The built-in demo report has fake IDs, so it gets no "real IDs" warning. */
+  isDemo?: boolean;
 }
 
 /**
  * Shows what the scan could not see (skipped regions, failed detectors) and
  * whether resource IDs are redacted. Renders nothing when there is nothing to say.
  */
-export function ReportNotices({ meta }: ReportNoticesProps) {
+export function ReportNotices({ meta, isDemo = false }: ReportNoticesProps) {
   const skipped = meta.regions_skipped ?? [];
   const failed = meta.detectors_failed ?? [];
+  const showUnredacted = !meta.redacted && !isDemo;
 
-  if (skipped.length === 0 && failed.length === 0 && !meta.redacted) {
+  if (skipped.length === 0 && failed.length === 0 && !meta.redacted && !showUnredacted) {
     return null;
   }
 
@@ -48,6 +51,16 @@ export function ReportNotices({ meta }: ReportNoticesProps) {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {showUnredacted && (
+        <div className={styles.warning} role="status" data-testid="notice-unredacted">
+          <h2 className={styles.title}>Report is not redacted</h2>
+          <p className={styles.text}>
+            This report contains real resource IDs and ARNs with the account number. Do not
+            share or publish it.
+          </p>
         </div>
       )}
 

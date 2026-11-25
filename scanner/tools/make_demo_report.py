@@ -71,12 +71,14 @@ SNAPSHOTS = [
     ("snap-demo0017", "us-west-2", 250, 110, "vol-demo0033"),
 ]
 
-# (display_id, region, lb_type, target_groups). age_days is 0 as in the real detector.
-LOAD_BALANCERS = [
-    ("alb-demo0010", "us-east-1", "alb", 0),
-    ("nlb-demo0011", "eu-west-1", "nlb", 2),
-    ("clb-demo0012", "us-west-2", "clb", 0),
-    ("alb-demo0018", "ap-northeast-2", "alb", 1),
+# (display_id, region, lb_type, target_groups, registered target states).
+# age_days is 0 as in the real detector. Only no targets, or only draining or
+# unused targets, count as idle (unhealthy targets would not: AWS fails open).
+LOAD_BALANCERS: list[tuple[str, str, str, int, list[str]]] = [
+    ("alb-demo0010", "us-east-1", "alb", 0, []),
+    ("nlb-demo0011", "eu-west-1", "nlb", 2, ["draining", "draining"]),
+    ("clb-demo0012", "us-west-2", "clb", 0, []),
+    ("alb-demo0018", "ap-northeast-2", "alb", 1, []),
 ]
 
 # (display_id, region, bytes_out_14d). age_days is 0 as in the real detector.
@@ -178,14 +180,14 @@ def _snapshot_findings() -> list[Finding]:
 
 def _load_balancer_findings() -> list[Finding]:
     out = []
-    for lid, region, lb_type, tgs in LOAD_BALANCERS:
+    for lid, region, lb_type, tgs, states in LOAD_BALANCERS:
         cost = LoadBalancerDetector.monthly_cost(lb_type, region)
         is_classic = lb_type == "clb"
         if is_classic:
             evidence = LoadBalancerDetector.build_clb_evidence(region, 0)
         else:
             evidence = LoadBalancerDetector.build_elbv2_evidence(
-                region, lb_type, tgs, "active"
+                region, lb_type, tgs, "active", states
             )
         out.append(Finding(
             detector_id=LoadBalancerDetector.DETECTOR_ID,

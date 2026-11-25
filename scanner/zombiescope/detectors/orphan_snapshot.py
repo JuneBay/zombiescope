@@ -5,9 +5,11 @@ Finds snapshots that are:
   - owned by this account (owner-id=self)
   - older than 90 days
   - whose source volume no longer exists
-  - not referenced by any AMI
+  - not referenced by any AMI (disabled AMIs included)
 
-Snapshots tagged `zombiescope:ignore=true` are skipped.
+Snapshots tagged `zombiescope:ignore=true` or `zombiescope:backup`, and
+snapshots whose description starts with "ZombieScope pre-delete backup"
+(made by the cleanup plans), are skipped.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from zombiescope.detectors.base import BaseDetector, Finding
+from zombiescope.detectors.ebs_unattached import BACKUP_DESCRIPTION, BACKUP_TAG_KEY
 from zombiescope.redact import resolve_display_id, with_redaction_notice
 from zombiescope.resources import load_price_table
 from zombiescope.retry import aws_call, paginate_all
@@ -79,7 +82,11 @@ class OrphanSnapshotDetector(BaseDetector):
         # snapshot as unreferenced would report false orphans.
         ami_snap_ids: set[str] = set()
         ami_paginator = ec2.get_paginator("describe_images")
-        for ami_page in paginate_all(ami_paginator, Owners=["self"]):
+        # IncludeDisabled=True: by default DescribeImages leaves out disabled
+        # AMIs, and a disabled AMI still references its snapshots.
+        for ami_page in paginate_all(
+            ami_paginator, Owners=["self"], IncludeDisabled=True
+        ):
             for image in ami_page.get("Images", []):
                 for bdm in image.get("BlockDeviceMappings", []):
                     ebs = bdm.get("Ebs", {})
@@ -96,7 +103,11 @@ class OrphanSnapshotDetector(BaseDetector):
                 tags = {t["Key"]: t["Value"] for t in snap.get("Tags", [])}
                 if tags.get("zombiescope:ignore", "").lower() == "true":
                     continue
-
+                # Backups made by ZombieScope cleanup plans are not orphans.
+                if BACKUP_TAG_KEY in tags or str(snap.get("Description", "")).startswith(
+                    BACKUP_DESCRIPTION
+                ):
+                    continue
                 start_time: datetime = snap["StartTime"]
                 if start_time.tzinfo is None:
                     start_time = start_time.replace(tzinfo=timezone.utc)

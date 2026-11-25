@@ -20,18 +20,43 @@ from datetime import datetime, timezone
 from typing import Any
 
 import boto3
+import botocore.exceptions
 from botocore.exceptions import (
     ClientError,
     ConnectionError as BotocoreConnectionError,
-    NoCredentialsError,
     EndpointResolutionError,
     ReadTimeoutError,
 )
 
 from zombiescope.detectors.base import BaseDetector, Finding
+from zombiescope.redact import new_redaction_key
 from zombiescope.retry import THROTTLE_CODES
 
 logger = logging.getLogger(__name__)
+
+# botocore errors that mean the AWS credentials are missing, incomplete or
+# expired (all BotoCoreError, not ClientError). They make the whole scan
+# unreliable, so they stop it instead of turning into per-detector failures.
+# Some classes only exist in newer botocore versions; absent ones are skipped.
+_CREDENTIAL_ERROR_NAMES: tuple[str, ...] = (
+    "NoCredentialsError",
+    "PartialCredentialsError",
+    "CredentialRetrievalError",
+    "UnauthorizedSSOTokenError",
+    "SSOTokenLoadError",
+    "TokenRetrievalError",
+)
+CREDENTIAL_ERRORS: tuple[type[BaseException], ...] = tuple(
+    cls
+    for cls in (getattr(botocore.exceptions, n, None) for n in _CREDENTIAL_ERROR_NAMES)
+    if isinstance(cls, type)
+)
+
+CREDENTIALS_MESSAGE = (
+    "AWS credentials are missing or expired. Configure them (environment "
+    "variables, ~/.aws/credentials, or run 'aws sso login') and run the scan again. "
+    "No report was written."
+)
 
 # Error codes that mean "this region cannot be scanned with these credentials".
 _ACCESS_DENIED_CODES: frozenset[str] = frozenset(
@@ -152,7 +177,7 @@ def scan_region(
         Any other error, including access denied or throttling on only some of
         the detectors, drops that one detector, is logged and is added to
         *failed*; the other detectors keep running and keep their findings.
-        Missing credentials propagate.
+        Missing, partial or expired credentials (CREDENTIAL_ERRORS) propagate.
     """
     findings: list[Finding] = []
     local_failed: list[dict[str, str]] = []
@@ -163,8 +188,8 @@ def scan_region(
         try:
             detector_findings = _call_detect(detector, session, region, redact)
             findings.extend(detector_findings)
-        except NoCredentialsError:
-            # Fatal: credentials completely missing; propagate as fatal
+        except CREDENTIAL_ERRORS:
+            # Fatal: credentials missing, incomplete or expired; propagate
             raise
         except ClientError as exc:
             code = exc.response.get("Error", {}).get("Code", "")
@@ -251,6 +276,7 @@ def scan_all(
     """
     findings: list[Finding] = []
     scanned_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    new_redaction_key()  # fresh random redaction key for this scan
     regions_scanned: list[str] = []
     regions_skipped: list[dict[str, str]] = []
     detectors_failed: list[dict[str, str]] = []
@@ -280,14 +306,10 @@ def scan_all(
                     regions_skipped.append(skipped)
                 else:
                     regions_scanned.append(region)
-            except NoCredentialsError:
-                # Fatal error – credentials completely missing
-                # This should be handled at a higher level, but we can record it
-                regions_skipped.append({
-                    "region": "unknown",
-                    "reason": "No AWS credentials found. Configure via environment variables or ~/.aws/credentials.",
-                })
-                # Re-raise to signal the fatal error
+            except CREDENTIAL_ERRORS:
+                # Fatal: credentials missing or expired. Stop the scan; the CLI
+                # reports it and writes no report. Drop work not yet started.
+                executor.shutdown(wait=False, cancel_futures=True)
                 raise
 
     return ScanResult(

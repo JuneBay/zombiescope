@@ -70,14 +70,17 @@ class ElasticIpDetector(BaseDetector):
             domain: str = addr.get("Domain", "vpc")
 
             monthly = self.monthly_cost(region)
+            allocation_display = resolve_display_id(alloc_id, "eipalloc", redact)
+            # With redaction on, the public IP is left out of the evidence
+            # (even hashed, an IPv4 address can be brute-forced).
             evidence = self.build_evidence(
                 region,
-                resolve_display_id(alloc_id, "eipalloc", redact),
-                resolve_display_id(public_ip, "ip", redact),
+                allocation_display,
+                None if redact else public_ip,
                 domain,
             )
 
-            display_id = resolve_display_id(alloc_id, "eipalloc", redact)
+            display_id = allocation_display
 
             findings.append(
                 Finding(
@@ -102,14 +105,23 @@ class ElasticIpDetector(BaseDetector):
 
     @staticmethod
     def build_evidence(
-        region: str, allocation_display: str, public_ip_display: str, domain: str
+        region: str,
+        allocation_display: str,
+        public_ip_display: str | None,
+        domain: str,
     ) -> list[str]:
-        """Evidence lines for an idle Elastic IP (also used by the demo)."""
+        """Evidence lines for an idle Elastic IP (also used by the demo).
+
+        Pass ``public_ip_display=None`` to leave the public IP out (redacted reports).
+        """
         rate, used_fallback = _get_hourly_rate(region)
         evidence = [
             "Elastic IP not associated with any resource",
             f"Allocation ID: {allocation_display}",
-            f"Public IP: {public_ip_display}",
+        ]
+        if public_ip_display is not None:
+            evidence.append(f"Public IP: {public_ip_display}")
+        evidence += [
             f"Domain: {domain}",
             f"Idle charge: ${rate:.4f}/hour",
         ]

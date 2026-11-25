@@ -1,20 +1,44 @@
 """
-Deterministic resource-ID sanitisation.
+Resource-ID sanitisation.
 
 make_display_id(raw_id, prefix) -> str
 
 Returns e.g. "vol-a1b2c3d4":
-  SHA-256(raw_id.encode()).hexdigest()[:8] prefixed with `prefix` and a hyphen.
+  HMAC-SHA256(key, raw_id)[:8 hex chars] prefixed with `prefix` and a hyphen.
 
-No salt is used so the same resource always maps to the same display_id across
-runs and reports, letting users correlate findings without exposing raw IDs.
+The key is random, created once per scan (``new_redaction_key``) and kept only
+in memory; it is never written to the report. IDs therefore stay consistent
+inside one report, but cannot be recovered by hashing candidate values
+(for example every IPv4 address), and differ between reports.
 """
 
 import hashlib
+import hmac
+import secrets
+import threading
+
+_key_lock = threading.Lock()
+_key: bytes | None = None
+
+
+def new_redaction_key() -> bytes:
+    """Create a fresh random key for the next scan and return it."""
+    global _key
+    with _key_lock:
+        _key = secrets.token_bytes(32)
+        return _key
+
+
+def _get_key() -> bytes:
+    global _key
+    with _key_lock:
+        if _key is None:
+            _key = secrets.token_bytes(32)
+        return _key
 
 
 def make_display_id(raw_id: str, prefix: str) -> str:
-    """Return a stable, opaque display identifier for a raw AWS resource ID.
+    """Return an opaque display identifier for a raw AWS resource ID.
 
     Args:
         raw_id:  The original AWS resource ID (e.g. "vol-0abc1234def56789a").
@@ -22,9 +46,9 @@ def make_display_id(raw_id: str, prefix: str) -> str:
 
     Returns:
         A string of the form ``<prefix>-<8 hex chars>``,
-        e.g. ``"vol-a1b2c3d4"``.
+        e.g. ``"vol-a1b2c3d4"``. Stable within one scan, different between scans.
     """
-    digest = hashlib.sha256(raw_id.encode()).hexdigest()[:8]
+    digest = hmac.new(_get_key(), raw_id.encode(), hashlib.sha256).hexdigest()[:8]
     return f"{prefix}-{digest}"
 
 
@@ -45,4 +69,3 @@ def with_redaction_notice(plan: str, redact: bool) -> str:
 def resolve_display_id(raw_id: str, prefix: str, redact: bool = True) -> str:
     """Return the hashed display id when *redact* is true, else the raw id."""
     return make_display_id(raw_id, prefix) if redact else raw_id
-

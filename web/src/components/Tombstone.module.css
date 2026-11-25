@@ -15,8 +15,12 @@
   border-radius: 50% 50% 20% 20%;
   background: linear-gradient(135deg, #4f4f4f 0%, #3c3c3c 100%);
   border: 2px solid #8a8a8a;
-  color: #fff;
   cursor: pointer;
+  color: #fff;
+  font-family: inherit;
+  text-align: center;
+  appearance: none;
+  margin: 0;
   transition: all 0.3s ease;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
   padding: 1rem;
@@ -48,7 +52,7 @@
   box-shadow: 0 6px 12px rgba(255, 215, 0, 0.3);
 }
 
-.tombstone:focus {
+.stone:focus-visible {
   outline: 2px solid #ffd700;
   outline-offset: 2px;
 }

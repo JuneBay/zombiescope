@@ -78,6 +78,8 @@ def test_wheel_contains_data_and_installed_cli_imports(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=300,
     )
     if build.returncode != 0:
@@ -101,6 +103,8 @@ def test_wheel_contains_data_and_installed_cli_imports(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=300,
     )
     assert install.returncode == 0, install.stdout + install.stderr
@@ -120,6 +124,8 @@ def test_wheel_contains_data_and_installed_cli_imports(tmp_path: Path) -> None:
         [sys.executable, "-c", code],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         cwd=str(tmp_path),
         env=env,
         timeout=120,

@@ -28,17 +28,19 @@ For development (tests, mypy): `pip install -e "scanner[dev]"`.
 
 Credentials come from the default boto3 credential chain (environment variables, `~/.aws/credentials`, and so on).
 
-With the default `--redact`, resource IDs in the report are hashes, so AWS rejects them: every cleanup script starts with `# REVIEW BEFORE RUNNING` followed by the line `# IDs are redacted; replace them with the real IDs before running.`, and you must also swap in the real IDs in the tag commands the viewer shows. Use `--no-redact` if you want reports with the real IDs.
+With the default `--redact`, resource IDs in the report are hashes, so AWS rejects them: every cleanup script starts with `# REVIEW BEFORE RUNNING` followed by the line `# IDs are redacted; replace them with the real IDs before running.`, and you must also swap in the real IDs in the tag commands the viewer shows. Use `--no-redact` if you want reports with the real IDs. The hashes are HMAC-SHA256 values with a random key made for each scan and never saved, so the same ID matches inside one report but cannot be reversed, and differs between reports. With redaction on, an Elastic IP finding shows only its allocation ID, not the public IP.
+
+`--no-redact` prints a warning to stderr, and the viewer shows a notice for such reports.
 
 Warning: a report written with `--no-redact` holds raw resource IDs and full ARNs, which include your AWS account number. Do not share or publish such a report. Only the default redacted report is free of account IDs and ARNs.
 
 ### What is checked
 
-- Unattached EBS volumes (state `available`).
+- Unattached EBS volumes (state `available`) created at least 14 days ago.
 - Elastic IPs that are not associated with anything.
-- Stopped EC2 instances that still have EBS volumes.
-- Orphan snapshots: owned by you, older than 90 days, source volume gone, not used by an AMI.
-- Load balancers with no target in use: ALB and NLB (elbv2) and Classic. A Lambda target whose health check is disabled counts as in use. An ALB with no target group is not reported if a listener or rule redirects or returns a fixed response. Load balancers still `provisioning` are skipped. Gateway load balancers are not checked, because the price table has no rate for them.
+- Stopped EC2 instances that still have EBS volumes. Instances stopped less than 14 days ago (when the stop time is known) and instances in an Auto Scaling group (tag `aws:autoscaling:groupName`) are skipped.
+- Orphan snapshots: owned by you, older than 90 days, source volume gone, not used by an AMI (disabled AMIs count). Snapshots made by the cleanup plans (tag `zombiescope:backup`, description "ZombieScope pre-delete backup") are skipped.
+- Load balancers with no target in use: ALB and NLB (elbv2) and Classic. An ALB or NLB is reported only when it has no registered target, or every registered target is `draining` or `unused`. Targets that are `unhealthy` or `initial` count as in use, because a load balancer whose targets are all unhealthy fails open and still routes to them. A Lambda target whose health check is disabled counts as in use. An ALB with no target group is not reported if a listener or rule redirects or returns a fixed response. Load balancers still `provisioning` are skipped. Gateway load balancers are not checked, because the price table has no rate for them. Classic load balancers are reported when no registered instance is `InService`.
 - NAT gateways in state `available` with under 1 MiB sent in the last 14 days. NAT gateways created less than 14 days ago are skipped. Deleting a NAT gateway does not release its Elastic IP; the cleanup script has a commented step for that.
 
 ### How costs are estimated
@@ -63,6 +65,10 @@ The scanner makes only read-only calls. The IAM actions it needs are:
 ### Regions skipped and checks failed
 
 If one check (for example NAT gateways) is denied or fails in a region, the scanner records it in `meta.detectors_failed`, keeps running the other checks and keeps their findings. The viewer then says zombies of that type may be missing for that region. A region is listed under "Regions skipped (not scanned)" only when it cannot be read at all: authentication failure, region opt-in required, an unreachable endpoint, or every check denied or throttled. A skipped region contributes no findings. If every region is skipped, the summary says nothing was scanned; the exit code is still 0.
+
+Missing, incomplete or expired AWS credentials (including an expired SSO login) are different: they stop the whole scan. The scanner prints that the credentials are missing or expired, writes no report, and exits with code 1.
+
+Every cleanup script that takes a snapshot tags it `zombiescope:backup=true` (the orphan snapshot check skips it) and prints its ID. The AWS CLI waiter gives up after about 10 minutes, so the script repeats it up to 6 times (about 1 hour) and stops without deleting anything if the snapshot is still not complete. On a rerun, reuse the snapshot ID printed by step 1 instead of creating another snapshot.
 
 The stopped-instance cleanup script snapshots every attached volume first. For volumes marked `DeleteOnTermination=false`, which AWS keeps after `terminate-instances`, the script waits for the instance to terminate and then deletes them.
 

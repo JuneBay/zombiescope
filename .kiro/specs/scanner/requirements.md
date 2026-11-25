@@ -65,6 +65,7 @@
 
 - WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeVolumes` with filter `status=available` to find volumes in the `available` state.
 - WHEN a volume tagged `zombiescope:ignore=true` is found THEN THE SYSTEM SHALL skip it.
+- WHEN a volume was created less than 14 days ago (constant `MIN_VOLUME_AGE_DAYS`) THEN THE SYSTEM SHALL skip it.
 - WHEN an unattached volume is found THEN THE SYSTEM SHALL record evidence including: volume state (`available`), volume type, size in GiB, and the number of days since `CreateTime`.
 - WHEN calculating age THEN THE SYSTEM SHALL use `CreateTime` from the volume as the "death date".
 
@@ -75,7 +76,7 @@
 **US-05** As a user I want to find Elastic IP addresses not associated with any resource, so that I can stop the per-hour idle charge.
 
 - WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeAddresses` and filter for addresses where `AssociationId` is absent.
-- WHEN an unassociated EIP is found THEN THE SYSTEM SHALL record evidence including: allocation ID, public IP (redacted if `--redact`), and domain (`vpc` or `standard`).
+- WHEN an unassociated EIP is found THEN THE SYSTEM SHALL record evidence including: allocation ID and domain (`vpc` or `standard`). With `--redact` the public IP is not put in the evidence at all (even hashed it could be brute-forced); with `--no-redact` it is shown.
 - WHEN the EIP has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
 
 ---
@@ -88,6 +89,8 @@
 - WHEN a stopped instance is found THEN THE SYSTEM SHALL enumerate its attached EBS volumes via the `BlockDeviceMappings` field and sum their total GiB.
 - WHEN the total attached storage is greater than 0 GiB THEN THE SYSTEM SHALL create a finding with evidence including: instance state (`stopped`), number of attached volumes, total storage GiB, and days since the instance was last stopped (`StateTransitionReason` or `StateReason`).
 - WHEN the instance has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
+- WHEN the instance has the tag key `aws:autoscaling:groupName` (it belongs to an Auto Scaling group) THEN THE SYSTEM SHALL skip it.
+- WHEN the stop time is known and the instance was stopped less than 14 days ago (constant `MIN_STOPPED_DAYS`) THEN THE SYSTEM SHALL skip it. WHEN the stop time is unknown THE SYSTEM SHALL keep the finding and keep the "since launch" age wording.
 
 ---
 
@@ -97,8 +100,9 @@
 
 - WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeSnapshots` with filter `owner-id=self` to restrict to account-owned snapshots.
 - WHEN evaluating a snapshot THEN THE SYSTEM SHALL call `ec2.DescribeVolumes` to check whether the `VolumeId` in the snapshot still exists.
-- WHEN evaluating a snapshot THEN THE SYSTEM SHALL call `ec2.DescribeImages` with filter `block-device-mapping.snapshot-id=<snapshot-id>` to check for AMI references.
+- WHEN evaluating a snapshot THEN THE SYSTEM SHALL call `ec2.DescribeImages` with `Owners=["self"]` and `IncludeDisabled=true` (by default disabled AMIs are left out) and treat a snapshot referenced by any of those AMIs as in use.
 - WHEN a snapshot is older than 90 days AND its source volume does not exist AND it is not referenced by any AMI THEN THE SYSTEM SHALL create a finding with evidence including: snapshot age in days, size in GiB, and source volume ID (redacted).
+- WHEN the snapshot has the tag `zombiescope:backup` or its description starts with "ZombieScope pre-delete backup" (made by the cleanup plans) THEN THE SYSTEM SHALL skip it.
 - WHEN the snapshot has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
 
 ---
@@ -108,12 +112,12 @@
 **US-08** As a user I want to find load balancers that have no registered or healthy targets, so that I can recover the per-hour LB charge.
 
 - WHEN scanning a region THEN THE SYSTEM SHALL call `elbv2.DescribeLoadBalancers` to list ALBs and NLBs, and `elb.DescribeLoadBalancers` to list CLBs.
-- FOR EACH ALB or NLB THEN THE SYSTEM SHALL call `elbv2.DescribeTargetGroups` and then `elbv2.DescribeTargetHealth` for each target group; if all target groups have zero healthy targets THE SYSTEM SHALL create a finding.
-- A target in state `unavailable` with reason `Target.HealthCheckDisabled` (the default for Lambda target groups) SHALL count as in use, like a `healthy` one.
+- FOR EACH ALB or NLB THEN THE SYSTEM SHALL call `elbv2.DescribeTargetGroups` and then `elbv2.DescribeTargetHealth` for each target group. THE SYSTEM SHALL create a finding only when no target is registered in any target group, or every registered target is in state `unused` or `draining`. A registered target in any other state (`healthy`, `unhealthy`, `initial`, `unavailable`) means the load balancer is in use, because AWS fails open and routes to all targets when every target is unhealthy (ALB: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html, NLB: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html).
+- A target in state `unavailable` with reason `Target.HealthCheckDisabled` (the default for Lambda target groups) SHALL count as in use.
 - WHEN an ALB has no target groups THEN THE SYSTEM SHALL call `elbv2.DescribeListeners` and `elbv2.DescribeRules`; if any listener default action or rule action is `redirect` or `fixed-response`, THE SYSTEM SHALL NOT create a finding. If these calls fail, the detector fails (recorded in `meta.detectors_failed`) and no finding is created.
 - THE SYSTEM SHALL skip load balancers in state `provisioning` and Gateway load balancers (the price table has no Gateway Load Balancer rate).
 - FOR EACH CLB THEN THE SYSTEM SHALL call `elb.DescribeInstanceHealth`; if no instances are `InService` THE SYSTEM SHALL create a finding.
-- WHEN a load balancer finding is created THEN THE SYSTEM SHALL record evidence including: LB type (ALB/NLB/CLB), number of target groups (ALB/NLB) or registered instances (CLB), and healthy target count.
+- WHEN a load balancer finding is created THEN THE SYSTEM SHALL record evidence including: LB type (ALB/NLB/CLB), number of target groups (ALB/NLB) or registered instances (CLB), and the registered target count with their states (for example "Registered targets: 2 (draining 2)").
 - WHEN the load balancer has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
 
 ---

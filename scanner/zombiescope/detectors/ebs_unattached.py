@@ -1,14 +1,15 @@
 """
 Detector: Unattached EBS Volumes (ebs_unattached)
 
-Finds EBS volumes in `available` state (not attached to any instance).
+Finds EBS volumes in `available` state (not attached to any instance) that
+were created at least 14 days ago.
 Volumes tagged `zombiescope:ignore=true` are skipped.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +53,64 @@ def type_rate_missing_note(region: str, volume_type: str) -> str | None:
 
 
 PROVISIONED_PERF_NOTE = "Note: provisioned IOPS/throughput charges are not included"
+
+# Volumes created less than this many days ago are not reported.
+MIN_VOLUME_AGE_DAYS = 14
+
+# Snapshots made by the cleanup plans carry this description and tag, so the
+# orphan snapshot detector can recognise and skip them later.
+BACKUP_DESCRIPTION = "ZombieScope pre-delete backup"
+BACKUP_TAG_KEY = "zombiescope:backup"
+BACKUP_TAG_SPEC = (
+    "'ResourceType=snapshot,Tags=[{Key=" + BACKUP_TAG_KEY + ",Value=true}]'"
+)
+
+# The AWS CLI snapshot-completed waiter polls 40 times every 15 s (10 minutes).
+SNAPSHOT_WAIT_ATTEMPTS = 6
+
+
+def snapshot_create_block(var: str, volume_id: str, region: str) -> str:
+    """Shell lines that create a tagged backup snapshot and print its ID."""
+    return (
+        f"{var}=$(aws ec2 create-snapshot \\\n"
+        f"  --volume-id {volume_id} \\\n"
+        f"  --description \"{BACKUP_DESCRIPTION}\" \\\n"
+        f"  --tag-specifications {BACKUP_TAG_SPEC} \\\n"
+        f"  --region {region} \\\n"
+        f"  --no-cli-pager \\\n"
+        f"  --query SnapshotId --output text)\n"
+        f"echo \"Snapshot ID: ${var}\"\n"
+    )
+
+
+def snapshot_wait_block(var: str, region: str) -> str:
+    """Shell lines that wait for a snapshot, repeating the 10 minute waiter.
+
+    If the snapshot is still not complete after all attempts the script stops
+    before any delete or terminate command runs.
+    """
+    attempts = " ".join(str(n) for n in range(1, SNAPSHOT_WAIT_ATTEMPTS + 1))
+    return (
+        f"# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n"
+        f"# up to {SNAPSHOT_WAIT_ATTEMPTS} times (about 1 hour). If the script stops here, nothing\n"
+        f"# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n"
+        f"# creating a new snapshot: wait for that snapshot to be completed, then run\n"
+        f"# the delete steps by hand.\n"
+        f"{var}_DONE=0\n"
+        f"for attempt in {attempts}; do\n"
+        f"  if aws ec2 wait snapshot-completed \\\n"
+        f"    --snapshot-ids \"${var}\" \\\n"
+        f"    --region {region} \\\n"
+        f"    --no-cli-pager; then\n"
+        f"    {var}_DONE=1\n"
+        f"    break\n"
+        f"  fi\n"
+        f"done\n"
+        f"if [ \"${{{var}_DONE}}\" -ne 1 ]; then\n"
+        f"  echo \"Snapshot ${var} is not complete. Nothing was deleted.\" >&2\n"
+        f"  exit 1\n"
+        f"fi\n"
+    )
 
 
 def provisioned_perf_note(
@@ -105,6 +164,9 @@ class EbsUnattachedDetector(BaseDetector):
                 create_time: datetime = vol["CreateTime"]
                 if create_time.tzinfo is None:
                     create_time = create_time.replace(tzinfo=timezone.utc)
+
+                if now - create_time < timedelta(days=MIN_VOLUME_AGE_DAYS):
+                    continue  # Too new to judge.
 
                 age_days = max(0, (now - create_time).days)
                 monthly = self.monthly_cost(size_gib, vol_type, region)
@@ -199,29 +261,21 @@ class EbsUnattachedDetector(BaseDetector):
         volume_type: str = "gp3",
         **kwargs: Any,
     ) -> str:
-        return f"""\
-# REVIEW BEFORE RUNNING
-set -euo pipefail
-# Zombie: Unattached EBS Volume (Tombstone)
-# Estimated monthly savings: ${cost:.2f}
-
-# Step 1 - create a final snapshot before deleting (data safety)
-SNAPSHOT_ID=$(aws ec2 create-snapshot \\
-  --volume-id {display_id} \\
-  --description "ZombieScope pre-delete backup" \\
-  --region {region} \\
-  --no-cli-pager \\
-  --query SnapshotId --output text)
-
-# Step 2 - wait until the snapshot is complete
-aws ec2 wait snapshot-completed \\
-  --snapshot-ids "$SNAPSHOT_ID" \\
-  --region {region} \\
-  --no-cli-pager
-
-# Step 3 - delete the volume
-aws ec2 delete-volume \\
-  --volume-id {display_id} \\
-  --region {region} \\
-  --no-cli-pager
-"""
+        return (
+            f"# REVIEW BEFORE RUNNING\n"
+            f"set -euo pipefail\n"
+            f"# Zombie: Unattached EBS Volume (Tombstone)\n"
+            f"# Estimated monthly savings: ${cost:.2f}\n"
+            f"\n"
+            f"# Step 1 - create a final snapshot before deleting (data safety)\n"
+            f"{snapshot_create_block('SNAPSHOT_ID', display_id, region)}"
+            f"\n"
+            f"# Step 2 - wait until the snapshot is complete\n"
+            f"{snapshot_wait_block('SNAPSHOT_ID', region)}"
+            f"\n"
+            f"# Step 3 - delete the volume\n"
+            f"aws ec2 delete-volume \\\n"
+            f"  --volume-id {display_id} \\\n"
+            f"  --region {region} \\\n"
+            f"  --no-cli-pager\n"
+        )

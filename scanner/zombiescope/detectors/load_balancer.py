@@ -1,8 +1,9 @@
 """
-Detector: Load Balancers with No Healthy Targets (load_balancer)
+Detector: Load Balancers with No Registered Targets (load_balancer)
 
-Finds ALBs, NLBs (via elbv2) and CLBs (via elb) that have no healthy targets
-or no registered instances.
+Finds ALBs and NLBs (via elbv2) with no registered target, or only draining or
+unused targets, and CLBs (via elb) with no healthy instance. A load balancer
+whose targets are all unhealthy is NOT idle: AWS fails open and routes to them.
 
 Load balancers tagged `zombiescope:ignore=true` are skipped.
 """
@@ -48,17 +49,39 @@ def _get_lb_rate(lb_type: str, region: str) -> tuple[float, bool]:
 _STATIC_ACTION_TYPES = ("redirect", "fixed-response")
 
 
+# Load balancers fail open: when every registered target is unhealthy, AWS
+# routes requests to all of them anyway. So unhealthy/initial targets mean the
+# load balancer is still in use. Only "unused" and "draining" targets (and no
+# targets at all) count as idle.
+#   ALB: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html
+#        "If a target group contains only unhealthy registered targets, the
+#        load balancer routes requests to all those targets, regardless of
+#        their health status."
+#   NLB: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html
+#        "If all targets fail health checks at the same time in all enabled
+#        Availability Zones, the load balancer fails open."
+_IDLE_TARGET_STATES = ("unused", "draining")
+
+
 def _target_in_use(health: dict[str, Any]) -> bool:
     """True if a registered target counts as in use.
 
-    Besides "healthy", a target whose health check is disabled reports State
-    "unavailable" with Reason "Target.HealthCheckDisabled". That is the default
-    for Lambda target groups, so it must not count as idle.
+    Every state except "unused" and "draining" counts: "healthy", "unhealthy",
+    "initial" (fail-open, see above) and "unavailable" (which includes the
+    Lambda default Reason "Target.HealthCheckDisabled").
     """
-    state = health.get("State")
-    if state == "healthy":
-        return True
-    return state == "unavailable" and health.get("Reason") == "Target.HealthCheckDisabled"
+    return health.get("State") not in _IDLE_TARGET_STATES
+
+
+def _format_target_states(states: list[str]) -> str:
+    """'Registered targets: N' plus a per-state breakdown, e.g. '2 (draining 2)'."""
+    if not states:
+        return "0"
+    counts: dict[str, int] = {}
+    for s in states:
+        counts[s] = counts.get(s, 0) + 1
+    breakdown = ", ".join(f"{k} {counts[k]}" for k in sorted(counts))
+    return f"{len(states)} ({breakdown})"
 
 
 class LoadBalancerDetector(BaseDetector):
@@ -121,16 +144,19 @@ class LoadBalancerDetector(BaseDetector):
 
                 # Count healthy targets across all target groups. A failed
                 # health lookup raises instead of counting as "0 healthy".
-                total_healthy = 0
+                total_in_use = 0
+                target_states: list[str] = []
                 for tg in target_groups:
                     tg_arn = tg["TargetGroupArn"]
                     health_resp = aws_call(elbv2.describe_target_health, TargetGroupArn=tg_arn)
                     for desc in health_resp.get("TargetHealthDescriptions", []):
-                        if _target_in_use(desc.get("TargetHealth", {})):
-                            total_healthy += 1
+                        th = desc.get("TargetHealth", {})
+                        target_states.append(str(th.get("State", "unknown")))
+                        if _target_in_use(th):
+                            total_in_use += 1
 
-                if total_healthy > 0:
-                    continue  # Has healthy targets; not a zombie.
+                if total_in_use > 0:
+                    continue  # Has registered targets in use; not a zombie.
 
                 # An ALB with no target groups may still answer requests with
                 # redirect or fixed-response actions. Failures here propagate.
@@ -145,7 +171,11 @@ class LoadBalancerDetector(BaseDetector):
                 display_id = resolve_display_id(lb_arn, lb_type, redact)
 
                 evidence = self.build_elbv2_evidence(
-                    region, lb_type, num_tgs, lb.get("State", {}).get("Code", "unknown")
+                    region,
+                    lb_type,
+                    num_tgs,
+                    lb.get("State", {}).get("Code", "unknown"),
+                    target_states,
                 )
 
                 findings.append(
@@ -286,13 +316,17 @@ class LoadBalancerDetector(BaseDetector):
 
     @staticmethod
     def build_elbv2_evidence(
-        region: str, lb_type: str, num_tgs: int, state: str
+        region: str,
+        lb_type: str,
+        num_tgs: int,
+        state: str,
+        target_states: list[str] | None = None,
     ) -> list[str]:
         """Evidence lines for an idle ALB/NLB (also used by the demo)."""
         return [
             f"Load balancer type: {lb_type.upper()}",
             f"Target groups: {num_tgs}",
-            "Healthy targets: 0",
+            f"Registered targets: {_format_target_states(target_states or [])}",
             f"Load balancer state: {state}",
             *LoadBalancerDetector._fallback_note(lb_type, region),
         ]
@@ -349,10 +383,12 @@ class LoadBalancerDetector(BaseDetector):
         return (
             f"# REVIEW BEFORE RUNNING\n"
             f"set -euo pipefail\n"
-            f"# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n"
+            f"# Zombie: Load Balancer with No Registered Targets (Tombstone)\n"
             f"# Estimated monthly savings: ${cost:.2f}\n"
-            f"# No data-loss risk: load balancers hold no data.\n"
+            f"# No data-loss risk: load balancers hold no data. It has no\n"
+            f"# registered targets (or only draining/unused ones), but DNS names,\n"
+            f"# listeners and rules are lost when it is deleted.\n"
             f"\n"
-            f"# Delete the empty load balancer\n"
+            f"# Delete the idle load balancer\n"
             f"{cmd}\n"
         )

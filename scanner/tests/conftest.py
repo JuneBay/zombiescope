@@ -21,3 +21,18 @@ def _nat_gateways_are_old_enough(monkeypatch: pytest.MonkeyPatch) -> None:
         "_now_utc",
         lambda: datetime.now(timezone.utc) + timedelta(days=30),
     )
+
+
+
+@pytest.fixture(autouse=True)
+def _no_age_floor_for_fresh_moto_resources(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let volumes and stopped instances that moto creates "now" be reported.
+
+    The unattached-volume and stopped-instance detectors skip resources younger
+    than 14 days (review 8, item 2). Tests of that rule set the constants back
+    themselves (see test_review8.py).
+    """
+    from zombiescope.detectors import ebs_unattached, stopped_instance
+
+    monkeypatch.setattr(ebs_unattached, "MIN_VOLUME_AGE_DAYS", 0)
+    monkeypatch.setattr(stopped_instance, "MIN_STOPPED_DAYS", 0)

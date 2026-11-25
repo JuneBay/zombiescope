@@ -8,14 +8,14 @@ interface CoronerPanelProps {
   finding: Finding;
   onClose: () => void;
   onResurrect: (displayId: string) => void;
-  onResurrectKey?: string;
+  closeKey?: string;
 }
 
 export function CoronerPanel({
   finding,
   onClose,
   onResurrect,
-  onResurrectKey = 'Escape',
+  closeKey = 'Escape',
 }: CoronerPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -30,7 +30,7 @@ export function CoronerPanel({
 
     // Handle keyboard events
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === onResurrectKey) {
+      if (e.key === closeKey) {
         e.preventDefault();
         onClose();
       }
@@ -70,7 +70,7 @@ export function CoronerPanel({
         previousActiveElement.current.focus();
       }
     };
-  }, [onClose, onResurrectKey]);
+  }, [onClose, closeKey]);
 
   const epitaph = formatEpitaph(finding);
   const hasCoroner = finding.coroner !== null;

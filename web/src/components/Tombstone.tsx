@@ -18,14 +18,6 @@ export function Tombstone({ finding, onOpen, onResurrect }: TombstoneProps) {
   const ageKnown = hasKnownAge(finding);
   const mossLevel = ageKnown ? scaleAgeToMoss(finding.age_days) : null;
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onOpen();
-    }
-  };
-
   const getSizeClass = (): string => {
     switch (stoneSize) {
       case StoneSize.Pebble:
@@ -62,29 +54,28 @@ export function Tombstone({ finding, onOpen, onResurrect }: TombstoneProps) {
   return (
     <div
       className={`${styles.tombstone} ${getSizeClass()} ${getMossClass()}`}
-      data-moss={mossLevel === null ? 'unknown' : MossLevel[mossLevel].toLowerCase()}
-      tabIndex={0}
-      role="button"
-      onClick={onOpen}
-      onKeyDown={handleKeyDown}
-      aria-label={`Tombstone for ${epitaph.resourceType} ${epitaph.displayId}`}
     >
-      <div className={styles.stone}>
-        <div className={styles.epitaph}>
-          <div className={styles.resourceType}>{epitaph.resourceType}</div>
-          <div className={styles.displayId}>{epitaph.displayId}</div>
-          <div className={styles.region}>{epitaph.region}</div>
-          <div className={styles.cost}>{epitaph.monthlyCost}</div>
-        </div>
-      </div>
+      {/* The open action is its own button; the resurrect button is a sibling,
+          so no button sits inside another interactive element. */}
+      <button
+        type="button"
+        className={styles.stone}
+        data-moss={mossLevel === null ? 'unknown' : MossLevel[mossLevel].toLowerCase()}
+        onClick={onOpen}
+        aria-label={`Tombstone for ${epitaph.resourceType} ${epitaph.displayId}`}
+      >
+        <span className={styles.epitaph}>
+          <span className={styles.resourceType}>{epitaph.resourceType}</span>
+          <span className={styles.displayId}>{epitaph.displayId}</span>
+          <span className={styles.region}>{epitaph.region}</span>
+          <span className={styles.cost}>{epitaph.monthlyCost}</span>
+        </span>
+      </button>
 
       <div className={styles.resurrectContainer}>
         <button
           className={styles.resurrectBtn}
-          onClick={(e) => {
-            e.stopPropagation();
-            onResurrect();
-          }}
+          onClick={onResurrect}
           aria-label={`Resurrect (mark intentionally alive) ${epitaph.displayId}`}
           title="Mark as intentionally alive"
         >

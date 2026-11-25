@@ -73,7 +73,10 @@ class RuleBasedCoroner:
                 "DeleteOnTermination=true. Volumes marked DeleteOnTermination=false are "
                 "kept by AWS and keep costing money, so the plan deletes them after "
                 "their snapshot is complete. The plan snapshots every attached volume "
-                "first, so no data is lost, but you cannot restart the instance afterward."
+                "first, so no data is lost, but you cannot restart the instance afterward. "
+                "The plan does not keep the instance's configuration (AMI, launch "
+                "settings, instance type, network and IAM settings); only the volume "
+                "snapshots are kept."
             ),
             "check_first": [
                 "Verify this instance is no longer part of your active infrastructure.",
@@ -100,7 +103,8 @@ class RuleBasedCoroner:
         },
         "load_balancer": {
             "cause_of_death": (
-                "This load balancer has no healthy targets and has likely been unused for "
+                "This load balancer has no registered targets, or only draining or unused "
+                "ones, and has likely been unused for "
                 "{age_days} days. AWS charges for the load balancer itself every hour, "
                 "regardless of traffic or targets."
             ),
@@ -112,7 +116,8 @@ class RuleBasedCoroner:
             "check_first": [
                 "Verify no auto-scaling group or external service is attached.",
                 "Check if any DNS records point to this load balancer.",
-                "Confirm the target groups have been intentionally emptied.",
+                "Confirm the target groups have no registered targets on purpose, "
+                "or only draining ones.",
             ],
         },
         "nat_gateway": {
@@ -144,7 +149,8 @@ class RuleBasedCoroner:
             "including idle ones. AWS does not report how long it has been idle."
         ),
         "load_balancer": (
-            "This load balancer has no healthy targets, so it is not serving traffic. "
+            "This load balancer has no registered targets, or only draining or unused "
+            "ones, so it is not serving traffic. "
             "AWS charges for the load balancer itself every hour, regardless of traffic "
             "or targets. AWS does not report how long it has been without targets."
         ),

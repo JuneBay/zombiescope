@@ -1,4 +1,4 @@
-import { useReducer, useEffect } from "react";
+import { useReducer, useEffect, useState } from "react";
 import { appReducer, initialAppState, type AppState } from "./state/appReducer";
 import { parseReport } from "./lib/parser";
 import { deserialiseStore, serialiseStore } from "./lib/resurrect";
@@ -25,6 +25,7 @@ function initAppState(): AppState {
 
 export default function App() {
   const [appState, dispatch] = useReducer(appReducer, undefined, initAppState);
+  const [isDemo, setIsDemo] = useState(false);
 
   // Persist resurrected findings to localStorage on every change
   useEffect(() => {
@@ -55,6 +56,7 @@ export default function App() {
       const result = parseReport(text);
       
       if (result.ok) {
+        setIsDemo(true);
         dispatch({ type: "SET_REPORT", report: result.report });
       } else {
         dispatch({ type: "SET_PARSE_ERROR", error: result.error.message });
@@ -70,6 +72,7 @@ export default function App() {
       const result = parseReport(text);
 
       if (result.ok) {
+        setIsDemo(false);
         dispatch({ type: "SET_REPORT", report: result.report });
       } else {
         dispatch({ type: "SET_PARSE_ERROR", error: result.error.message });
@@ -91,7 +94,7 @@ export default function App() {
 
       {appState.phase === "graveyard" && appState.report && (
         <>
-          <ReportNotices meta={appState.report.meta} />
+          <ReportNotices meta={appState.report.meta} isDemo={isDemo} />
           <GraveyardScene
             findings={appState.report.findings}
             filters={appState.filters}

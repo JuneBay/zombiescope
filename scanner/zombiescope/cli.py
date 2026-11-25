@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import boto3
-from botocore.exceptions import NoCredentialsError
 
 from zombiescope.detectors.ebs_unattached import EbsUnattachedDetector
 from zombiescope.detectors.elastic_ip import ElasticIpDetector
@@ -15,7 +14,7 @@ from zombiescope.detectors.stopped_instance import StoppedInstanceDetector
 from zombiescope.detectors.orphan_snapshot import OrphanSnapshotDetector
 from zombiescope.detectors.load_balancer import LoadBalancerDetector
 from zombiescope.detectors.nat_gateway import NatGatewayDetector
-from zombiescope.scan import scan_all
+from zombiescope.scan import CREDENTIAL_ERRORS, CREDENTIALS_MESSAGE, scan_all
 from zombiescope.retry import aws_call
 from zombiescope.report import ReportBuilder
 from zombiescope.coroner.rule_based import RuleBasedCoroner
@@ -36,6 +35,11 @@ DETECTORS = [
     LoadBalancerDetector(),
     NatGatewayDetector(),
 ]
+
+NO_REDACT_WARNING = (
+    "Warning: --no-redact: the report contains real resource IDs and ARNs with "
+    "the account number; do not share it."
+)
 
 
 def _discover_regions() -> list[str]:
@@ -118,6 +122,8 @@ def main() -> None:
 def _run_scan(args: argparse.Namespace) -> None:
     """Orchestrate a scan run per the design spec (R01, R02, R14, R16, R19)."""
     try:
+        if not args.redact:
+            print(NO_REDACT_WARNING, file=sys.stderr)
         # Determine regions to scan
         if args.regions.lower() == "all":
             logger.info("Discovering enabled regions...")
@@ -197,11 +203,8 @@ def _run_scan(args: argparse.Namespace) -> None:
 
         sys.exit(0)
 
-    except NoCredentialsError:
-        print(
-            "No AWS credentials found. Configure via environment variables or ~/.aws/credentials.",
-            file=sys.stderr,
-        )
+    except CREDENTIAL_ERRORS:
+        print(CREDENTIALS_MESSAGE, file=sys.stderr)
         sys.exit(1)
     except Exception as exc:
         logger.error(f"Fatal error: {exc}")

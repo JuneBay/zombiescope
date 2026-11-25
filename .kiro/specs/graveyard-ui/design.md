@@ -21,7 +21,7 @@ Vitest + fast-check.
 | Property-based tests | [fast-check](https://fast-check.dev/) | Required by tech rules (Vitest + fast-check) |
 | Resurrect persistence | `localStorage` | Simple, browser-native, no server needed |
 | Sound effects | Web Audio API | Required by product rules (no pre-recorded audio) |
-| Routing | Hash-based (`/#/graveyard`) | No server needed; works on GitHub Pages sub-paths and any static host |
+| Routing | None (one page) | The app has a single page; `App` switches between the landing screen and the graveyard with state, so any static host works |
 | Styling | CSS Modules + CSS custom properties | Keeps theming variables in one place |
 
 ---
@@ -32,8 +32,8 @@ Vitest + fast-check.
 
 ```
 App
-├── LandingScreen          (route: /#/)
-└── GraveyardScene         (route: /#/graveyard)
+├── LandingScreen          (shown until a report is loaded)
+└── GraveyardScene         (shown after a report is loaded)
     ├── SceneControls
     │   ├── FilterBar
     │   ├── SortControl
@@ -139,14 +139,7 @@ type ResurrectStore = ReadonlySet<string>;
 
 ### Routing
 
-Hash-based routing is handled by a small custom hook (`useHashRoute`) — no React Router dependency.
-
-| Hash | Rendered component |
-|---|---|
-| `/#/` or empty | `LandingScreen` |
-| `/#/graveyard` | `GraveyardScene` |
-
-Navigating back to `/#/` resets the report and filter state.
+The app has one page and no routing. `App` shows `LandingScreen` until a report is loaded and then `GraveyardScene`, based on `AppState.phase`. The earlier hash-routing hook (`useHashRoute`) was removed because nothing used it.
 
 ### Vite configuration
 
