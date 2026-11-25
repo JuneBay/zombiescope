@@ -7,6 +7,7 @@ import { GraveyardScene } from "./components/GraveyardScene";
 import { CoronerPanel } from "./components/CoronerPanel";
 import { SparedSection } from "./components/SparedSection";
 import { MotionToggle } from "./components/MotionToggle";
+import { playActivationTone } from "./components/SoundToggle";
 
 export default function App() {
   const [appState, dispatch] = useReducer(appReducer, initialAppState);
@@ -96,12 +97,17 @@ export default function App() {
             filters={appState.filters}
             sort={appState.sort}
             resurrected={appState.resurrected}
-            onTombstoneOpen={(finding) => dispatch({ type: "SET_PANEL_FINDING", finding })}
+            motionReduced={appState.motionReduced}
+            soundEnabled={appState.soundEnabled}
+            onTombstoneOpen={(finding) => {
+              playActivationTone(appState.soundEnabled);
+              dispatch({ type: "SET_PANEL_FINDING", finding });
+            }}
             onResurrect={(displayId) => dispatch({ type: "RESURRECT", displayId })}
             onUpdateFilters={(filters) => dispatch({ type: "UPDATE_FILTERS", filters })}
             onUpdateSort={(sort) => dispatch({ type: "UPDATE_SORT", sort })}
-            motionReduced={appState.motionReduced}
             onToggleMotion={(reduced) => dispatch({ type: "SET_MOTION_REDUCED", reduced })}
+            onToggleSound={(enabled) => dispatch({ type: "TOGGLE_SOUND", enabled })}
           />
 
           {appState.panelFinding && (

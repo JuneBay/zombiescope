@@ -106,6 +106,12 @@
   gap: 2rem;
 }
 
+.toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 /* Tombstone grid */
 .tombstoneGrid {
   position: relative;

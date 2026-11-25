@@ -187,7 +187,7 @@ drive every data transformation and are covered by fast-check property-based tes
     `prefers-reduced-motion` media query via a `useMediaQuery` hook.
     - Create `web/src/components/MotionToggle.tsx` and `web/src/hooks/useMediaQuery.ts`.
     - _Satisfies: REQ-GU-052_
-  - [ ] 11.3 Verify 375 px responsive layout: replace any fixed widths that cause horizontal scroll
+  - [x] 11.3 Verify 375 px responsive layout: replace any fixed widths that cause horizontal scroll
     with fluid units; test with Vitest snapshot at 375 px.
     - Modify relevant CSS modules as needed.
     - _Satisfies: REQ-GU-053_
@@ -197,12 +197,12 @@ drive every data transformation and are covered by fast-check property-based tes
     - _Satisfies: REQ-GU-051, REQ-GU-022_
 
 - [ ] 12. Sound toggle
-  - [ ] 12.1 Implement `SoundToggle` component: labelled toggle, off by default; lazily creates
+  - [x] 12.1 Implement `SoundToggle` component: labelled toggle, off by default; lazily creates
     `AudioContext`; plays short synthesised tones (Web Audio API only, no audio files) on
     tombstone hover/activate when enabled.
     - Create `web/src/components/SoundToggle.tsx`.
     - _Satisfies: REQ-GU-060_
-  - [ ]* 12.2 Write unit test for `SoundToggle`.
+  - [x] 12.2 Write unit test for `SoundToggle`.
     - Toggle starts disabled; enabling it sets `soundEnabled` to true.
     - File: `web/src/components/__tests__/SoundToggle.test.tsx`
     - _Satisfies: REQ-GU-060_

@@ -1,0 +1,35 @@
+.container {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkbox {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  accent-color: #ffd700;
+}
+
+.checkbox:focus {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.label {
+  font-size: 0.95rem;
+  color: #e0e0e0;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plainLabel {
+  font-size: 0.85rem;
+  color: #888;
+  font-weight: normal;
+}

@@ -4,6 +4,7 @@ import { CostBanner } from './CostBanner';
 import { FilterBar } from './FilterBar';
 import { SortControl } from './SortControl';
 import { MotionToggle } from './MotionToggle';
+import { SoundToggle } from './SoundToggle';
 import { applyFilters, sortFindings } from '../lib/filters';
 import { computeTotalCost } from '../lib/costs';
 import { FilterState, SortKey, ResurrectStore } from '../state/appReducer';
@@ -15,11 +16,13 @@ interface GraveyardSceneProps {
   sort: SortKey;
   resurrected: ResurrectStore;
   motionReduced: boolean;
+  soundEnabled: boolean;
   onTombstoneOpen: (finding: Finding) => void;
   onResurrect: (displayId: string) => void;
   onUpdateFilters: (filters: FilterState) => void;
   onUpdateSort: (sort: SortKey) => void;
   onToggleMotion: (reduced: boolean) => void;
+  onToggleSound: (enabled: boolean) => void;
 }
 
 export function GraveyardScene({
@@ -28,11 +31,13 @@ export function GraveyardScene({
   sort,
   resurrected,
   motionReduced,
+  soundEnabled,
   onTombstoneOpen,
   onResurrect,
   onUpdateFilters,
   onUpdateSort,
   onToggleMotion,
+  onToggleSound,
 }: GraveyardSceneProps) {
   const visibleFindings = sortFindings(applyFilters(findings, filters, resurrected), sort);
   const totalCost = computeTotalCost(visibleFindings);
@@ -63,10 +68,16 @@ export function GraveyardScene({
               onSortChange={onUpdateSort}
             />
           </div>
-          <MotionToggle
-            motionReduced={motionReduced}
-            onToggle={onToggleMotion}
-          />
+          <div className={styles.toggles}>
+            <MotionToggle
+              motionReduced={motionReduced}
+              onToggle={onToggleMotion}
+            />
+            <SoundToggle
+              soundEnabled={soundEnabled}
+              onToggle={onToggleSound}
+            />
+          </div>
         </div>
 
         <SizeLegend />
