@@ -5,6 +5,7 @@ import { arbitraryValidReport, arbitraryMissingFieldReport } from './arbitraries
 import demoReport from '../../../public/demo/report.json';
 
 describe('parser.property', () => {
+  // Feature: graveyard-ui, Property 6: Parser safety (never throws)
   it('P6: parseReport never throws for any input', () => {
     fc.assert(
       fc.property(fc.anything(), (value) => {
@@ -20,16 +21,22 @@ describe('parser.property', () => {
     );
   });
 
+  // Feature: graveyard-ui, Property 7: Parser schema rejection
   it('P7: parseReport rejects objects missing required top-level fields', () => {
     fc.assert(
       fc.property(arbitraryMissingFieldReport(), (obj) => {
         const result = parseReport(obj);
-        return result.ok === false && 'failingField' in result.error;
+        return (
+          result.ok === false &&
+          typeof result.error.failingField === 'string' &&
+          result.error.failingField.length > 0
+        );
       }),
       { numRuns: 100 }
     );
   });
 
+  // Feature: graveyard-ui, Property 7: Parser schema rejection
   it('P7: parseReport accepts fully valid Report objects', () => {
     fc.assert(
       fc.property(arbitraryValidReport(), (report) => {
@@ -40,22 +47,20 @@ describe('parser.property', () => {
     );
   });
 
+  // Feature: graveyard-ui, Property 13: Parser round-trip integrity
   it('P13: parseReport round-trips valid Report through JSON.stringify', () => {
     fc.assert(
       fc.property(arbitraryValidReport(), (report) => {
         const serialized = JSON.stringify(report);
         const result = parseReport(serialized);
 
+        expect(result.ok).toBe(true);
         if (!result.ok) {
           return false;
         }
 
-        const deserialized = result.report;
-        return (
-          deserialized.schema_version === report.schema_version &&
-          deserialized.findings.length === report.findings.length &&
-          deserialized.meta.scanned_at === report.meta.scanned_at
-        );
+        expect(result.report).toEqual(report);
+        return true;
       }),
       { numRuns: 100 }
     );

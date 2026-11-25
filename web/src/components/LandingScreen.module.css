@@ -55,7 +55,7 @@
 
 .orSeparator {
   font-size: 0.875rem;
-  color: #888;
+  color: #999;
   margin: 0.5rem 0;
 }
 
@@ -69,7 +69,6 @@
   transition: all 0.3s ease;
   width: 100%;
   box-sizing: border-box;
-  focus-visible: outline 2px solid #ffd700;
 }
 
 .dropZone:hover {
@@ -77,7 +76,7 @@
   background-color: rgba(255, 215, 0, 0.1);
 }
 
-.dropZone:focus {
+.dropZone:focus-visible {
   outline: 2px solid #ffd700;
   outline-offset: 2px;
 }
@@ -93,7 +92,7 @@
 
 .dropHint {
   font-size: 0.875rem;
-  color: #888;
+  color: #999;
   margin-top: 0.5rem;
 }
 

@@ -15,6 +15,7 @@ export function Tombstone({ finding, onOpen, onResurrect }: TombstoneProps) {
   const mossLevel = scaleAgeToMoss(finding.age_days);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onOpen();

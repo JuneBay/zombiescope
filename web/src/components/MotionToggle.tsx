@@ -16,9 +16,6 @@ interface MotionToggleProps {
 export function MotionToggle({ motionReduced, onToggle }: MotionToggleProps) {
   const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
-  // Combine user toggle and OS preference
-  const shouldReduceMotion = motionReduced || prefersReducedMotion;
-
   return (
     <label className={styles.container}>
       <input

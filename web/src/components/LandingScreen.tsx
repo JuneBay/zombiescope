@@ -42,6 +42,12 @@ export function LandingScreen({
     e.stopPropagation();
   };
 
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    // Clicks dispatched on the (hidden) input itself bubble up here; ignore them.
+    if (e.target === fileInputRef.current) return;
+    fileInputRef.current?.click();
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -71,6 +77,7 @@ export function LandingScreen({
           className={styles.dropZone}
           onDrop={handleDrop}
           onDragOver={handleDragOver}
+          onClick={handleClick}
           onKeyDown={handleKeyDown}
           tabIndex={0}
           role="button"

@@ -6,6 +6,7 @@ import { arbitraryFinding, arbitraryFilterState, arbitraryResurrectStore } from 
 import { applyFilters } from '../filters';
 
 describe('costs.property', () => {
+  // Feature: graveyard-ui, Property 1: Cost total integrity
   it(
     'P1: computeTotalCost(applyFilters(findings, filters, store)) equals sum of surviving findings costs',
     () => {
@@ -38,6 +39,7 @@ describe('costs.property', () => {
     }
   );
 
+  // Feature: graveyard-ui, Property 2: Stone size monotonicity
   it('P2: scaleStoneToCost is monotonic in cost', () => {
     fc.assert(
       fc.property(
@@ -60,6 +62,7 @@ describe('costs.property', () => {
     );
   });
 
+  // Feature: graveyard-ui, Property 3: Age effect monotonicity
   it('P3: scaleAgeToMoss is monotonic in age_days', () => {
     fc.assert(
       fc.property(
@@ -77,6 +80,7 @@ describe('costs.property', () => {
     );
   });
 
+  // Feature: graveyard-ui, Property 8: Cost non-negativity
   it('P8: computeTotalCost returns non-negative for non-negative costs', () => {
     fc.assert(
       fc.property(

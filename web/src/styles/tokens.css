@@ -1,5 +1,5 @@
 /* WCAG 2.1 AA Compliant Colour Tokens */
-/* Contrast ratios verified for normal text (≥4.5:1) and large text (≥3:1) */
+/* Contrast ratios below are WCAG relative-luminance ratios computed against the stated background. */
 
 :root {
   /* Primary backgrounds */
@@ -8,23 +8,23 @@
   --color-bg-tertiary: #16213e;     /* Medium dark for variety */
 
   /* Text colours */
-  --color-text-primary: #e0e0e0;    /* Normal text: 10.4:1 against primary bg */
-  --color-text-secondary: #b0b0b0;  /* Secondary: 7.6:1 against primary bg */
-  --color-text-muted: #808080;      /* Muted: 4.5:1 against primary bg */
-  --color-text-dark: #666666;       /* Dark muted: 4.9:1 against secondary bg */
+  --color-text-primary: #e0e0e0;    /* Normal text: 12.92:1 against primary bg */
+  --color-text-secondary: #b0b0b0;  /* Secondary: 7.87:1 against primary bg */
+  --color-text-muted: #8a8a9a;      /* Muted: 5.02:1 against primary bg */
+  --color-text-dark: #7a7a8c;       /* Dark muted: 4.58:1 against secondary bg only (4.05:1 on primary bg, do not use there) */
 
-  /* Accent colours (all verified for ≥4.5:1 contrast) */
-  --color-accent-gold: #ffd700;     /* Gold: 13.1:1 against primary bg */
-  --color-accent-gold-muted: #d4af37; /* Muted gold: 7.5:1 against primary bg */
-  --color-accent-yellow: #ffeb3b;   /* Yellow: 15.4:1 against primary bg */
-  --color-accent-green: #76ff03;    /* Green: 16.8:1 against primary bg */
-  --color-accent-orange: #ffc107;   /* Orange: 13.4:1 against primary bg */
+  /* Accent colours */
+  --color-accent-gold: #ffd700;     /* Gold: 12.16:1 against primary bg */
+  --color-accent-gold-muted: #d4af37; /* Muted gold: 8.11:1 against primary bg */
+  --color-accent-yellow: #ffeb3b;   /* Yellow: 13.97:1 against primary bg */
+  --color-accent-green: #76ff03;    /* Green: 13.06:1 against primary bg */
+  --color-accent-orange: #ffc107;   /* Orange: 10.46:1 against primary bg */
 
   /* Semantic colours */
-  --color-success: #4caf50;         /* Success: 5.1:1 against primary bg */
-  --color-warning: #ff9800;         /* Warning: 5.3:1 against primary bg */
-  --color-error: #f44336;           /* Error: 6.4:1 against primary bg */
-  --color-info: #2196f3;            /* Info: 4.5:1 against primary bg */
+  --color-success: #4caf50;         /* Success: 6.14:1 against primary bg */
+  --color-warning: #ff9800;         /* Warning: 7.91:1 against primary bg */
+  --color-error: #f44336;           /* Error: 4.63:1 against primary bg */
+  --color-info: #2196f3;            /* Info: 5.46:1 against primary bg */
 
   /* Border and divider colours */
   --color-border-primary: #ffd700;  /* Gold borders */
@@ -41,14 +41,14 @@
   --color-overlay-code: rgba(0, 0, 0, 0.5);     /* Code background */
 
   /* Tombstone-specific */
-  --color-stone-primary: #8b8b8b;   /* Stone base */
-  --color-stone-dark: #4a4a4a;      /* Stone border */
-  --color-stone-weathered: #696969; /* Weathered effect */
-  --color-stone-ancient: #3d4d5c;   /* Ancient effect */
+  --color-stone-primary: #4f4f4f;   /* Stone base (default stone gradient start) */
+  --color-stone-dark: #8a8a8a;      /* Stone border */
+  --color-stone-weathered: #3a3f3a; /* Weathered effect (gradient end) */
+  --color-stone-ancient: #1c232c;   /* Ancient effect (gradient end) */
 
   /* Moss/weathering */
-  --color-moss-light: #708090;      /* Light moss */
-  --color-moss-dark: #556b7f;       /* Dark moss */
+  --color-moss-light: #3f5240;      /* Light moss */
+  --color-moss-dark: #2f402f;       /* Dark moss */
 }
 
 /* Ensure all text in dark mode uses WCAG AA compliant colours */

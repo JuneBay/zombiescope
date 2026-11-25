@@ -2,6 +2,17 @@ import * as fc from 'fast-check';
 import { Finding, Report, Meta, Coroner } from '../../types/report';
 import { FilterState, ResurrectStore } from '../../state/appReducer';
 
+/** Fixed list of resource types, shared by finding and filter generators. */
+export const RESOURCE_TYPES = [
+  'AWS::EC2::Volume',
+  'AWS::EC2::EIP',
+  'AWS::EC2::Instance',
+  'AWS::EC2::Snapshot',
+  'AWS::EC2::NatGateway',
+  'AWS::ElasticLoadBalancingV2::LoadBalancer',
+  'AWS::ElasticLoadBalancing::LoadBalancer',
+] as const;
+
 /**
  * Generate a valid Coroner object.
  */
@@ -25,10 +36,7 @@ export function arbitraryFinding(): fc.Arbitrary<Finding> {
       .string()
       .filter((s) => s.length > 0 && s.length < 50)
       .map((s) => s.replace(/[^a-zA-Z0-9_-]/g, '_')),
-    resource_type: fc
-      .string()
-      .filter((s) => s.length > 0 && s.length < 50)
-      .map((s) => s.replace(/[^a-zA-Z0-9_:]/g, '_')),
+    resource_type: fc.constantFrom(...RESOURCE_TYPES),
     display_id: fc
       .string()
       .filter((s) => s.length > 0 && s.length < 50)
@@ -45,11 +53,14 @@ export function arbitraryFinding(): fc.Arbitrary<Finding> {
       fc.string().filter((s) => s.length > 0),
       fc.array(fc.string().filter((s) => s.length > 0))
     ).map(([first, rest]) => [first, ...rest] as [string, ...string[]]),
-    monthly_cost_usd: fc.float({
-      min: 0,
-      max: 10000,
-      noNaN: true,
-    }),
+    // Normalise -0 to 0 so JSON round-trips compare deep-equal.
+    monthly_cost_usd: fc
+      .float({
+        min: 0,
+        max: 10000,
+        noNaN: true,
+      })
+      .map((n) => (Object.is(n, -0) ? 0 : n)),
     cost_is_estimate: fc.constant(true as const),
     exorcism_plan: fc.string().filter((s) => s.length > 0),
     coroner: fc.oneof(fc.constant(null), arbitraryCoroner()),
@@ -116,10 +127,7 @@ export function arbitraryFilterState(): fc.Arbitrary<FilterState> {
       ),
       { maxLength: 4 }
     ),
-    resourceTypes: fc.array(
-      fc.string().filter((s) => s.length > 0 && s.length < 30),
-      { maxLength: 4 }
-    ),
+    resourceTypes: fc.array(fc.constantFrom(...RESOURCE_TYPES), { maxLength: 4 }),
     minCostUsd: fc.oneof(
       fc.constant(null),
       fc.float({ min: 0, max: 1000, noNaN: true })

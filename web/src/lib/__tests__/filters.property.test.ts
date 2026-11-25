@@ -5,6 +5,7 @@ import { unresurrect, resurrect } from '../resurrect';
 import { arbitraryFinding, arbitraryFilterState, arbitraryResurrectStore } from './arbitraries';
 
 describe('filters.property', () => {
+  // Feature: graveyard-ui, Property 4: Filter exclusivity
   it('P4: applyFilters excludes all findings failing any active predicate', () => {
     fc.assert(
       fc.property(
@@ -57,6 +58,7 @@ describe('filters.property', () => {
     );
   });
 
+  // Feature: graveyard-ui, Property 5: Resurrect isolation
   it('P5: resurrected findings do not appear in applyFilters', () => {
     fc.assert(
       fc.property(
@@ -90,6 +92,7 @@ describe('filters.property', () => {
     );
   });
 
+  // Feature: graveyard-ui, Property 9: Filter idempotency
   it('P9: applyFilters is idempotent', () => {
     fc.assert(
       fc.property(
@@ -116,6 +119,7 @@ describe('filters.property', () => {
     );
   });
 
+  // Feature: graveyard-ui, Property 11: Sort order monotonicity
   it('P11: sortFindings produces non-increasing sequences', () => {
     fc.assert(
       fc.property(fc.array(arbitraryFinding()), (findings) => {

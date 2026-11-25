@@ -4,7 +4,8 @@ import { resurrect, unresurrect, serialiseStore, deserialiseStore } from '../res
 import { arbitraryResurrectStore } from './arbitraries';
 
 describe('resurrect.property', () => {
-  it('P5: resurrect/unresurrect round-trip restores original store', () => {
+  // Feature: graveyard-ui, Property 10: Resurrect/un-resurrect round-trip
+  it('P10: resurrect/unresurrect round-trip restores original store', () => {
     fc.assert(
       fc.property(
         fc.string().filter((s) => s.length > 0 && s.length < 30),
@@ -36,7 +37,8 @@ describe('resurrect.property', () => {
     );
   });
 
-  it('P10: serialiseStore/deserialiseStore round-trip preserves string items', () => {
+  // Feature: graveyard-ui (supplementary check, no numbered design property): store serialisation
+  it('serialiseStore/deserialiseStore round-trip preserves string items', () => {
     fc.assert(
       fc.property(arbitraryResurrectStore(), (store) => {
         const serialised = serialiseStore(store);
@@ -59,7 +61,8 @@ describe('resurrect.property', () => {
     );
   });
 
-  it('P10: deserialiseStore filters non-string items', () => {
+  // Feature: graveyard-ui (supplementary check, no numbered design property): store deserialisation
+  it('deserialiseStore filters non-string items', () => {
     fc.assert(
       fc.property(
         fc.array(fc.oneof(fc.string(), fc.integer(), fc.boolean()), { maxLength: 10 }),

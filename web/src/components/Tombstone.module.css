@@ -13,8 +13,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 50% 50% 20% 20%;
-  background: linear-gradient(135deg, #8b8b8b 0%, #696969 100%);
-  border: 2px solid #4a4a4a;
+  background: linear-gradient(135deg, #4f4f4f 0%, #3c3c3c 100%);
+  border: 2px solid #8a8a8a;
   color: #fff;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -142,24 +142,19 @@
 
 /* Moss/weathered effect classes */
 .fresh .stone {
-  background: linear-gradient(135deg, #a9a9a9 0%, #808080 100%);
-  filter: none;
+  background: linear-gradient(135deg, #525252 0%, #424242 100%);
 }
 
 .weathered .stone {
-  background: linear-gradient(135deg, #8b8b8b 0%, #696969 100%);
-  filter: grayscale(0.3);
+  background: linear-gradient(135deg, #4a4f4a 0%, #3a3f3a 100%);
 }
 
 .mossy .stone {
-  background: linear-gradient(135deg, #708090 0%, #556b7f 100%);
-  filter: grayscale(0.5) sepia(0.2);
+  background: linear-gradient(135deg, #3f5240 0%, #2f402f 100%);
 }
 
 .ancient .stone {
-  background: linear-gradient(135deg, #556b7f 0%, #3d4d5c 100%);
-  filter: grayscale(0.8) sepia(0.3);
-  opacity: 0.9;
+  background: linear-gradient(135deg, #2a3340 0%, #1c232c 100%);
 }
 
 /* Epitaph styling */
@@ -193,7 +188,7 @@
 
 .region {
   font-size: max(0.75em, 12px);
-  color: #b0b0b0;
+  color: #c8c8c8;
 }
 
 .cost {

@@ -6,7 +6,6 @@ import { LandingScreen } from "./components/LandingScreen";
 import { GraveyardScene } from "./components/GraveyardScene";
 import { CoronerPanel } from "./components/CoronerPanel";
 import { SparedSection } from "./components/SparedSection";
-import { MotionToggle } from "./components/MotionToggle";
 import { playActivationTone } from "./components/SoundToggle";
 
 export default function App() {
@@ -14,10 +13,14 @@ export default function App() {
 
   // Hydrate resurrected findings from localStorage on mount
   useEffect(() => {
-    const stored = localStorage.getItem("zombiescope:resurrected");
-    if (stored) {
-      const store = deserialiseStore(stored);
-      dispatch({ type: "HYDRATE_RESURRECTED", store });
+    try {
+      const stored = localStorage.getItem("zombiescope:resurrected");
+      if (stored) {
+        const store = deserialiseStore(stored);
+        dispatch({ type: "HYDRATE_RESURRECTED", store });
+      }
+    } catch {
+      // Storage unavailable (blocked or private mode): start with an empty store
     }
   }, []);
 
@@ -52,10 +55,7 @@ export default function App() {
       if (result.ok) {
         dispatch({ type: "SET_REPORT", report: result.report });
       } else {
-        const errorMsg = result.error.failingField 
-          ? `Invalid field: ${result.error.failingField}` 
-          : result.error.message;
-        dispatch({ type: "SET_PARSE_ERROR", error: errorMsg });
+        dispatch({ type: "SET_PARSE_ERROR", error: result.error.message });
       }
     } catch (err) {
       dispatch({ type: "SET_PARSE_ERROR", error: err instanceof Error ? err.message : "Failed to load demo report" });
@@ -70,10 +70,7 @@ export default function App() {
       if (result.ok) {
         dispatch({ type: "SET_REPORT", report: result.report });
       } else {
-        const errorMsg = result.error.failingField 
-          ? `Invalid field: ${result.error.failingField}` 
-          : result.error.message;
-        dispatch({ type: "SET_PARSE_ERROR", error: errorMsg });
+        dispatch({ type: "SET_PARSE_ERROR", error: result.error.message });
       }
     } catch (err) {
       dispatch({ type: "SET_PARSE_ERROR", error: err instanceof Error ? err.message : "Failed to read file" });

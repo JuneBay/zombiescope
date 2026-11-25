@@ -4,6 +4,7 @@ import { formatEpitaph } from '../epitaph';
 import { arbitraryFinding } from './arbitraries';
 
 describe('epitaph.property', () => {
+  // Feature: graveyard-ui, Property 12: Epitaph completeness
   it('P12: formatEpitaph returns resource_type, display_id, region and "$X / month (estimate)"', () => {
     fc.assert(
       fc.property(arbitraryFinding(), (finding) => {

@@ -170,6 +170,41 @@ describe('Demo graveyard integration', () => {
     );
     expect(stillInScene).toBe(false);
   }, 15000);
+
+  it('keyboard: Enter on a tombstone resurrect button spares it and does not open the panel', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /load demo graveyard/i }));
+    await waitFor(() => {
+      expect(getTombstoneCount()).toBe(19);
+    }, { timeout: 5000 });
+
+    // Tab from the first tombstone to its inner resurrect button
+    const firstTombstone = screen
+      .getAllByRole('button')
+      .find((b) => (b.getAttribute('aria-label') ?? '').startsWith('Tombstone for'))!;
+    const tombstoneLabel = firstTombstone.getAttribute('aria-label')!;
+    const displayId = tombstoneLabel.split(' ').pop()!;
+    firstTombstone.focus();
+    await user.tab();
+    const resurrectBtn = document.activeElement as HTMLElement;
+    expect(resurrectBtn.getAttribute('aria-label') ?? '').toMatch(/^Resurrect/);
+    expect(firstTombstone.contains(resurrectBtn)).toBe(true);
+
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(getTombstoneCount()).toBe(18);
+    }, { timeout: 5000 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const spared = screen.getByRole('heading', { name: /Spared/ }).closest('section')!;
+    expect(within(spared).getAllByText(new RegExp(displayId)).length).toBeGreaterThan(0);
+    const stillInScene = screen
+      .getAllByRole('button')
+      .some((b) => b.getAttribute('aria-label') === tombstoneLabel);
+    expect(stillInScene).toBe(false);
+  }, 15000);
 });
 
 
