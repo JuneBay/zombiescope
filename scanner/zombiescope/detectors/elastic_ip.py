@@ -129,6 +129,7 @@ class ElasticIpDetector(BaseDetector):
     ) -> str:
         return f"""\
 # REVIEW BEFORE RUNNING
+set -euo pipefail
 # Zombie: Unassociated Elastic IP (Tombstone)
 # Estimated monthly savings: ${cost:.2f}
 # No data-loss risk: Elastic IPs hold no data.

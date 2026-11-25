@@ -326,3 +326,54 @@ def _stopped_instance_volumes(finding: dict) -> list[tuple[str, int, str]]:
         if m:
             vols.append((m.group(1), int(m.group(2)), m.group(3)))
     return vols
+
+
+
+# ---------------------------------------------------------------------------
+# Fifth review: demo ages match what the real detectors can produce, and the
+# cleanup plans wait for each snapshot before the destructive command.
+# ---------------------------------------------------------------------------
+
+def test_demo_types_without_a_real_age_have_age_zero_and_no_day_wording(demo_report):
+    """elastic_ip, load_balancer and nat_gateway detectors always report age_days 0."""
+    checked = set()
+    for f in demo_report["findings"]:
+        if f["detector_id"] in {"elastic_ip", "load_balancer", "nat_gateway"}:
+            checked.add(f["detector_id"])
+            assert f["age_days"] == 0, f["display_id"]
+            text = f["coroner"]["cause_of_death"]
+            assert "days" not in text.lower(), f"{f['display_id']}: {text}"
+    assert checked == {"elastic_ip", "load_balancer", "nat_gateway"}
+
+
+def test_demo_plans_wait_for_snapshots_before_destructive_command(demo_report):
+    """Each create-snapshot captures its id, is followed by a wait on that id, and
+    the waits come before delete-volume / terminate-instances."""
+    data_bearing = [
+        f for f in demo_report["findings"]
+        if f["detector_id"] in {"ebs_unattached", "stopped_instance"}
+    ]
+    assert len(data_bearing) == 7
+    for f in demo_report["findings"]:
+        lines = f["exorcism_plan"].splitlines()
+        assert lines[0] == "# REVIEW BEFORE RUNNING"
+        assert "set -euo pipefail" in lines, f["display_id"]
+        assert f["exorcism_plan"].index("set -euo pipefail") < f["exorcism_plan"].index("aws ")
+    for f in data_bearing:
+        plan = f["exorcism_plan"]
+        destructive = (
+            "aws ec2 delete-volume"
+            if f["detector_id"] == "ebs_unattached"
+            else "aws ec2 terminate-instances"
+        )
+        n = plan.count("aws ec2 create-snapshot")
+        assert n >= 1
+        assert plan.count("--query SnapshotId --output text") == n
+        assert plan.count("aws ec2 wait snapshot-completed") == n
+        variables = re.findall(r"^(\w+)=\$\(aws ec2 create-snapshot", plan, flags=re.MULTILINE)
+        assert len(variables) == n
+        for var in variables:
+            snap_at = plan.index(f"{var}=$(aws ec2 create-snapshot")
+            wait_at = plan.index(f'--snapshot-ids "${var}"')
+            wait_cmd_at = plan.rindex("aws ec2 wait snapshot-completed", 0, wait_at)
+            assert snap_at < wait_cmd_at < wait_at < plan.index(destructive), f["display_id"]

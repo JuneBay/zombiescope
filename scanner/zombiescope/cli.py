@@ -59,6 +59,11 @@ def _discover_regions() -> list[str]:
         raise
 
 
+def _parse_regions(value: str) -> list[str]:
+    """Split a comma-separated region list; strip spaces and drop empty names."""
+    return [r for r in (part.strip() for part in value.split(",")) if r]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="zombiescope",
@@ -116,7 +121,10 @@ def _run_scan(args: argparse.Namespace) -> None:
             logger.info("Discovering enabled regions...")
             regions = _discover_regions()
         else:
-            regions = [r.strip() for r in args.regions.split(",")]
+            regions = _parse_regions(args.regions)
+            if not regions:
+                print("No region names given in --regions.", file=sys.stderr)
+                sys.exit(1)
         
         logger.info(f"Scanning {len(regions)} region(s): {', '.join(regions)}")
 
@@ -136,6 +144,7 @@ def _run_scan(args: argparse.Namespace) -> None:
             regions_skipped=scan_result.regions_skipped,
             coroner=coroner,
             redacted=args.redact,
+            detectors_failed=scan_result.detectors_failed,
         )
         builder.validate()
 

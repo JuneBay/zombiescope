@@ -84,8 +84,11 @@ class BaseDetector(ABC):
         Contract:
         - Use only Describe/List/Get API operations.
         - Skip resources tagged ``zombiescope:ignore=true``.
-        - On any API error, let the exception propagate; ``scan_region`` in
-          ``scan.py`` will catch it and record the region as skipped.
+        - On an API error, let the exception propagate. ``scan_region`` in
+          ``scan.py`` catches it: only access-denied, authentication, opt-in,
+          throttling-after-retries and unreachable-endpoint errors record the
+          region as skipped; any other error drops this detector only and is
+          listed in the report's ``meta.detectors_failed``.
 
         Args:
             session: A boto3 Session scoped to this region.
@@ -120,8 +123,12 @@ class BaseDetector(ABC):
 
         Contract:
         - First line must be ``# REVIEW BEFORE RUNNING``.
-        - Use only describe/list/get/create-snapshot commands plus the
+        - Use only describe/list/get/create-snapshot/wait commands plus the
           minimum single delete/release/terminate command for the resource.
+        - Start with ``set -euo pipefail`` (right after the first line) so a
+          failed step stops the script. Where data could be lost, capture each
+          snapshot id and run ``aws ec2 wait snapshot-completed`` on it before
+          the destructive command.
         - Substitute ``display_id``, not the raw ARN or resource ID.
 
         Args:

@@ -191,6 +191,7 @@ class OrphanSnapshotDetector(BaseDetector):
     ) -> str:
         return f"""\
 # REVIEW BEFORE RUNNING
+set -euo pipefail
 # Zombie: Orphaned EBS Snapshot (Tombstone)
 # Estimated monthly savings: ${cost:.2f}
 # Note: the snapshot IS the backup – no prior snapshot step is needed.

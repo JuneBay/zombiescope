@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import inspect
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import boto3
@@ -22,6 +22,7 @@ from botocore.exceptions import (
     ConnectionError as BotocoreConnectionError,
     NoCredentialsError,
     EndpointResolutionError,
+    ReadTimeoutError,
 )
 
 from zombiescope.detectors.base import BaseDetector, Finding
@@ -76,12 +77,17 @@ class ScanResult:
     regions_skipped: list[dict[str, str]]
     """List of {region, reason} for regions that failed."""
 
+    detectors_failed: list[dict[str, str]] = field(default_factory=list)
+    """List of {region, detector_id, reason} for detectors that raised an
+    error that did not skip the region."""
+
     def to_dict(self) -> dict[str, Any]:
         """Convert to a structure suitable for JSON serialization."""
         return {
             "findings": [f.__dict__ for f in self.findings],
             "regions_scanned": self.regions_scanned,
             "regions_skipped": self.regions_skipped,
+            "detectors_failed": self.detectors_failed,
         }
 
 
@@ -100,6 +106,7 @@ def scan_region(
     region: str,
     detectors: list[BaseDetector],
     redact: bool = True,
+    failed: list[dict[str, str]] | None = None,
 ) -> tuple[list[Finding], dict | None]:
     """Scan *region* with all *detectors* and return findings.
 
@@ -107,6 +114,10 @@ def scan_region(
         session: A boto3 Session scoped to this region.
         region:  AWS region code, e.g. "us-east-1".
         detectors: List of detector instances to run.
+        redact:  Whether detectors hash resource IDs.
+        failed:  Optional list; one {region, detector_id, reason} entry is
+                 appended for each detector that raised an error that does not
+                 skip the region.
 
     Returns:
         A tuple (findings_list, skipped_entry or None).
@@ -116,9 +127,11 @@ def scan_region(
           if the entire region should be skipped due to a fatal error.
 
     Errors:
-        Fatal errors (no credentials, endpoint unreachable) cause the entire
-        region to be skipped. Per-detector errors are logged and that detector
-        is skipped, but other detectors' findings are retained.
+        Only the listed codes (access denied, authentication failure, opt-in
+        required, throttling after retries) and unreachable endpoints
+        (connection or read timeout) skip the whole region. Any other error
+        drops that one detector, is logged, and is added to *failed*; other
+        detectors' findings are retained. Missing credentials propagate.
     """
     findings: list[Finding] = []
 
@@ -135,20 +148,25 @@ def scan_region(
             if reason is not None:
                 logger.warning("Region %s skipped: %s", region, reason)
                 return findings, {"region": region, "reason": reason}
-            # Non-fatal: just this detector failed; log and continue
+            # Non-fatal: just this detector failed; record it and continue
             logger.warning(
                 "Region %s, detector %s failed: ClientError %s",
                 region,
                 detector.DETECTOR_ID,
                 code,
             )
-        except (EndpointResolutionError, BotocoreConnectionError) as exc:
-            # Fatal: region endpoint unreachable (DNS, connect timeout, ...)
+            _record_failure(failed, region, detector, f"ClientError {code or 'unknown'}")
+        except (
+            EndpointResolutionError,
+            BotocoreConnectionError,
+            ReadTimeoutError,
+        ) as exc:
+            # Fatal: region endpoint unreachable (DNS, connect or read timeout, ...)
             reason = f"endpoint unreachable ({type(exc).__name__})"
             logger.warning("Region %s skipped: %s", region, reason)
             return findings, {"region": region, "reason": reason}
         except Exception as exc:
-            # Non-fatal: just this detector failed; log and continue
+            # Non-fatal: just this detector failed; record it and continue
             logger.warning(
                 "Region %s, detector %s failed: %s: %s",
                 region,
@@ -156,8 +174,23 @@ def scan_region(
                 type(exc).__name__,
                 exc,
             )
+            _record_failure(failed, region, detector, type(exc).__name__)
 
     return findings, None
+
+
+def _record_failure(
+    failed: list[dict[str, str]] | None,
+    region: str,
+    detector: BaseDetector,
+    reason: str,
+) -> None:
+    """Append a {region, detector_id, reason} entry. The reason holds only the
+    error code or class name, never the message (it may contain account data)."""
+    if failed is not None:
+        failed.append(
+            {"region": region, "detector_id": detector.DETECTOR_ID, "reason": reason}
+        )
 
 
 def scan_all(
@@ -180,6 +213,8 @@ def scan_all(
     findings: list[Finding] = []
     regions_scanned: list[str] = []
     regions_skipped: list[dict[str, str]] = []
+    detectors_failed: list[dict[str, str]] = []
+    region_failures: dict[str, list[dict[str, str]]] = {}
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_region: dict[Any, str] = {}
@@ -188,7 +223,10 @@ def scan_all(
         for region in regions:
             # Each worker gets its own Session to avoid thread-safety issues
             session = boto3.Session(region_name=region)
-            future = executor.submit(scan_region, session, region, detectors, redact)
+            region_failures[region] = []
+            future = executor.submit(
+                scan_region, session, region, detectors, redact, region_failures[region]
+            )
             future_to_region[future] = region
 
         # Collect results as they complete
@@ -197,6 +235,7 @@ def scan_all(
             try:
                 region_findings, skipped = future.result()
                 findings.extend(region_findings)
+                detectors_failed.extend(region_failures[region])
                 if skipped:
                     regions_skipped.append(skipped)
                 else:
@@ -215,6 +254,9 @@ def scan_all(
         findings=findings,
         regions_scanned=regions_scanned,
         regions_skipped=regions_skipped,
+        detectors_failed=sorted(
+            detectors_failed, key=lambda d: (d["region"], d["detector_id"])
+        ),
     )
 
 

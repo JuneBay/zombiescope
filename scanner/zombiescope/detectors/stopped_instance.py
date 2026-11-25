@@ -97,27 +97,23 @@ class StoppedInstanceDetector(BaseDetector):
                     used_fallback = False
 
                     if volume_ids:
-                        try:
-                            vols_resp = aws_call(ec2.describe_volumes, VolumeIds=volume_ids)
-                            for v in vols_resp.get("Volumes", []):
-                                vt = v.get("VolumeType", "gp3")
-                                sz = float(v.get("Size", 0))
-                                vol_sizes.append(sz)
-                                vol_types.append(vt)
-                                _, fb = _get_rate(region, vt)
-                                if fb:
-                                    used_fallback = True
-                        except Exception:
-                            # If volumes can't be queried, estimate from BDMs
-                            for _ in bdms:
-                                vol_sizes.append(0.0)
-                                vol_types.append("gp3")
+                        vols_resp = aws_call(ec2.describe_volumes, VolumeIds=volume_ids)
+                        for v in vols_resp.get("Volumes", []):
+                            vt = v.get("VolumeType", "gp3")
+                            sz = float(v.get("Size", 0))
+                            vol_sizes.append(sz)
+                            vol_types.append(vt)
+                            _, fb = _get_rate(region, vt)
+                            if fb:
+                                used_fallback = True
 
                     total_gib = sum(vol_sizes)
                     monthly = self.monthly_cost(vol_sizes, vol_types, region)
 
-                    # Determine age from stop time
+                    # Determine age from stop time; fall back to launch time
+                    # only when the stop date is unknown.
                     age_days = 0
+                    stop_known = False
                     state_reason = inst.get("StateTransitionReason", "")
                     if state_reason:
                         m = _STATE_TRANSITION_RE.search(state_reason)
@@ -127,9 +123,10 @@ class StoppedInstanceDetector(BaseDetector):
                                     m.group(1), "%Y-%m-%d"
                                 ).replace(tzinfo=timezone.utc)
                                 age_days = max(0, (now - stop_date).days)
+                                stop_known = True
                             except ValueError:
                                 pass
-                    if age_days == 0 and inst.get("LaunchTime"):
+                    if not stop_known and inst.get("LaunchTime"):
                         launch = inst["LaunchTime"]
                         if launch.tzinfo is None:
                             launch = launch.replace(tzinfo=timezone.utc)
@@ -137,11 +134,12 @@ class StoppedInstanceDetector(BaseDetector):
 
                     display_id = resolve_display_id(raw_id, "i", redact)
 
+                    age_basis = "since stopped" if stop_known else "since launch"
                     evidence = [
                         f"Instance state: stopped",
                         f"Attached EBS volumes: {len(vol_sizes)}",
                         f"Total attached storage: {total_gib:.0f} GiB",
-                        f"Age: {age_days} days since stopped",
+                        f"Age: {age_days} days {age_basis}",
                     ]
                     if used_fallback:
                         evidence.append(
@@ -221,22 +219,34 @@ class StoppedInstanceDetector(BaseDetector):
     ) -> str:
         volume_ids = volume_ids or []
         snap_steps = ""
+        step = 0
         for i, vid in enumerate(volume_ids, 1):
+            var = f"SNAPSHOT_ID_{i}"
+            step += 1
             snap_steps += (
-                f"\n# Step {i} – snapshot volume before terminating\n"
-                f"aws ec2 create-snapshot \\\n"
+                f"\n# Step {step} – snapshot volume before terminating\n"
+                f"{var}=$(aws ec2 create-snapshot \\\n"
                 f"  --volume-id {resolve_display_id(vid, 'vol', redact)} \\\n"
                 f"  --description \"ZombieScope pre-delete backup\" \\\n"
+                f"  --region {region} \\\n"
+                f"  --query SnapshotId --output text)\n"
+            )
+            step += 1
+            snap_steps += (
+                f"\n# Step {step} – wait until the snapshot is complete\n"
+                f"aws ec2 wait snapshot-completed \\\n"
+                f"  --snapshot-ids \"${var}\" \\\n"
                 f"  --region {region}\n"
             )
 
-        terminate_step = len(volume_ids) + 1
+        terminate_step = step + 1
         return (
             f"# REVIEW BEFORE RUNNING\n"
+            f"set -euo pipefail\n"
             f"# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n"
             f"# Estimated monthly savings: ${cost:.2f}\n"
             f"{snap_steps}\n"
-            f"# Step {terminate_step} – confirm all snapshots are complete, then terminate instance\n"
+            f"# Step {terminate_step} – terminate the instance (all snapshots are complete)\n"
             f"aws ec2 terminate-instances \\\n"
             f"  --instance-ids {display_id} \\\n"
             f"  --region {region}\n"

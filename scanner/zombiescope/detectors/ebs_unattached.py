@@ -143,16 +143,23 @@ class EbsUnattachedDetector(BaseDetector):
     ) -> str:
         return f"""\
 # REVIEW BEFORE RUNNING
+set -euo pipefail
 # Zombie: Unattached EBS Volume (Tombstone)
 # Estimated monthly savings: ${cost:.2f}
 
 # Step 1 – create a final snapshot before deleting (data safety)
-aws ec2 create-snapshot \\
+SNAPSHOT_ID=$(aws ec2 create-snapshot \\
   --volume-id {display_id} \\
   --description "ZombieScope pre-delete backup" \\
+  --region {region} \\
+  --query SnapshotId --output text)
+
+# Step 2 – wait until the snapshot is complete
+aws ec2 wait snapshot-completed \\
+  --snapshot-ids "$SNAPSHOT_ID" \\
   --region {region}
 
-# Step 2 – confirm snapshot is complete, then delete the volume
+# Step 3 – delete the volume
 aws ec2 delete-volume \\
   --volume-id {display_id} \\
   --region {region}

@@ -31,8 +31,8 @@ class RuleBasedCoroner:
     EXPLANATIONS: dict[str, dict[str, Any]] = {
         "ebs_unattached": {
             "cause_of_death": (
-                "This EBS volume has been unattached for {age_days} days. "
-                "It is storing {size_label} of data but serving no instance, "
+                "This EBS volume was created {age_days} days ago and is not attached to "
+                "any instance. It is storing {size_label} of data but serving no instance, "
                 "yet AWS charges you for the unused storage every month."
             ),
             "risk": (
@@ -154,6 +154,55 @@ class RuleBasedCoroner:
         ),
     }
 
+    def _cause_of_death(self, finding: Finding, template: dict[str, Any]) -> str:
+        """Pick the cause-of-death wording for *finding*.
+
+        The age wording follows what the age really measures:
+        - EBS volume: age comes from CreateTime, not from the time it was detached.
+        - Stopped instance: stop date when known, otherwise LaunchTime (the
+          detector marks this with "since launch" in the evidence).
+        At age 0 no number of days is stated.
+        """
+        det = finding.detector_id
+        age = finding.age_days
+        size = finding.size_label
+
+        if age == 0 and det in self.NO_AGE_CAUSE_OF_DEATH:
+            return self.NO_AGE_CAUSE_OF_DEATH[det]
+
+        if det == "ebs_unattached":
+            when = "less than a day ago" if age == 0 else f"{age} days ago"
+            return (
+                f"This EBS volume was created {when} and is not attached to any "
+                f"instance. It is storing {size} of data but serving no instance, "
+                "yet AWS charges you for the unused storage every month. AWS does "
+                "not report when it was detached."
+            )
+
+        if det == "stopped_instance":
+            launch_based = any("since launch" in item for item in finding.evidence)
+            if launch_based:
+                when = "less than a day ago" if age == 0 else f"{age} days ago"
+                lead = f"This EC2 instance was launched {when} and is now stopped"
+            elif age == 0:
+                lead = "This EC2 instance was stopped less than a day ago"
+            else:
+                lead = f"This EC2 instance has been stopped for {age} days"
+            return (
+                f"{lead}, yet the {size} of attached EBS storage is still reserved "
+                "and charged monthly. A stopped instance with data but no traffic is "
+                "a common zombie."
+            )
+
+        if det == "orphan_snapshot" and age == 0:
+            return (
+                "This EBS snapshot is less than a day old, its source volume no "
+                "longer exists, and it is not referenced by any AMI. AWS will charge "
+                "you monthly for snapshot storage that serves no purpose."
+            )
+
+        return str(template["cause_of_death"]).format(age_days=age, size_label=size)
+
     def explain(self, finding: Finding) -> dict[str, Any]:
         """Generate a coroner explanation for a finding.
 
@@ -181,13 +230,7 @@ class RuleBasedCoroner:
 
         # Format cause_of_death with available evidence. Types without a
         # reliable age (age_days == 0) use wording that states no day count.
-        if finding.age_days == 0 and finding.detector_id in self.NO_AGE_CAUSE_OF_DEATH:
-            cause_of_death = self.NO_AGE_CAUSE_OF_DEATH[finding.detector_id]
-        else:
-            cause_of_death = template["cause_of_death"].format(
-                age_days=finding.age_days,
-                size_label=finding.size_label,
-            )
+        cause_of_death = self._cause_of_death(finding, template)
 
         risk = template["risk"]
         check_first = template["check_first"]

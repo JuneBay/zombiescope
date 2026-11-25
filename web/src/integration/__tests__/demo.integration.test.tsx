@@ -122,7 +122,7 @@ describe('Demo graveyard integration', () => {
 
     // Check that cause_of_death is displayed
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/This EBS volume has been unattached/)).toBeTruthy();
+    expect(within(dialog).getByText(/This EBS volume was created \d+ days ago and is not attached/)).toBeTruthy();
   });
 
   it('should resurrect a finding and move it to spared section', async () => {

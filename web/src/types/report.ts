@@ -8,11 +8,19 @@ export interface SkippedRegion {
   reason: string;
 }
 
+export interface FailedDetector {
+  region: string;
+  detector_id: string;
+  reason: string;
+}
+
 export interface Meta {
   scanned_at: string; // ISO 8601 date-time
   scanner_version: string;
   regions_scanned: string[];
   regions_skipped: SkippedRegion[];
+  /** Optional: detectors that raised an unexpected error in a scanned region. */
+  detectors_failed?: FailedDetector[];
   coroner_enabled: boolean;
   redacted: boolean;
 }

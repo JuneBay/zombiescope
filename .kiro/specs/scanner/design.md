@@ -29,7 +29,7 @@ zombiescope scan [options]
         └─── writes report.json
 ```
 
-The scanner is **pure Python** (no server, no daemon). Every AWS call is wrapped in a retry decorator that handles throttling before bubbling up. Any exception that escapes a detector for a given region is caught at the `scan_region` boundary and converted into a `regions_skipped` entry.
+The scanner is **pure Python** (no server, no daemon). Every AWS call is wrapped in a retry decorator that handles throttling before bubbling up. Any exception that escapes a detector for a given region is caught at the `scan_region` boundary. Only access-denied, authentication, opt-in-required and throttling-after-retries error codes, and unreachable endpoints (connection errors and read timeouts), become a `regions_skipped` entry. Every other error drops that one detector for that region and is recorded in `meta.detectors_failed` as `{region, detector_id, reason}`.
 
 ---
 
@@ -337,7 +337,7 @@ The coroner receives only the `Finding` dataclass. It never receives raw ARNs, a
 | No credentials | `botocore.exceptions.NoCredentialsError` at client creation | Exit code 1, message to stderr |
 | Region access denied | `ClientError` with code `AccessDenied`/`AuthFailure` | Append to `regions_skipped`; continue |
 | Endpoint unreachable | `EndpointResolutionError`, `ConnectTimeoutError` | Append to `regions_skipped`; continue |
-| Throttling | `ClientError` with code `ThrottlingException`/`RequestLimitExceeded` | Retry up to 5× with exponential back-off (1 s, 2 s, 4 s, 8 s, 32 s) |
+| Throttling | `ClientError` with code `ThrottlingException`/`RequestLimitExceeded` | Retry up to 5× with exponential back-off (1 s, 2 s, 4 s, 8 s, 16 s) |
 | Detector exception | Any unhandled exception inside `detect()` | Log warning; skip that detector for that region; do not crash |
 | Schema validation failure | `jsonschema.ValidationError` | Exit code 1; do not write file |
 

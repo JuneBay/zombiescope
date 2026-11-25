@@ -51,6 +51,7 @@ class ReportBuilder:
         regions_skipped: list[dict[str, str]],
         coroner: Any | None = None,
         redacted: bool = True,
+        detectors_failed: list[dict[str, str]] | None = None,
     ):
         """Initialize with scan results.
 
@@ -66,6 +67,7 @@ class ReportBuilder:
         self.regions_skipped = regions_skipped
         self.coroner = coroner
         self.redacted = redacted
+        self.detectors_failed = detectors_failed or []
 
     def build(self) -> dict[str, Any]:
         """Build the complete report object ready for JSON serialization.
@@ -94,6 +96,12 @@ class ReportBuilder:
             "coroner_enabled": self.coroner is not None,
             "redacted": self.redacted,
         }
+        # Optional field: present only when a detector failed.
+        if self.detectors_failed:
+            meta["detectors_failed"] = sorted(
+                self.detectors_failed,
+                key=lambda x: (x["region"], x["detector_id"]),
+            )
 
         return {
             "schema_version": "1.0.0",

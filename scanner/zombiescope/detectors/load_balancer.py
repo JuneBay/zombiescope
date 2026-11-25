@@ -276,6 +276,7 @@ class LoadBalancerDetector(BaseDetector):
 
         return (
             f"# REVIEW BEFORE RUNNING\n"
+            f"set -euo pipefail\n"
             f"# Zombie: Load Balancer with No Healthy Targets (Tombstone)\n"
             f"# Estimated monthly savings: ${cost:.2f}\n"
             f"# No data-loss risk: load balancers hold no data.\n"

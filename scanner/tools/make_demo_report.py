@@ -46,11 +46,11 @@ EBS_VOLUMES = [
     ("vol-demo0019", "sa-east-1", 75, "gp3", 60),
 ]
 
-# (display_id, region, age_days)
+# (display_id, region). The real detector reports age_days 0 for these.
 ELASTIC_IPS = [
-    ("eip-demo0004", "us-east-1", 60),
-    ("eip-demo0005", "eu-west-1", 120),
-    ("eip-demo0016", "us-west-2", 180),
+    ("eip-demo0004", "us-east-1"),
+    ("eip-demo0005", "eu-west-1"),
+    ("eip-demo0016", "us-west-2"),
 ]
 
 # (display_id, region, age_days, [(volume_id, size_gib, volume_type), ...])
@@ -71,18 +71,18 @@ SNAPSHOTS = [
     ("snap-demo0017", "us-west-2", 250, 110),
 ]
 
-# (display_id, region, lb_type, age_days, target_groups)
+# (display_id, region, lb_type, target_groups). age_days is 0 as in the real detector.
 LOAD_BALANCERS = [
-    ("alb-demo0010", "us-east-1", "alb", 120, 0),
-    ("nlb-demo0011", "eu-west-1", "nlb", 60, 2),
-    ("clb-demo0012", "us-west-2", "clb", 45, 0),
-    ("alb-demo0018", "ap-northeast-2", "alb", 50, 1),
+    ("alb-demo0010", "us-east-1", "alb", 0),
+    ("nlb-demo0011", "eu-west-1", "nlb", 2),
+    ("clb-demo0012", "us-west-2", "clb", 0),
+    ("alb-demo0018", "ap-northeast-2", "alb", 1),
 ]
 
-# (display_id, region, bytes_out_14d, age_days)
+# (display_id, region, bytes_out_14d). age_days is 0 as in the real detector.
 NAT_GATEWAYS = [
-    ("nat-demo0013", "us-east-1", 524_288, 35),
-    ("nat-demo0014", "ap-northeast-2", 204_800, 88),
+    ("nat-demo0013", "us-east-1", 524_288),
+    ("nat-demo0014", "ap-northeast-2", 204_800),
 ]
 
 
@@ -113,7 +113,7 @@ def _ebs_findings() -> list[Finding]:
 
 def _eip_findings() -> list[Finding]:
     out = []
-    for eid, region, age in ELASTIC_IPS:
+    for eid, region in ELASTIC_IPS:
         cost = ElasticIpDetector.monthly_cost(region)
         out.append(Finding(
             detector_id=ElasticIpDetector.DETECTOR_ID,
@@ -121,11 +121,10 @@ def _eip_findings() -> list[Finding]:
             display_id=eid,
             region=region,
             size_label="N/A",
-            age_days=age,
+            age_days=0,  # DescribeAddresses gives no age, as in the real detector.
             evidence=[
                 "Elastic IP not associated with any resource",
                 "Domain: vpc",
-                f"Allocated {age} days ago (synthetic demo value)",
             ],
             monthly_cost_usd=cost,
             exorcism_plan=ElasticIpDetector.exorcism(eid, region, cost=cost),
@@ -188,7 +187,7 @@ def _snapshot_findings() -> list[Finding]:
 
 def _load_balancer_findings() -> list[Finding]:
     out = []
-    for lid, region, lb_type, age, tgs in LOAD_BALANCERS:
+    for lid, region, lb_type, tgs in LOAD_BALANCERS:
         cost = LoadBalancerDetector.monthly_cost(lb_type, region)
         is_classic = lb_type == "clb"
         if is_classic:
@@ -210,7 +209,7 @@ def _load_balancer_findings() -> list[Finding]:
             display_id=lid,
             region=region,
             size_label="N/A",
-            age_days=age,
+            age_days=0,  # The API gives no reliable idle age, as in the real detector.
             evidence=evidence,
             monthly_cost_usd=cost,
             exorcism_plan=LoadBalancerDetector.exorcism(
@@ -222,7 +221,7 @@ def _load_balancer_findings() -> list[Finding]:
 
 def _nat_findings() -> list[Finding]:
     out = []
-    for nid, region, bytes_out, age in NAT_GATEWAYS:
+    for nid, region, bytes_out in NAT_GATEWAYS:
         cost = NatGatewayDetector.monthly_cost(region)
         out.append(Finding(
             detector_id=NatGatewayDetector.DETECTOR_ID,
@@ -230,7 +229,7 @@ def _nat_findings() -> list[Finding]:
             display_id=nid,
             region=region,
             size_label="N/A",
-            age_days=age,
+            age_days=0,  # The API gives no reliable idle age, as in the real detector.
             evidence=[
                 "NAT gateway state: available",
                 f"Bytes out to destination (past 14 days): {bytes_out:,}",

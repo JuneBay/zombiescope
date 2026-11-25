@@ -6,6 +6,7 @@ import { LandingScreen } from "./components/LandingScreen";
 import { GraveyardScene } from "./components/GraveyardScene";
 import { CoronerPanel } from "./components/CoronerPanel";
 import { SparedSection } from "./components/SparedSection";
+import { ReportNotices } from "./components/ReportNotices";
 import { playActivationTone } from "./components/SoundToggle";
 
 function initAppState(): AppState {
@@ -90,6 +91,7 @@ export default function App() {
 
       {appState.phase === "graveyard" && appState.report && (
         <>
+          <ReportNotices meta={appState.report.meta} />
           <GraveyardScene
             findings={appState.report.findings}
             filters={appState.filters}

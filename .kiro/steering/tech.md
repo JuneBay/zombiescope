@@ -23,7 +23,7 @@ Not built in this version. There is no `coroner/llm_adapter.py`, no model SDK de
 ## Safety rules for code that touches AWS
 1. Only call AWS APIs whose operation name starts with Describe, List or Get. `scanner/tests/test_read_only.py` enforces this by scanning the scanner source for method calls that start with a mutating verb.
 2. Never hardcode credentials. Use the default boto3 credential chain.
-3. Concurrency is capped: `scan_all` runs at most 5 regions at a time. A retry-with-backoff helper exists in `scanner/zombiescope/retry.py`, but the detectors do not use it yet (Not built in this version); boto3's default retry behaviour applies.
+3. Concurrency is capped: `scan_all` runs at most 5 regions at a time. A retry-with-backoff helper in `scanner/zombiescope/retry.py` (`aws_call`, `paginate_all`) wraps every AWS call the detectors make: up to 5 retries on throttling, waiting 1, 2, 4, 8 and 16 s. Throttling that outlasts the retries skips the region.
 4. An access-denied or unreachable-endpoint error for a region is recorded as "region skipped" with a reason in the report, not a crash. Other errors in one detector skip only that detector. Missing credentials stop the scan with exit code 1.
 
 ## Cost data

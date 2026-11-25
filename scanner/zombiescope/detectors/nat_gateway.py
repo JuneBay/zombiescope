@@ -179,6 +179,7 @@ class NatGatewayDetector(BaseDetector):
     ) -> str:
         return (
             f"# REVIEW BEFORE RUNNING\n"
+            f"set -euo pipefail\n"
             f"# Zombie: NAT Gateway with Low Traffic (Tombstone)\n"
             f"# Estimated monthly savings: ${cost:.2f}\n"
             f"# No data-loss risk: NAT gateways hold no persistent data.\n"

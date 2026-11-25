@@ -14,7 +14,7 @@ inclusion: always
     report.py      builds and validates the report
     scan.py        multi-region scan orchestration
     redact.py      display-id hashing
-    retry.py       throttling retry helper (not yet used by detectors)
+    retry.py       throttling retry helper (used by every detector)
     cli.py         command line entry point
   tools/           demo report generator, price refresh, schema check
   tests/
