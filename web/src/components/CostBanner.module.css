@@ -6,6 +6,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .costDisplay {
@@ -45,5 +47,13 @@
 
   .label {
     font-size: 0.95rem;
+  }
+}
+
+/* Phone width: keep the title clear of the moon in the top-right corner */
+@media (max-width: 480px) {
+  .banner {
+    padding-right: 3.5rem;
+    padding-left: 3.5rem;
   }
 }

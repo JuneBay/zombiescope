@@ -179,16 +179,16 @@
   }
 
   .tombstoneGrid {
-    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
   }
 
   .moon {
-    width: 70px;
-    height: 70px;
-    right: 20px;
-    top: 20px;
-    box-shadow: 0 0 25px rgba(255, 215, 0, 0.2);
+    width: 48px;
+    height: 48px;
+    right: 1rem;
+    top: 1rem;
+    box-shadow: 0 0 20px rgba(255, 215, 0, 0.2);
   }
 
   .emptyMessage {
@@ -220,17 +220,17 @@
   }
 
   .tombstoneGrid {
-    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem;
     margin-top: 1rem;
   }
 
   .moon {
-    width: 60px;
-    height: 60px;
-    right: 10px;
-    top: 10px;
-    box-shadow: 0 0 20px rgba(255, 215, 0, 0.15);
+    width: 48px;
+    height: 48px;
+    right: 0.75rem;
+    top: 0.75rem;
+    box-shadow: 0 0 15px rgba(255, 215, 0, 0.1);
   }
 
   .emptyMessage {
