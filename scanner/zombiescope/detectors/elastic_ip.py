@@ -14,7 +14,12 @@ from typing import Any
 
 import boto3
 
-from zombiescope.detectors.base import BaseDetector, Finding
+from zombiescope.detectors.base import (
+    NO_COMMAND_EVIDENCE,
+    BaseDetector,
+    Finding,
+    warn_if_service_managed_unknown,
+)
 from zombiescope.redact import resolve_display_id, with_redaction_notice
 from zombiescope.resources import load_price_table
 from zombiescope.retry import aws_call
@@ -53,6 +58,7 @@ class ElasticIpDetector(BaseDetector):
         self, session: boto3.Session, region: str, redact: bool = True
     ) -> list[Finding]:
         ec2 = session.client("ec2", region_name=region)
+        warn_if_service_managed_unknown(ec2)
         findings: list[Finding] = []
 
         resp = aws_call(ec2.describe_addresses)
@@ -82,6 +88,9 @@ class ElasticIpDetector(BaseDetector):
             )
             service = self._safe(addr.get("ServiceManaged"))
             allocation_display = resolve_display_id(alloc_id, "eipalloc", redact)
+            if service:
+                # The plan has no command, so the cost is not counted.
+                monthly = 0.0
             # With redaction on, the public IP is left out of the evidence
             # (even hashed, an IPv4 address can be brute-forced).
             evidence = self.build_evidence(
@@ -93,6 +102,8 @@ class ElasticIpDetector(BaseDetector):
                 pool_kind=kind,
                 service_managed=service or None,
             )
+            if service:
+                evidence.append(NO_COMMAND_EVIDENCE)
 
             display_id = allocation_display
 

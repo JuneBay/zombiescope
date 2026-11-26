@@ -2,8 +2,10 @@
 Detector: Stopped EC2 Instances with EBS Storage (stopped_instance)
 
 Finds EC2 instances in `stopped` state that still have EBS volumes attached.
-Instances stopped less than 14 days ago (when the stop time is known) and
-instances with the tag `aws:autoscaling:groupName` are skipped.
+Instances stopped less than 14 days ago (when the stop time is known),
+instances with the tag `aws:autoscaling:groupName`, instances that are members
+of an Auto Scaling group or in its warm pool, and instances managed by an AWS
+service are skipped. A Spot Instance is reported without a terminate command.
 The cost reflects the EBS storage charges (instances in stopped state do not
 incur compute charges, but the attached EBS volumes do).
 
@@ -26,7 +28,13 @@ from zombiescope.detectors.ebs_unattached import (
     snapshot_wait_block,
     type_rate_missing_note,
 )
-from zombiescope.detectors.base import BaseDetector, Finding, is_managed, warn_if_operator_unknown
+from zombiescope.detectors.base import (
+    NO_COMMAND_EVIDENCE,
+    BaseDetector,
+    Finding,
+    is_managed,
+    warn_if_operator_unknown,
+)
 from zombiescope.redact import resolve_display_id, with_redaction_notice
 from zombiescope.resources import load_price_table
 from zombiescope.retry import aws_call, paginate_all
@@ -86,6 +94,7 @@ class StoppedInstanceDetector(BaseDetector):
         )
 
         now = datetime.now(timezone.utc)
+        scaling_ids: set[str] | None = None
 
         for page in pages:
             for reservation in page["Reservations"]:
@@ -104,6 +113,17 @@ class StoppedInstanceDetector(BaseDetector):
                     if not bdms:
                         continue  # No EBS volumes attached; no storage cost.
 
+                    # The tag above is only there when tag propagation is on
+                    # (Auto Scaling user guide, "Tag Auto Scaling groups and
+                    # instances", "EC2 instance tagging lifecycle"), and
+                    # DescribeAutoScalingGroups does not list warm pool
+                    # instances (API reference). So group membership and warm
+                    # pools are read as well, once per region, only now that
+                    # there is a stopped candidate. Errors propagate.
+                    if scaling_ids is None:
+                        scaling_ids = self._scaling_instance_ids(session, region)
+                    if raw_id in scaling_ids:
+                        continue
                     # Collect volume sizes and types
                     volume_ids = [
                         b["Ebs"]["VolumeId"]
@@ -164,6 +184,23 @@ class StoppedInstanceDetector(BaseDetector):
 
                     display_id = resolve_display_id(raw_id, "i", redact)
 
+                    # A Spot Instance cannot simply be terminated: terminating
+                    # one launched from a persistent request re-opens the
+                    # request so that a new Spot Instance can be launched, and
+                    # the request must be cancelled first (EC2 user guide,
+                    # "Manage your Spot Instances", "Stop a Spot Instance" and
+                    # "Terminate a Spot Instance"). Reported, but no command.
+                    is_spot = inst.get("InstanceLifecycle") == "spot"
+                    spot_request: str | None = None
+                    if is_spot:
+                        request_id = inst.get("SpotInstanceRequestId")
+                        spot_request = (
+                            resolve_display_id(request_id, "sir", redact)
+                            if request_id
+                            else "unknown"
+                        )
+                        monthly = 0.0
+
                     evidence = self.build_evidence(
                         region,
                         vol_sizes,
@@ -173,6 +210,12 @@ class StoppedInstanceDetector(BaseDetector):
                         len(kept_volume_ids),
                         vol_perf,
                     )
+                    if is_spot:
+                        evidence.append(
+                            f"Spot Instance from request {spot_request} "
+                            "(InstanceLifecycle spot)"
+                        )
+                        evidence.append(NO_COMMAND_EVIDENCE)
 
                     findings.append(
                         Finding(
@@ -193,6 +236,7 @@ class StoppedInstanceDetector(BaseDetector):
                                     volume_ids=volume_ids,
                                     keep_volume_ids=kept_volume_ids,
                                     redact=redact,
+                                    spot_request=spot_request,
                                 ),
                                 redact,
                             ),
@@ -200,6 +244,36 @@ class StoppedInstanceDetector(BaseDetector):
                     )
 
         return findings
+
+    # -- Auto Scaling membership ---------------------------------------------
+
+    @staticmethod
+    def _scaling_instance_ids(session: boto3.Session, region: str) -> set[str]:
+        """IDs of instances in any Auto Scaling group or warm pool of the region.
+
+        DescribeAutoScalingGroups (paginator) lists the instances of each
+        group; for a group with a WarmPoolConfiguration DescribeWarmPool
+        (paginator) lists the warm pool instances. Errors propagate.
+        """
+        autoscaling = session.client("autoscaling", region_name=region)
+        ids: set[str] = set()
+        warm_groups: list[str] = []
+        for page in paginate_all(autoscaling.get_paginator("describe_auto_scaling_groups")):
+            for group in page.get("AutoScalingGroups", []):
+                ids.update(
+                    i["InstanceId"] for i in group.get("Instances", []) if i.get("InstanceId")
+                )
+                if group.get("WarmPoolConfiguration"):
+                    warm_groups.append(group["AutoScalingGroupName"])
+        for name in warm_groups:
+            for page in paginate_all(
+                autoscaling.get_paginator("describe_warm_pool"),
+                AutoScalingGroupName=name,
+            ):
+                ids.update(
+                    i["InstanceId"] for i in page.get("Instances", []) if i.get("InstanceId")
+                )
+        return ids
 
     # -- evidence ------------------------------------------------------------
 
@@ -281,6 +355,7 @@ class StoppedInstanceDetector(BaseDetector):
         volume_ids: list[str] | None = None,
         keep_volume_ids: list[str] | None = None,
         redact: bool = True,
+        spot_request: str | None = None,
         **kwargs: Any,
     ) -> str:
         """Build the cleanup script.
@@ -289,7 +364,21 @@ class StoppedInstanceDetector(BaseDetector):
         keeps them when the instance is terminated, so the script waits for
         termination and deletes each of them (every volume in *volume_ids*
         has been snapshotted and the snapshot waited on before that).
+
+        *spot_request* (the request ID as shown) marks a Spot Instance: the
+        plan then has comments only and no terminate command.
         """
+        if spot_request is not None:
+            return (
+                f"# REVIEW BEFORE RUNNING\n"
+                f"set -euo pipefail\n"
+                f"# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n"
+                f"# Estimated monthly savings: ${cost:.2f}\n"
+                f"# Spot Instance from request {spot_request} (InstanceLifecycle spot).\n"
+                f"# AWS: terminating it re-opens a persistent request so that a new Spot "
+                f"Instance can be launched; cancel the request first. No terminate "
+                f"command is given.\n"
+            )
         volume_ids = volume_ids or []
         keep_volume_ids = keep_volume_ids or []
         snap_steps = ""

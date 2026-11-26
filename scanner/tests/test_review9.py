@@ -33,7 +33,7 @@ from zombiescope.scan import (
 )
 
 from .test_review7 import _FIXED, _REDIRECT, _TG, _detect, _FakeElbv2, _lb
-from .scaling_stub import EMPTY_SCALING, SCALING_SERVICES
+from .scaling_stub import EC2_META, EMPTY_SCALING, SCALING_SERVICES
 from .test_review8 import (  # noqa: F401  (real_age_floors is a fixture)
     _FakeEc2,
     _instance,
@@ -76,6 +76,8 @@ class _Pager:
 
 
 class _NatEc2:
+    meta = EC2_META  # the detector reads the botocore model (fourteenth review)
+
     def get_paginator(self, name: str) -> _Pager:
         nat = {
             "NatGatewayId": "nat-0abc",

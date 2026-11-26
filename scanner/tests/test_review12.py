@@ -92,11 +92,11 @@ def test_dlm_with_expiration_in_the_past_is_reported_as_last_snapshot(value: str
     assert f"# {expected}" in finding.exorcism_plan
     assert expected == (
         f"Tagged by Data Lifecycle Manager; aws:dlm:expirationTime {value} has "
-        "passed and DLM has not deleted it. AWS lists these causes: the last "
+        "passed and DLM has not deleted it. AWS lists several causes, among them: the last "
         "snapshot of a deleted volume, a policy in the error state, or an "
         "archive-enabled schedule (the tag is then the archive time). The scan "
         "does not read DLM policies; check the policy before deleting"
-    )  # Changed on purpose (thirteenth review, item 8).
+    )  # Changed on purpose (thirteenth review, item 8; fourteenth review, item 7).
     assert DLM_COUNT_EVIDENCE not in finding.evidence
 
 

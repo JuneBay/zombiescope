@@ -25,6 +25,7 @@ from zombiescope.detectors.orphan_snapshot import OrphanSnapshotDetector
 from zombiescope.scan import CREDENTIALS_MESSAGE, ScanResult, scan_region
 
 from .test_review7 import _FakeElbv2, _FakeSession, _lb, _TG
+from .scaling_stub import EC2_META
 from .test_review8 import (  # noqa: F401  (real_age_floors is a fixture)
     _FakeEc2,
     _instance,
@@ -366,6 +367,8 @@ class _Pager:
 
 
 class _NatEc2:
+    meta = EC2_META  # the detector reads the botocore model (fourteenth review)
+
     def __init__(self, nat: dict[str, Any]) -> None:
         self._nat = nat
 

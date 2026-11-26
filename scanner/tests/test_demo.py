@@ -351,6 +351,9 @@ def test_demo_types_without_a_real_age_have_age_zero_and_no_day_wording(demo_rep
             checked.add(f["detector_id"])
             assert f["age_days"] == 0, f["display_id"]
             text = f["coroner"]["cause_of_death"]
+            # Changed on purpose (fourteenth review, item 13): the NAT gateway
+            # text names the fixed 14-day traffic window, not an idle age.
+            text = text.replace("in the last 14 days", "")
             assert "days" not in text.lower(), f"{f['display_id']}: {text}"
     assert checked == {"elastic_ip", "load_balancer", "nat_gateway"}
 

@@ -33,6 +33,7 @@ from .test_review8 import (
     real_age_floors,  # noqa: F401  (fixture)
 )
 from .test_review10 import _snapshot, _snapshot_findings
+from .scaling_stub import EC2_META
 from .test_review8 import EbsUnattachedDetector, _days_ago
 
 
@@ -50,6 +51,9 @@ class _Pager:
 
 
 class _NatEc2:
+    # The real botocore model (fourteenth review, item 1: the detector reads it).
+    meta = EC2_META
+
     def __init__(self, nat: dict[str, Any]) -> None:
         self._nat = nat
 

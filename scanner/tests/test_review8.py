@@ -66,7 +66,13 @@ class _FakeEc2:
         self.addresses: list[dict[str, Any]] = []
         self.existing_volumes: list[dict[str, Any]] = []
         self.image_calls: list[dict[str, Any]] = []
+        # Answer of DescribeLockedSnapshots (fourteenth review, item 2).
+        self.locked: list[dict[str, Any]] = []
+        self.locked_calls: list[dict[str, Any]] = []
 
+    def describe_locked_snapshots(self, **kwargs: Any) -> dict[str, Any]:
+        self.locked_calls.append(kwargs)
+        return {"Snapshots": self.locked}
     def get_paginator(self, name: str) -> _Pager:
         fns = {
             "describe_volumes": lambda **kw: {"Volumes": self.volumes},

@@ -237,11 +237,13 @@ def _extract_nat_price(index: dict[str, Any]) -> float | None:
     or "RegionalNatGateway-Hours", locationType="AWS Region".
 
     The usagetype has a region prefix in most regions (e.g.
-    "USE2-RegionalNatGateway-Hours"), so we match by suffix.
-    We prefer "RegionalNatGateway-Hours" and fall back to "NatGateway-Hours".
+    "USE2-NatGateway-Hours"), so we match by suffix.
+    The scanner reports only zonal NAT gateways, so we prefer the zonal
+    "NatGateway-Hours" usage type and fall back to "RegionalNatGateway-Hours"
+    only when the region has no zonal one.
     """
     best_price: float | None = None
-    best_is_regional = False
+    best_is_zonal = False
 
     for sku, product in index.get("products", {}).items():
         attrs = product.get("attributes", {})
@@ -251,19 +253,19 @@ def _extract_nat_price(index: dict[str, Any]) -> float | None:
             continue
         usagetype = attrs.get("usagetype", "")
         is_regional = usagetype.endswith("RegionalNatGateway-Hours")
-        is_standard = usagetype.endswith("NatGateway-Hours") and not is_regional
+        is_zonal = usagetype.endswith("NatGateway-Hours") and not is_regional
 
-        if not (is_regional or is_standard):
+        if not (is_regional or is_zonal):
             continue
 
         price = _get_on_demand_price(index, sku)
         if price is None:
             continue
 
-        # Prefer regional over standard
-        if best_price is None or (is_regional and not best_is_regional):
+        # Prefer zonal over regional
+        if best_price is None or (is_zonal and not best_is_zonal):
             best_price = price
-            best_is_regional = is_regional
+            best_is_zonal = is_zonal
 
     return best_price
 

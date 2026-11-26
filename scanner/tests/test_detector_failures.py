@@ -262,6 +262,10 @@ def test_coroner_states_no_days_when_age_unknown(detector_id: str) -> None:
         monthly_cost_usd=1.0,
     )
     text = RuleBasedCoroner().explain(finding)["cause_of_death"]
+    # Changed on purpose (fourteenth review, item 13): the NAT gateway text names
+    # the fixed 14-day traffic window ("in the last 14 days"). That is the
+    # observation window, not an idle age, so only that phrase is allowed.
+    text = text.replace("in the last 14 days", "")
     assert not re.search(r"\d+\s+days?", text), text
     assert "0 days" not in text
 

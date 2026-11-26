@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -38,6 +40,45 @@ def _load_balancers_are_old_enough(monkeypatch: pytest.MonkeyPatch) -> None:
         "_now_utc",
         lambda: datetime.now(timezone.utc) + timedelta(days=30),
     )
+
+
+@pytest.fixture(autouse=True)
+def locked_snapshots(monkeypatch: pytest.MonkeyPatch) -> "LockedSnapshotsAnswer":
+    """Answer DescribeLockedSnapshots for moto tests (moto 5.2.5 has no such call).
+
+    Registers a botocore ``before-call.ec2.DescribeLockedSnapshots`` handler on
+    every session created during the test; it returns an empty answer, so the
+    real code path of the detector runs. A test can set ``pages`` (NextToken ->
+    answer; the first page has the key ``None``) or ``error`` and read
+    ``requests`` (the request body of every call).
+    """
+    from botocore import handlers
+
+    answer = LockedSnapshotsAnswer()
+
+    def handler(params: dict[str, Any], **kwargs: Any) -> Any:
+        body = dict(params.get("body") or {})
+        answer.requests.append(body)
+        if answer.error is not None:
+            raise answer.error
+        page = answer.pages.get(body.get("NextToken"), {"Snapshots": []})
+        return SimpleNamespace(status_code=200, headers={}, content=b""), page
+
+    monkeypatch.setattr(
+        handlers,
+        "BUILTIN_HANDLERS",
+        [*handlers.BUILTIN_HANDLERS, ("before-call.ec2.DescribeLockedSnapshots", handler)],
+    )
+    return answer
+
+
+class LockedSnapshotsAnswer:
+    """What the DescribeLockedSnapshots handler returns, and what it was asked."""
+
+    def __init__(self) -> None:
+        self.pages: dict[str | None, dict[str, Any]] = {}
+        self.error: Exception | None = None
+        self.requests: list[dict[str, Any]] = []
 
 
 @pytest.fixture(autouse=True)

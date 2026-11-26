@@ -16,7 +16,12 @@ from typing import Any
 
 import boto3
 
-from zombiescope.detectors.base import BaseDetector, Finding
+from zombiescope.detectors.base import (
+    NO_COMMAND_EVIDENCE,
+    BaseDetector,
+    Finding,
+    warn_if_availability_mode_unknown,
+)
 from zombiescope.redact import resolve_display_id, with_redaction_notice
 from zombiescope.resources import load_price_table
 from zombiescope.retry import aws_call, paginate_all
@@ -57,6 +62,7 @@ class NatGatewayDetector(BaseDetector):
         ec2 = session.client("ec2", region_name=region)
         cw = session.client("cloudwatch", region_name=region)
         findings: list[Finding] = []
+        mode_unknown = warn_if_availability_mode_unknown(ec2)
 
         paginator = ec2.get_paginator("describe_nat_gateways")
         pages = paginate_all(
@@ -73,12 +79,21 @@ class NatGatewayDetector(BaseDetector):
                 if tags.get("zombiescope:ignore", "").lower() == "true":
                     continue
 
-                # Regional NAT gateways report their metrics per Availability
-                # Zone (VPC user guide, "CloudWatch metrics for your NAT
-                # gateway", dimensions table), so the NatGatewayId-only query
-                # has no data for them. Not checked. AvailabilityMode is read
-                # with .get: botocore 1.34 does not have the field.
-                if ngw.get("AvailabilityMode") == "regional":
+                # Regional NAT gateways use the NatGatewayId dimension together
+                # with AvailabilityZone (Amazon VPC user guide, "CloudWatch
+                # metrics for your NAT gateway", dimensions table:
+                # https://docs.aws.amazon.com/vpc/latest/userguide/metrics-dimensions-nat-gateway.html).
+                # CloudWatch returns statistics only for the dimension
+                # combinations that were published (CloudWatch user guide,
+                # "Amazon CloudWatch concepts", section "Dimension
+                # combinations":
+                # https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html),
+                # so the NatGatewayId-only query has no data for a regional
+                # gateway. Not checked. botocore 1.34.0 has no
+                # NatGateway.AvailabilityMode member, so the parser drops the
+                # field; then (mode_unknown) the finding is kept but gets no
+                # delete command.
+                if not mode_unknown and ngw.get("AvailabilityMode") == "regional":
                     continue
 
                 # A NAT gateway younger than the traffic window has not been
@@ -108,6 +123,18 @@ class NatGatewayDetector(BaseDetector):
                 display_id = resolve_display_id(raw_id, "nat", redact)
 
                 evidence = self.build_evidence(region, state, total_bytes)
+                if mode_unknown:
+                    # No delete command, so the cost is not counted.
+                    import botocore
+
+                    monthly = 0.0
+                    evidence.append(
+                        f"Regional or zonal is not known (botocore "
+                        f"{botocore.__version__} has no AvailabilityMode). A "
+                        "regional NAT gateway has no data under the "
+                        "NatGatewayId-only query."
+                    )
+                    evidence.append(NO_COMMAND_EVIDENCE)
 
                 findings.append(
                     Finding(
@@ -130,6 +157,7 @@ class NatGatewayDetector(BaseDetector):
                                     for a in alloc_ids
                                 ],
                                 private=ngw.get("ConnectivityType") == "private",
+                                no_delete=mode_unknown,
                             ),
                             redact,
                         ),
@@ -240,6 +268,7 @@ class NatGatewayDetector(BaseDetector):
         cost: float = 0.0,
         allocation_ids: list[str] | None = None,
         private: bool = False,
+        no_delete: bool = False,
         **kwargs: Any,
     ) -> str:
         alloc_ids = allocation_ids or []
@@ -280,6 +309,30 @@ class NatGatewayDetector(BaseDetector):
                 f"# or recovery would exceed your Elastic IP quota. Uncomment only if\n"
                 f"# nothing allowlists it.\n"
                 f"{release}"
+            )
+        if no_delete:
+            step3 = step3.replace(
+                "# Step 3 (optional) - release",
+                "# Optional, after the NAT gateway is deleted - release",
+            )
+            return (
+                f"# REVIEW BEFORE RUNNING\n"
+                f"set -euo pipefail\n"
+                f"# Zombie: NAT Gateway with Low Traffic (Tombstone)\n"
+                f"# Estimated monthly savings: ${cost:.2f}\n"
+                f"# No data-loss risk: NAT gateways hold no persistent data.\n"
+                f"# No delete command is given: this botocore has no NatGateway\n"
+                f"# AvailabilityMode field, so regional and zonal NAT gateways cannot be\n"
+                f"# told apart. A regional NAT gateway has no data under the\n"
+                f"# NatGatewayId-only query. Upgrade boto3/botocore and scan again, or\n"
+                f"# check the gateway in the console.\n"
+                f"# WARNING: route table entries that point at this NAT gateway are left\n"
+                f"# without a target (blackhole) once it is deleted; update those routes.\n"
+                f"# The low-traffic test looks only at BytesOutToDestination\n"
+                f"# (bytes sent out through the NAT gateway to the destination), under 1 MiB in the last 14 days.\n"
+                f"# Deleting the NAT gateway {display_id} is not scripted here.\n"
+                f"\n"
+                f"{step3}"
             )
         return (
             f"# REVIEW BEFORE RUNNING\n"

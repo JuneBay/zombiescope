@@ -39,6 +39,8 @@ class RuleBasedCoroner:
                 "Deleting this volume destroys its data if no snapshot "
                 "has been taken. A deleted volume cannot be restored unless a "
                 "Recycle Bin retention rule matches it. "
+                "While it is in the Recycle Bin it is billed at the same rate, so "
+                "the savings start when the retention period ends. "
                 "Verify the data is no longer needed before proceeding."
             ),
             "check_first": [
@@ -55,8 +57,9 @@ class RuleBasedCoroner:
             ),
             "risk": (
                 "Releasing an EIP is low-risk: no data is stored or lost. "
-                "However, the public IP is released and reassigned; if you need it "
-                "again, you must allocate a new address."
+                "A released address goes back to the pool. AWS says you might be "
+                "able to recover it, but not if it was allocated to another "
+                "account or recovery would exceed your Elastic IP quota."
             ),
             "check_first": [
                 "Verify the IP is no longer used by any DNS records or external services.",
@@ -97,7 +100,9 @@ class RuleBasedCoroner:
             ),
             "risk": (
                 "A deleted snapshot cannot be restored unless a Recycle Bin "
-                "retention rule matches it. The source "
+                "retention rule matches it. While it is in the Recycle Bin it is "
+                "billed at the same rate, so the savings start when the retention "
+                "period ends. The source "
                 "volume ID is not found and no AMI, launch template or launch "
                 "configuration references this snapshot, but "
                 "it may be a copy (for example a disaster-recovery copy) with an "
@@ -135,7 +140,8 @@ class RuleBasedCoroner:
             "cause_of_death": (
                 "This NAT Gateway has been idle or underutilized for {age_days} days and "
                 "processed virtually no outbound traffic in the past 14 days but is still "
-                "charged hourly. It is likely abandoned or temporarily idle pending cleanup."
+                "charged hourly. No traffic was sent through it in the last 14 days; "
+                "check whether anything still routes through it."
             ),
             "risk": (
                 "Deleting a NAT Gateway is low-risk from a data perspective: it does not "
@@ -168,7 +174,8 @@ class RuleBasedCoroner:
         "nat_gateway": (
             "This NAT Gateway processed virtually no outbound traffic during the "
             "observation window shown in the evidence, but it is still charged hourly. "
-            "It is likely abandoned or idle pending cleanup. AWS does not report how "
+            "No traffic was sent through it in the last 14 days; check whether "
+            "anything still routes through it. AWS does not report how "
             "long it has been idle."
         ),
     }
@@ -187,6 +194,17 @@ class RuleBasedCoroner:
         size = finding.size_label
 
         if age == 0 and det in self.NO_AGE_CAUSE_OF_DEATH:
+            if det == "elastic_ip" and any(
+                "AWS does not charge for BYOIP addresses" in item
+                for item in finding.evidence
+            ):
+                return (
+                    "This Elastic IP address is not associated with any instance or "
+                    "network interface. AWS does not charge for BYOIP public IPv4 "
+                    "addresses (VPC pricing, Public IPv4 Address); this address is "
+                    "reported because it is not associated. AWS does not report how "
+                    "long it has been idle."
+                )
             return self.NO_AGE_CAUSE_OF_DEATH[det]
 
         if det == "ebs_unattached":
@@ -256,6 +274,18 @@ class RuleBasedCoroner:
 
         risk = template["risk"]
         check_first = template["check_first"]
+
+        # A service-managed Elastic IP has no release command in its plan.
+        if finding.detector_id == "elastic_ip":
+            prefix = "Managed by service: "
+            for item in finding.evidence:
+                if item.startswith(prefix):
+                    service = item[len(prefix):].split(" ", 1)[0]
+                    risk = (
+                        f"No release command is given: the address is managed by "
+                        f"{service}."
+                    )
+                    break
 
         # Classic load balancers have registered instances, not target groups.
         if (

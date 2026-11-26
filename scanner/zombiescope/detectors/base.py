@@ -50,6 +50,66 @@ def warn_if_operator_unknown(ec2: Any) -> None:
     )
 
 
+_model_warnings_shown: set[str] = set()
+
+NO_COMMAND_EVIDENCE = "Cost not counted: no command is given for this finding."
+
+
+def has_runnable_command(plan: str) -> bool:
+    """True if *plan* has a line that starts with ``aws `` (after stripping spaces)."""
+    return any(line.strip().startswith("aws ") for line in plan.splitlines())
+
+
+def model_lacks_member(ec2: Any, shape: str, member: str) -> bool:
+    """True if the client's botocore model has no *member* on structure *shape*.
+
+    An older botocore drops fields it does not know when it parses a response.
+    """
+    return member not in ec2.meta.service_model.shape_for(shape).members
+
+
+def warn_once_if_member_missing(
+    ec2: Any, shape: str, member: str, key: str, text: str
+) -> bool:
+    """Print ``botocore <version> <text>`` once on stderr if the model lacks the member.
+
+    Returns True when the member is missing (warned now or before).
+    """
+    if not model_lacks_member(ec2, shape, member):
+        return False
+    if key not in _model_warnings_shown:
+        _model_warnings_shown.add(key)
+        import botocore
+
+        print(f"botocore {botocore.__version__} {text}", file=sys.stderr)
+    return True
+
+
+def warn_if_service_managed_unknown(ec2: Any) -> bool:
+    """Warn once if the model has no Address.ServiceManaged member; True if missing."""
+    return warn_once_if_member_missing(
+        ec2,
+        "Address",
+        "ServiceManaged",
+        "address_service_managed",
+        "has no Address ServiceManaged field; Elastic IP addresses managed by "
+        "AWS services cannot be recognised. Upgrade boto3/botocore.",
+    )
+
+
+def warn_if_availability_mode_unknown(ec2: Any) -> bool:
+    """Warn once if the model has no NatGateway.AvailabilityMode member; True if missing."""
+    return warn_once_if_member_missing(
+        ec2,
+        "NatGateway",
+        "AvailabilityMode",
+        "nat_availability_mode",
+        "has no NatGateway AvailabilityMode field; regional NAT gateways cannot "
+        "be told apart from zonal ones, so NAT gateway findings get no delete "
+        "command. Upgrade boto3/botocore.",
+    )
+
+
 @dataclass
 class Finding:
     """A single zombie resource found during a region scan.

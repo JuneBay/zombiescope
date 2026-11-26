@@ -8,6 +8,7 @@ Finds snapshots that are:
     this does not prove the volume is gone)
   - not referenced by an AMI (disabled AMIs included), a launch template
     version or a launch configuration
+  - not locked (EBS snapshot lock: compliance, governance or cooling-off)
 
 Snapshots tagged `zombiescope:ignore=true` or `zombiescope:backup`, snapshots
 with a tag key starting with `aws:backup:` (managed by AWS Backup), and
@@ -50,6 +51,10 @@ _DLM_EXPIRATION_TAG = "aws:dlm:expirationTime"
 
 _DLM_ARCHIVED_TAG = "aws:dlm:archived"
 
+# Snapshot lock states in which AWS does not let the snapshot be deleted. The
+# state "expired" is not in this set: the snapshot is then not locked.
+_ACTIVE_LOCK_STATES = frozenset({"compliance", "governance", "compliance-cooloff"})
+
 DLM_COUNT_EVIDENCE = (
     "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag; AWS "
     "documents that tag for age-based schedules, so this is taken to be a "
@@ -75,7 +80,7 @@ def dlm_age_evidence(value: str) -> str:
     """Evidence for an age-based DLM snapshot whose expiration time has passed."""
     return (
         f"Tagged by Data Lifecycle Manager; aws:dlm:expirationTime {value} has "
-        "passed and DLM has not deleted it. AWS lists these causes: the last "
+        "passed and DLM has not deleted it. AWS lists several causes, among them: the last "
         "snapshot of a deleted volume, a policy in the error state, or an "
         "archive-enabled schedule (the tag is then the archive time). The scan "
         "does not read DLM policies; check the policy before deleting"
@@ -186,6 +191,7 @@ class OrphanSnapshotDetector(BaseDetector):
         paginator = ec2.get_paginator("describe_snapshots")
         pages = paginate_all(paginator, OwnerIds=["self"])
         lt_lc_ids: set[str] | None = None
+        locked_ids: set[str] | None = None
 
         for page in pages:
             for snap in page["Snapshots"]:
@@ -206,7 +212,10 @@ class OrphanSnapshotDetector(BaseDetector):
                 is_dlm = any(k.startswith(_DLM_TAG_PREFIX) for k in tags)
                 # Pre-provisioned snapshots made by EC2 Fast Launch (Windows
                 # guide, "Manage costs for EC2 Fast Launch underlying
-                # resources"): EC2 owns them, so they are not reported.
+                # resources"): made by EC2 Fast Launch (tag CreatedBy = EC2
+                # Fast Launch). The page says only that EC2 adds the tag to the
+                # resources it creates; it does not say whether you may delete
+                # them, so they are not reported.
                 if tags.get("CreatedBy") == "EC2 Fast Launch":
                     continue
                 is_archived = snap.get("StorageTier") == "archive"
@@ -258,6 +267,14 @@ class OrphanSnapshotDetector(BaseDetector):
                 if snap_id in lt_lc_ids:
                     continue
 
+                # A locked snapshot cannot be deleted by any user while it is
+                # locked (EBS user guide, "Amazon EBS snapshot lock"). Read once
+                # per region, only now that a snapshot would be reported;
+                # errors propagate (a failed lookup is not "not locked").
+                if locked_ids is None:
+                    locked_ids = self._locked_snapshot_ids(ec2)
+                if snap_id in locked_ids:
+                    continue
                 monthly = self.monthly_cost(size_gib, region)
 
                 display_id = resolve_display_id(snap_id, "snap", redact)
@@ -294,6 +311,36 @@ class OrphanSnapshotDetector(BaseDetector):
                 )
 
         return findings
+
+    # -- snapshot lock -------------------------------------------------------
+
+    @staticmethod
+    def _locked_snapshot_ids(ec2: Any) -> set[str]:
+        """IDs of snapshots whose lock state is compliance, governance or
+        compliance-cooloff (DescribeLockedSnapshots).
+
+        EBS user guide, "Amazon EBS snapshot lock concepts", "Lock state": the
+        state ``expired`` means the snapshot is not locked and can be deleted.
+        EC2 API reference, DescribeLockedSnapshots: MaxResults 5-1000, NextToken
+        is null when there are no more items. The page does not say whether
+        unlocked snapshots are returned, so only the lock state decides. No
+        SnapshotIds are sent (the page gives no maximum for them) and the
+        NextToken is followed by hand (the operation has no paginator).
+        Errors propagate.
+        """
+        locked: set[str] = set()
+        token: str | None = None
+        while True:
+            kwargs: dict[str, Any] = {"MaxResults": 1000}
+            if token:
+                kwargs["NextToken"] = token
+            resp = aws_call(ec2.describe_locked_snapshots, **kwargs)
+            for info in resp.get("Snapshots", []):
+                if info.get("LockState") in _ACTIVE_LOCK_STATES and info.get("SnapshotId"):
+                    locked.add(info["SnapshotId"])
+            token = resp.get("NextToken")
+            if not token:
+                return locked
 
     # -- launch template / launch configuration references -------------------
 
