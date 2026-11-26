@@ -78,7 +78,7 @@ class ElasticIpDetector(BaseDetector):
             if kind != "amazon":
                 monthly = 0.0
             pool_display = (
-                resolve_display_id(pool, "ipv4pool", redact) if pool else None
+                resolve_display_id(pool, "pool", redact) if pool else None
             )
             service = self._safe(addr.get("ServiceManaged"))
             allocation_display = resolve_display_id(alloc_id, "eipalloc", redact)
@@ -168,8 +168,8 @@ class ElasticIpDetector(BaseDetector):
         kind = pool_kind or (ElasticIpDetector.pool_kind(pool) if pool else "amazon")
         if pool and kind == "byoip":
             evidence.append(
-                f"Address pool: {pool} (Bring Your Own IP; AWS does not charge "
-                "for BYOIP public IPv4 addresses)"
+                f"Address pool: {pool} (a public IPv4 pool you own, not the Amazon "
+                "pool; AWS does not charge for BYOIP addresses)"
             )
         elif pool and kind == "ipam":
             evidence.append(
@@ -186,7 +186,8 @@ class ElasticIpDetector(BaseDetector):
             evidence.append(f"Idle charge: ${rate:.4f}/hour")
         if service_managed:
             evidence.append(
-                f"Managed by service: {service_managed}; release it through that service"
+                f"Managed by service: {service_managed} "
+                "(DescribeAddresses ServiceManaged)"
             )
         if used_fallback:
             evidence.append(
@@ -218,19 +219,27 @@ class ElasticIpDetector(BaseDetector):
         **kwargs: Any,
     ) -> str:
         managed = (
-            f"# WARNING: Managed by service: {service_managed}; release it through that service.\n"
-            if service_managed
-            else ""
+            f"# Managed by service: {service_managed} (DescribeAddresses ServiceManaged).\n"
+            "# No release command is given for a service-managed address; manage it in that service.\n"
         )
+        if service_managed:
+            return f"""\
+# REVIEW BEFORE RUNNING
+set -euo pipefail
+# Zombie: Unassociated Elastic IP (Tombstone)
+# Estimated monthly savings: ${cost:.2f}
+# No data-loss risk: Elastic IPs hold no data.
+{managed}"""
         return f"""\
 # REVIEW BEFORE RUNNING
 set -euo pipefail
 # Zombie: Unassociated Elastic IP (Tombstone)
 # Estimated monthly savings: ${cost:.2f}
 # No data-loss risk: Elastic IPs hold no data.
-{managed}# WARNING: releasing the address is permanent.
-# The same public IP may not be available again. Check that nothing allowlists
-# or points DNS at it.
+# WARNING: a released address goes back to the pool. AWS says you might be able
+# to recover it, but not if it was allocated to another account or recovery
+# would exceed your Elastic IP quota. Check that nothing allowlists or points
+# DNS at it.
 
 # Release the unassociated Elastic IP
 aws ec2 release-address \\

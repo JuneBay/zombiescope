@@ -36,8 +36,10 @@ class RuleBasedCoroner:
                 "yet AWS charges you for the unused storage every month."
             ),
             "risk": (
-                "Deleting this volume permanently destroys its data if no snapshot "
-                "has been taken. Verify the data is no longer needed before proceeding."
+                "Deleting this volume destroys its data if no snapshot "
+                "has been taken. A deleted volume cannot be restored unless a "
+                "Recycle Bin retention rule matches it. "
+                "Verify the data is no longer needed before proceeding."
             ),
             "check_first": [
                 "Confirm the volume is not needed for archival or compliance.",
@@ -94,7 +96,8 @@ class RuleBasedCoroner:
                 "AWS charges you monthly for snapshot storage."
             ),
             "risk": (
-                "Deleting a snapshot is permanent and unrecoverable. The source "
+                "A deleted snapshot cannot be restored unless a Recycle Bin "
+                "retention rule matches it. The source "
                 "volume ID is not found and no AMI, launch template or launch "
                 "configuration references this snapshot, but "
                 "it may be a copy (for example a disaster-recovery copy) with an "

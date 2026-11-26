@@ -40,7 +40,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 - [x] **T13** – Write `scanner/zombiescope/detectors/load_balancer.py`: `detect()` calls `elbv2.DescribeLoadBalancers`, `elbv2.DescribeTargetGroups`, `elbv2.DescribeTargetHealth` for ALB/NLB; calls `elb.DescribeLoadBalancers` and `elb.DescribeInstanceHealth` for CLB; skips ignored tags; creates Finding per empty LB. `exorcism()` uses `elbv2 delete-load-balancer` or `elb delete-load-balancer`. Write `tests/test_load_balancer.py` with moto. *(R08, R10, R11, R12, P01, P09)*
 
-- [x] **T14** – Write `scanner/zombiescope/detectors/nat_gateway.py`: `detect()` calls `ec2.DescribeNatGateways(Filters=[state=available])`, then `cloudwatch.GetMetricData` for `NatGatewayBytesOutToDestination` over the past 14 days; creates Finding when total < 1 MiB; skips ignored tags. `exorcism()` uses `ec2 delete-nat-gateway`. Write `tests/test_nat_gateway.py` with moto and mocked CloudWatch. *(R09, R10, R11, R12, P01, P09)*
+- [x] **T14** – Write `scanner/zombiescope/detectors/nat_gateway.py`: `detect()` calls `ec2.DescribeNatGateways(Filters=[state=available])`, then `cloudwatch.GetMetricData` for `BytesOutToDestination` over the past 14 days; creates Finding when total < 1 MiB; skips ignored tags. `exorcism()` uses `ec2 delete-nat-gateway`. Write `tests/test_nat_gateway.py` with moto and mocked CloudWatch. *(R09, R10, R11, R12, P01, P09)*
 
 ---
 

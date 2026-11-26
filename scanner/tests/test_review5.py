@@ -408,12 +408,16 @@ def test_stopped_detector_evidence_uses_stop_basis_when_stop_date_known() -> Non
     def ok(**kwargs):
         return {"Volumes": [{"VolumeType": "gp3", "Size": 20}]}
 
-    stop_day = (datetime.now(timezone.utc) - timedelta(days=9)).strftime("%Y-%m-%d")
+    # The stop time keeps its own hour, minute and second, so the age is 9 at
+    # any time of day (a fixed 10:00 made it 8 between 00:00 and 10:00 UTC).
+    stop_time = (datetime.now(timezone.utc) - timedelta(days=9)).strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
     session = _stopped_instance_session(
-        ok, state_reason=f"User initiated ({stop_day} 10:00:00 GMT)", launched_days_ago=400
+        ok, state_reason=f"User initiated ({stop_time} GMT)", launched_days_ago=400
     )
     f = StoppedInstanceDetector().detect(session, REGION)[0]
-    assert f.age_days in (9, 10)
+    assert f.age_days == 9
     assert f"Age: {f.age_days} days since stopped" in f.evidence
     assert f"stopped for {f.age_days} days" in _cause(f)
 

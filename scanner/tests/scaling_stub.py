@@ -22,3 +22,22 @@ class EmptyScalingClient:
 
 EMPTY_SCALING = EmptyScalingClient()
 SCALING_SERVICES = ("autoscaling", "ecs")
+
+
+
+def _real_ec2_meta() -> Any:
+    """The `meta` of a real boto3 EC2 client (no network call is made).
+
+    Stub EC2 clients expose it so detectors can read the service model.
+    """
+    import boto3
+
+    return boto3.client(
+        "ec2",
+        region_name="us-east-1",
+        aws_access_key_id="test",
+        aws_secret_access_key="test",
+    ).meta
+
+
+EC2_META = _real_ec2_meta()

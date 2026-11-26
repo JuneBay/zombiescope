@@ -551,6 +551,17 @@ class LoadBalancerDetector(BaseDetector):
             )
 
         if use_elbv2:
+            not_checked = (
+                "# Not checked: Spot Fleet LoadBalancersConfig, target groups managed from\n"
+                "# Kubernetes, or any other owner that can scale to zero.\n"
+            )
+        else:
+            not_checked = (
+                "# Not checked: Spot Fleet LoadBalancersConfig, or any other owner that\n"
+                "# can scale to zero.\n"
+            )
+
+        if use_elbv2:
             state_note = (
                 "# It has no registered targets (or only draining/unused ones),\n"
                 "# no redirect or fixed-response listener actions, and none of\n"
@@ -570,6 +581,7 @@ class LoadBalancerDetector(BaseDetector):
             f"# Zombie: Load Balancer with No Registered Targets (Tombstone)\n"
             f"# Estimated monthly savings: ${cost:.2f}\n"
             f"# No data-loss risk: load balancers hold no data.\n"
+            f"{not_checked}"
             f"{state_note}"
             f"\n"
             f"# Delete the idle load balancer\n"

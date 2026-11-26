@@ -36,7 +36,7 @@ from zombiescope.detectors.stopped_instance import StoppedInstanceDetector
 from zombiescope.redact import make_display_id, new_redaction_key
 from zombiescope.scan import CREDENTIAL_ERRORS, scan_all, scan_region
 
-from .scaling_stub import EMPTY_SCALING, SCALING_SERVICES
+from .scaling_stub import EC2_META, EMPTY_SCALING, SCALING_SERVICES
 from .test_review7 import _TG, _detect, _FakeElbv2, _lb
 
 REGION = "us-east-1"
@@ -55,6 +55,8 @@ class _Pager:
 
 class _FakeEc2:
     """Minimal stubbed EC2 client."""
+
+    meta = EC2_META
 
     def __init__(self) -> None:
         self.volumes: list[dict[str, Any]] = []

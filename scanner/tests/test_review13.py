@@ -88,9 +88,10 @@ def test_pool_byoip() -> None:
     pool = "ipv4pool-ec2-0123456789abcdef"
     [f] = _eip_findings(_eip(PublicIpv4Pool=pool), redact=False)
     assert f.monthly_cost_usd == 0
+    # Changed on purpose (thirteenth review, item 12): wording is no longer "Bring Your Own IP".
     assert (
-        f"Address pool: {pool} (Bring Your Own IP; AWS does not charge for BYOIP "
-        "public IPv4 addresses)"
+        f"Address pool: {pool} (a public IPv4 pool you own, not the Amazon pool; "
+        "AWS does not charge for BYOIP addresses)"
     ) in f.evidence
 
 
@@ -117,7 +118,7 @@ def test_pool_other() -> None:
 @pytest.mark.parametrize(
     "pool,fragment",
     [
-        ("ipv4pool-ec2-0123456789abcdef", "Bring Your Own IP"),
+        ("ipv4pool-ec2-0123456789abcdef", "a public IPv4 pool you own"),
         ("ipam-pool-0123456789abcdef0", "IPAM pool"),
         ("mystery-pool", "not the Amazon pool"),
     ],
@@ -129,7 +130,8 @@ def test_pool_id_is_redacted_in_evidence(pool: str, fragment: str) -> None:
     assert fragment in line
     assert f.monthly_cost_usd == 0
     assert pool not in f.exorcism_plan
-
+    # Item 10 (thirteenth review): the redacted pool ID has the prefix "pool" for every kind.
+    assert "Address pool: pool-" in line
 
 # -- text that named only AMIs ----------------------------------------------
 

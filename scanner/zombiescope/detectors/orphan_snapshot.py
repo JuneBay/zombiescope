@@ -54,7 +54,8 @@ DLM_COUNT_EVIDENCE = (
     "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag; AWS "
     "documents that tag for age-based schedules, so this is taken to be a "
     "count-based schedule snapshot, which DLM no longer manages once the "
-    "source volume is deleted"
+    "source volume is deleted; it may also be a DLM copy whose copy rule "
+    "still keeps it; check the policy before deleting"
 )
 
 DLM_ARCHIVED_EVIDENCE = (
@@ -74,8 +75,10 @@ def dlm_age_evidence(value: str) -> str:
     """Evidence for an age-based DLM snapshot whose expiration time has passed."""
     return (
         f"Tagged by Data Lifecycle Manager; aws:dlm:expirationTime {value} has "
-        "passed; an age-based schedule keeps the last snapshot of a deleted "
-        "volume, which must be deleted manually"
+        "passed and DLM has not deleted it. AWS lists these causes: the last "
+        "snapshot of a deleted volume, a policy in the error state, or an "
+        "archive-enabled schedule (the tag is then the archive time). The scan "
+        "does not read DLM policies; check the policy before deleting"
     )
 
 
@@ -131,6 +134,12 @@ def _get_snapshot_rate(region: str) -> tuple[float, bool]:
         region_data = _REGIONS[_FALLBACK_REGION]
         fallback = True
     return region_data.get("snapshot", 0.05), fallback
+
+
+def _include_managed(client: Any, operation: str) -> dict[str, Any]:
+    """{"IncludeManagedResources": True} if the client's model has it, else {}."""
+    members = client.meta.service_model.operation_model(operation).input_shape.members
+    return {"IncludeManagedResources": True} if "IncludeManagedResources" in members else {}
 
 
 def _now_utc() -> datetime:
@@ -195,6 +204,11 @@ class OrphanSnapshotDetector(BaseDetector):
                 if any(k.startswith(_MANAGED_TAG_PREFIXES) for k in tags):
                     continue
                 is_dlm = any(k.startswith(_DLM_TAG_PREFIX) for k in tags)
+                # Pre-provisioned snapshots made by EC2 Fast Launch (Windows
+                # guide, "Manage costs for EC2 Fast Launch underlying
+                # resources"): EC2 owns them, so they are not reported.
+                if tags.get("CreatedBy") == "EC2 Fast Launch":
+                    continue
                 is_archived = snap.get("StorageTier") == "archive"
                 start_time: datetime = snap["StartTime"]
                 if start_time.tzinfo is None:
@@ -299,7 +313,14 @@ class OrphanSnapshotDetector(BaseDetector):
                     found.add(snap)
 
         template_ids: list[str] = []
-        for page in paginate_all(ec2.get_paginator("describe_launch_templates")):
+        # Managed launch templates are hidden from list operations by default
+        # (EC2 user guide, "Amazon EC2 managed instances"). Ask for them only
+        # when the client's model has the parameter (botocore 1.34 does not).
+        lt_extra = _include_managed(ec2, "DescribeLaunchTemplates")
+        ltv_extra = _include_managed(ec2, "DescribeLaunchTemplateVersions")
+        for page in paginate_all(
+            ec2.get_paginator("describe_launch_templates"), **lt_extra
+        ):
             template_ids.extend(
                 t["LaunchTemplateId"] for t in page.get("LaunchTemplates", [])
             )
@@ -307,6 +328,7 @@ class OrphanSnapshotDetector(BaseDetector):
             for page in paginate_all(
                 ec2.get_paginator("describe_launch_template_versions"),
                 LaunchTemplateId=template_id,
+                **ltv_extra,
             ):
                 for version in page.get("LaunchTemplateVersions", []):
                     data = version.get("LaunchTemplateData") or {}

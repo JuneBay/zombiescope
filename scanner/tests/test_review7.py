@@ -449,7 +449,7 @@ def test_nat_plan_lists_allocation_and_has_commented_release_step() -> None:
     assert release_at > plan.index("aws ec2 wait nat-gateway-deleted")
     release_line_start = plan.rfind("\n", 0, release_at) + 1
     assert plan[release_line_start:release_at].lstrip().startswith("#")
-    assert "WARNING" in plan and "lose" in plan
+    assert "WARNING" in plan and "a released address goes back to the pool" in plan  # item 6a
     # No uncommented release-address line.
     for line in plan.splitlines():
         if "release-address" in line:

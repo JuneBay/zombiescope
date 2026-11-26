@@ -73,6 +73,14 @@ class NatGatewayDetector(BaseDetector):
                 if tags.get("zombiescope:ignore", "").lower() == "true":
                     continue
 
+                # Regional NAT gateways report their metrics per Availability
+                # Zone (VPC user guide, "CloudWatch metrics for your NAT
+                # gateway", dimensions table), so the NatGatewayId-only query
+                # has no data for them. Not checked. AvailabilityMode is read
+                # with .get: botocore 1.34 does not have the field.
+                if ngw.get("AvailabilityMode") == "regional":
+                    continue
+
                 # A NAT gateway younger than the traffic window has not been
                 # measured for the whole 14 days: do not call it idle.
                 created = ngw.get("CreateTime")
@@ -134,7 +142,7 @@ class NatGatewayDetector(BaseDetector):
     def _get_total_bytes(
         cw: Any, nat_id: str, start_time: datetime, end_time: datetime
     ) -> int:
-        """Return total NatGatewayBytesOutToDestination bytes via CloudWatch.
+        """Return total BytesOutToDestination bytes via CloudWatch (AWS/NATGateway).
 
         Errors propagate: a failed lookup must not be read as "0 bytes",
         which would flag a busy NAT gateway as idle.
@@ -145,7 +153,7 @@ class NatGatewayDetector(BaseDetector):
                 "MetricStat": {
                     "Metric": {
                         "Namespace": "AWS/NATGateway",
-                        "MetricName": "NatGatewayBytesOutToDestination",
+                        "MetricName": "BytesOutToDestination",
                         "Dimensions": [
                             {
                                 "Name": "NatGatewayId",
@@ -267,8 +275,9 @@ class NatGatewayDetector(BaseDetector):
                 f"# Deleting the NAT gateway does NOT release its address; it stays\n"
                 f"# allocated and keeps billing as an idle Elastic IP.\n"
                 f"# Allocation ID(s): {listing}\n"
-                f"# WARNING: releasing the address is permanent; you may lose this IP.\n"
-                f"# The same public IP may not be available again. Uncomment only if\n"
+                f"# WARNING: a released address goes back to the pool. AWS says you might\n"
+                f"# be able to recover it, but not if it was allocated to another account\n"
+                f"# or recovery would exceed your Elastic IP quota. Uncomment only if\n"
                 f"# nothing allowlists it.\n"
                 f"{release}"
             )
@@ -280,8 +289,8 @@ class NatGatewayDetector(BaseDetector):
             f"# No data-loss risk: NAT gateways hold no persistent data.\n"
             f"# WARNING: route table entries that point at this NAT gateway are left\n"
             f"# without a target (blackhole) once it is deleted; update those routes.\n"
-            f"# The low-traffic test looks only at NatGatewayBytesOutToDestination\n"
-            f"# (bytes sent out to the internet), under 1 MiB in the last 14 days.\n"
+            f"# The low-traffic test looks only at BytesOutToDestination\n"
+            f"# (bytes sent out through the NAT gateway to the destination), under 1 MiB in the last 14 days.\n"
             f"\n"
             f"# Step 1 - delete the low-traffic NAT gateway\n"
             f"aws ec2 delete-nat-gateway \\\n"

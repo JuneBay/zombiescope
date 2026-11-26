@@ -339,7 +339,7 @@ Resources without data risk (EIP, NAT gateway) omit the snapshot step and docume
 `coroner/rule_based.py` contains a `RuleBasedCoroner` class with a `explain(finding: Finding) -> dict` method. It uses a lookup table keyed on `detector_id` to populate:
 
 - `cause_of_death`: template strings with `{age_days}`, `{size_label}`, `{evidence[0]}` slots.
-- `risk`: fixed per-type risk sentence (e.g. "Deleting this volume permanently destroys its data if no snapshot exists.").
+- `risk`: fixed per-type risk sentence (e.g. "Deleting this volume destroys its data if no snapshot exists.").
 - `check_first`: list of check strings per type.
 
 The coroner receives only the `Finding` dataclass. It never receives raw ARNs, account IDs, or boto3 session objects.

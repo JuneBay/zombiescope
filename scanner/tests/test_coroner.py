@@ -181,8 +181,9 @@ class TestRuleBasedCoroner:
         # Verify formatting
         assert "95" in result["cause_of_death"]
         
-        # Verify mentions permanent deletion
-        assert "permanent" in result["risk"].lower()
+        # Changed on purpose (thirteenth review, item 6b): AWS Recycle Bin can restore.
+        assert "cannot be restored unless a Recycle Bin retention rule matches it" in result["risk"]
+        assert "permanent" not in result["risk"].lower()
 
     def test_coroner_explain_for_load_balancer(self):
         """Verify load balancer detector coroner output."""

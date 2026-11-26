@@ -15,7 +15,7 @@ from typing import Any
 
 import boto3
 
-from zombiescope.detectors.base import BaseDetector, Finding
+from zombiescope.detectors.base import BaseDetector, Finding, is_managed, warn_if_operator_unknown
 from zombiescope.redact import resolve_display_id, with_redaction_notice
 from zombiescope.resources import load_price_table
 from zombiescope.retry import paginate_all
@@ -143,6 +143,7 @@ class EbsUnattachedDetector(BaseDetector):
         self, session: boto3.Session, region: str, redact: bool = True
     ) -> list[Finding]:
         ec2 = session.client("ec2", region_name=region)
+        warn_if_operator_unknown(ec2)
         findings: list[Finding] = []
 
         paginator = ec2.get_paginator("describe_volumes")
@@ -157,6 +158,8 @@ class EbsUnattachedDetector(BaseDetector):
                 tags = {t["Key"]: t["Value"] for t in vol.get("Tags", [])}
                 if tags.get("zombiescope:ignore", "").lower() == "true":
                     continue
+                if is_managed(vol):
+                    continue  # Managed by an AWS service.
 
                 raw_id: str = vol["VolumeId"]
                 vol_type: str = vol.get("VolumeType", "gp2")

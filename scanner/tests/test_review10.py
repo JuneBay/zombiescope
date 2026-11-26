@@ -100,7 +100,8 @@ def test_dlm_snapshot_is_reported_with_dlm_evidence() -> None:
         "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag; AWS "
         "documents that tag for age-based schedules, so this is taken to be a "
         "count-based schedule snapshot, which DLM no longer manages once the "
-        "source volume is deleted"
+        "source volume is deleted; it may also be a DLM copy whose copy rule "
+        "still keeps it; check the policy before deleting"  # thirteenth review, item 7
     ) in findings[0].evidence
     assert "Data Lifecycle Manager" in findings[0].exorcism_plan
 

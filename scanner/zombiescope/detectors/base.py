@@ -12,9 +12,42 @@ The Finding dataclass mirrors the JSON schema Finding object 1-to-1.
 from __future__ import annotations
 
 import boto3
+import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
+
+_operator_warning_shown = False
+
+
+def is_managed(item: dict[str, Any]) -> bool:
+    """True for an instance or volume managed by an AWS service (Operator.Managed).
+
+    EC2 user guide, "Amazon EC2 managed instances": you cannot directly modify
+    or terminate a managed instance.
+    """
+    return bool((item.get("Operator") or {}).get("Managed"))
+
+
+def warn_if_operator_unknown(ec2: Any) -> None:
+    """Warn once on stderr if the botocore model has no Volume.Operator member.
+
+    An older botocore drops the field when it parses the response, so managed
+    resources cannot be recognised.
+    """
+    global _operator_warning_shown
+    if _operator_warning_shown:
+        return
+    if "Operator" in ec2.meta.service_model.shape_for("Volume").members:
+        return
+    _operator_warning_shown = True
+    import botocore
+
+    print(
+        f"botocore {botocore.__version__} has no Operator field; resources "
+        "managed by AWS services cannot be recognised. Upgrade boto3/botocore.",
+        file=sys.stderr,
+    )
 
 
 @dataclass

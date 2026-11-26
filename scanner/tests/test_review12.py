@@ -92,9 +92,11 @@ def test_dlm_with_expiration_in_the_past_is_reported_as_last_snapshot(value: str
     assert f"# {expected}" in finding.exorcism_plan
     assert expected == (
         f"Tagged by Data Lifecycle Manager; aws:dlm:expirationTime {value} has "
-        "passed; an age-based schedule keeps the last snapshot of a deleted "
-        "volume, which must be deleted manually"
-    )
+        "passed and DLM has not deleted it. AWS lists these causes: the last "
+        "snapshot of a deleted volume, a policy in the error state, or an "
+        "archive-enabled schedule (the tag is then the archive time). The scan "
+        "does not read DLM policies; check the policy before deleting"
+    )  # Changed on purpose (thirteenth review, item 8).
     assert DLM_COUNT_EVIDENCE not in finding.evidence
 
 
@@ -476,9 +478,10 @@ def test_byoip_address_is_reported_at_zero_cost_with_evidence() -> None:
         _eip(PublicIpv4Pool="ipv4pool-ec2-0123456789abcdef"), redact=False
     )
     assert finding.monthly_cost_usd == 0
+    # Changed on purpose (thirteenth review, item 12): wording is no longer "Bring Your Own IP".
     assert (
-        "Address pool: ipv4pool-ec2-0123456789abcdef (Bring Your Own IP; AWS does not "
-        "charge for BYOIP public IPv4 addresses)"
+        "Address pool: ipv4pool-ec2-0123456789abcdef (a public IPv4 pool you own, not "
+        "the Amazon pool; AWS does not charge for BYOIP addresses)"
     ) in finding.evidence
 
 
@@ -490,8 +493,16 @@ def test_amazon_pool_address_still_costs_3_65() -> None:
 
 def test_service_managed_address_has_evidence_and_plan_warning() -> None:
     [finding] = _eip_findings(_eip(ServiceManaged="alb"))
-    assert "Managed by service: alb; release it through that service" in finding.evidence
-    assert "# WARNING: Managed by service: alb; release it through that service" in finding.exorcism_plan
+    # Changed on purpose (thirteenth review, item 4): comments only, no release command.
+    assert "Managed by service: alb (DescribeAddresses ServiceManaged)" in finding.evidence
+    assert "# Managed by service: alb (DescribeAddresses ServiceManaged)." in finding.exorcism_plan
+    assert (
+        "# No release command is given for a service-managed address; manage it in that service."
+        in finding.exorcism_plan
+    )
+    assert not any(
+        line.strip().startswith("aws ") for line in finding.exorcism_plan.splitlines()
+    )
     [plain] = _eip_findings(_eip())
     assert not any("Managed by service" in e for e in plain.evidence)
     assert "Managed by service" not in plain.exorcism_plan
@@ -599,7 +610,7 @@ def test_failed_nat_check_logs_no_raw_nat_id(
 def test_nat_plan_uses_the_elastic_ip_release_wording() -> None:
     plan = NatGatewayDetector.exorcism("nat-1", REGION, allocation_ids=["eipalloc-1"])
     assert "cannot get the same one back" not in plan
-    assert "The same public IP may not be available again" in plan
+    assert "a released address goes back to the pool" in plan  # item 6a
     assert plan.isascii()
 
 

@@ -54,11 +54,13 @@ def _session() -> boto3.Session:
 def test_dlm_evidence_text_is_exact() -> None:
     # Changed on purpose (twelfth review, item 1): the old unconditional
     # DLM_EVIDENCE sentence is replaced by the count-based and age-based rule.
+    # Changed on purpose (thirteenth review, item 7): the DLM copy sentence was added.
     assert DLM_COUNT_EVIDENCE == (
         "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag; AWS "
         "documents that tag for age-based schedules, so this is taken to be a "
         "count-based schedule snapshot, which DLM no longer manages once the "
-        "source volume is deleted"
+        "source volume is deleted; it may also be a DLM copy whose copy rule "
+        "still keeps it; check the policy before deleting"
     )
 
 
@@ -111,9 +113,13 @@ def test_archived_snapshot_plan_is_ascii() -> None:
 
 
 def test_elastic_ip_plan_warns_release_is_permanent() -> None:
+    # Changed on purpose (thirteenth review, item 6a): AWS says a released address
+    # might be recovered, so the plan no longer says "permanent".
     plan = ElasticIpDetector.exorcism("eipalloc-1", REGION, cost=3.65)
-    assert "releasing the address is permanent" in plan
-    assert "The same public IP may not be available again" in plan
+    assert "a released address goes back to the pool" in plan
+    assert "you might be able" in plan.replace("\n# ", " ")
+    assert "not if it was allocated to another account" in plan.replace("\n# ", " ")
+    assert "permanent" not in plan
     assert plan.startswith("# REVIEW BEFORE RUNNING")
 
 
@@ -121,7 +127,10 @@ def test_nat_plan_warns_about_routes_and_the_metric() -> None:
     plan = NatGatewayDetector.exorcism("nat-1", REGION, cost=32.85)
     assert "route table entries that point at this NAT gateway" in plan
     assert "without a target" in plan
-    assert "only at NatGatewayBytesOutToDestination" in plan
+    # Changed on purpose (thirteenth review, item 1 and 11): real metric name.
+    assert "only at BytesOutToDestination" in plan
+    assert "NatGatewayBytesOutToDestination" not in plan
+    assert "(bytes sent out through the NAT gateway to the destination)" in plan
     assert plan.isascii()
 
 
