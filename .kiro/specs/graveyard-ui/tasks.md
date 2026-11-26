@@ -45,7 +45,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - Add to `web/src/lib/epitaph.ts`; returns the four required tombstone fields as a typed object.
     - _Satisfies: REQ-GU-013_
 
-- [ ] 3. Property-based tests for all pure functions
+- [x] 3. Property-based tests for all pure functions
   - [x] 3.1 Write shared fast-check arbitraries (`arbitraryFinding`, `arbitraryValidReport`,
     `arbitraryFilterState`, `arbitraryResurrectStore`, `arbitraryMissingFieldReport`).
     - Create `web/src/lib/__tests__/arbitraries.ts`.
@@ -102,10 +102,10 @@ drive every data transformation and are covered by fast-check property-based tes
     - **Validates: Requirements 20.1, 20.2**
     - File: `web/src/lib/__tests__/parser.property.test.ts`
 
-- [ ] 4. Checkpoint — Ensure all pure-function tests pass
+- [x] 4. Checkpoint — Ensure all pure-function tests pass
   - Run `vitest --run` and confirm all property tests pass. Ask the user if anything is unclear before continuing.
 
-- [ ] 5. Landing screen component
+- [x] 5. Landing screen component
   - [x] 5.1 Implement `LandingScreen` component with "Enter the graveyard" heading, two entry-point
     buttons, a drag-and-drop zone, and `parseError` display.
     - Create `web/src/components/LandingScreen.tsx` and `web/src/components/LandingScreen.module.css`.
@@ -116,7 +116,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - File: `web/src/components/__tests__/LandingScreen.test.tsx`
     - _Satisfies: REQ-GU-002_
 
-- [ ] 6. Tombstone component and GraveyardScene layout
+- [x] 6. Tombstone component and GraveyardScene layout
   - [x] 6.1 Implement `Tombstone` component: SVG/div scaled by `StoneSize`, weathered by `MossLevel`,
     epitaph fields, Resurrect button, `tabIndex={0}`, Enter/Space activation.
     - Create `web/src/components/Tombstone.tsx` and `web/src/components/Tombstone.module.css`.
@@ -161,7 +161,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - File: `web/src/components/__tests__/CoronerPanel.test.tsx`
     - _Satisfies: REQ-GU-030, REQ-GU-031_
 
-- [ ] 9. Resurrect action and SparedSection component
+- [x] 9. Resurrect action and SparedSection component
   - [x] 9.1 Wire the `resurrect` / `unresurrect` actions into the `AppReducer`; persist to and
     hydrate from `localStorage` using `serialiseStore` / `deserialiseStore` (silent fallback
     on quota error).
@@ -176,10 +176,10 @@ drive every data transformation and are covered by fast-check property-based tes
     - File: `web/src/components/__tests__/SparedSection.test.tsx`
     - _Satisfies: REQ-GU-040_
 
-- [ ] 10. Checkpoint — Ensure all component tests pass
+- [x] 10. Checkpoint — Ensure all component tests pass
   - Run `vitest --run` and confirm all unit tests pass. Ask the user if anything is unclear before continuing.
 
-- [ ] 11. Accessibility pass
+- [x] 11. Accessibility pass
   - [x] 11.1 Apply WCAG 2.1 AA colour tokens in `web/src/styles/tokens.css`; verify contrast for
     normal text (≥ 4.5:1) and large text (≥ 3:1).
     - _Satisfies: REQ-GU-051_
@@ -188,7 +188,7 @@ drive every data transformation and are covered by fast-check property-based tes
     `prefers-reduced-motion` media query via a `useMediaQuery` hook.
     - Create `web/src/components/MotionToggle.tsx` and `web/src/hooks/useMediaQuery.ts`.
     - _Satisfies: REQ-GU-052_
-  - [ ] 11.3 Verify 375 px responsive layout: replace any fixed widths that cause horizontal scroll
+  - [x] 11.3 Verify 375 px responsive layout: replace any fixed widths that cause horizontal scroll
     with fluid units. Automated check: CSS rule check in Vitest (no fixed width over 375 px;
     two-column grid at <= 480 px). jsdom has no layout engine, so the real 375 px layout still
     needs a manual measurement in a browser.
@@ -210,7 +210,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - File: `web/src/components/__tests__/SoundToggle.test.tsx`
     - _Satisfies: REQ-GU-060_
 
-- [ ] 13. Demo report integration and smoke tests
+- [x] 13. Demo report integration and smoke tests
   - [x] 13.1 Add or verify `web/public/demo/report.json` as a valid synthetic report (19 findings,
     fake IDs following `vol-demo0001` pattern); ensure "Load demo graveyard" fetches it.
     - Modify `web/src/App.tsx` to call `fetch(`${import.meta.env.BASE_URL}demo/report.json`)` (never a
@@ -223,13 +223,13 @@ drive every data transformation and are covered by fast-check property-based tes
     - File: `web/src/integration/__tests__/demo.integration.test.tsx`
     - _Satisfies: REQ-GU-003, REQ-GU-010, REQ-GU-030_
 
-- [ ] 14. GitHub Pages deployment config
-  - [ ] 14.1 Add `gh-pages` package and a `deploy` npm script (`gh-pages -d dist`) to
+- [x] 14. GitHub Pages deployment config
+  - [x] 14.1 Add `gh-pages` package and a `deploy` npm script (`gh-pages -d dist`) to
     `web/package.json`; document the `BASE_PATH` env variable in `web/README.md`.
     - Modify `web/package.json`; create `web/README.md`.
     - _Satisfies: REQ-GU-001_
 
-- [ ] 15. Final checkpoint — Ensure all tests pass
+- [x] 15. Final checkpoint — Ensure all tests pass
   - Run `vitest --run` and confirm every test suite passes. Ask the user if questions arise.
 
 ## Notes
