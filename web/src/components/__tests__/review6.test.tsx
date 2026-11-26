@@ -37,13 +37,13 @@ describe('tag command has --region (review 6, item 5)', () => {
 
 describe('age display (review 6, item 6)', () => {
   for (const id of ['elastic_ip', 'load_balancer', 'nat_gateway']) {
-    it(`${id} shows "not reported by AWS", not "0 days"`, () => {
+    it(`${id} shows "not reported", not "0 days"`, () => {
       const f = byType(id)[0];
       const { container } = render(
         <CoronerPanel finding={f} onClose={() => {}} onResurrect={() => {}} />,
       );
       const dt = Array.from(container.querySelectorAll('dt')).find((d) => d.textContent === 'Age:')!;
-      expect(dt.nextElementSibling!.textContent).toBe('not reported by AWS');
+      expect(dt.nextElementSibling!.textContent).toBe('not reported');
       expect(container.textContent).not.toMatch(/\b0 days\b/);
     });
   }

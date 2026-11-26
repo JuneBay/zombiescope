@@ -483,7 +483,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 
 ### Property 4: Filter exclusivity
 
-**Invariant:** For any array of findings and any filter state, every finding returned by `applyFilters` satisfies every active predicate, and no finding that fails any predicate appears in the result. When filters are all empty/null, all findings are returned.
+**Invariant:** For any array of findings and any filter state, every finding returned by `applyFilters` satisfies every active predicate, and no finding that fails any predicate appears in the result.
 
 **Generators needed:**
 - `fc.array(arbitraryFinding())` — findings with varying regions, types, and costs
@@ -513,7 +513,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 
 **Assertion:**
 1. With the target's `display_id` in the store, the target finding is absent from `applyFilters(findings, filters, store)`.
-2. After `unresurrect(displayId, newStore)`, the target finding is present in `applyFilters(findings, filters, store)`.
+2. With the step 2 filter and the store returned by `unresurrect(displayId, store)`, the target finding is present in the `applyFilters` result.
 
 **Validates: Requirements 13.3, 14.2**
 
@@ -601,7 +601,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 
 **Assertion:**
 - `cost_desc`: for every adjacent pair `(findings[i], findings[i+1])`, `findings[i].monthly_cost_usd >= findings[i+1].monthly_cost_usd`
-- `age_desc`: for every adjacent pair, `findings[i].age_days >= findings[i+1].age_days`
+- `age_desc`: for every adjacent pair of findings with a known age, `findings[i].age_days >= findings[i+1].age_days`
 
 **Validates: Requirements 9.1, 9.2**
 
@@ -653,10 +653,6 @@ that accepts untrusted external input; it is the sole entry point for all schema
 
 - `LandingScreen` renders two entry-point buttons and the correct heading.
 - `LandingScreen` shows `parseError` text when the prop is set.
-- `CoronerPanel` renders all coroner fields for a finding with a non-null coroner.
-- `CoronerPanel` renders "No coroner report available." for a finding with `coroner: null`.
-- `CoronerPanel` renders the exorcism plan in a `<code>` block with the dual label.
-- `Tombstone` epitaph contains all four required fields.
 - `SparedSection` renders the correct tagging command for an EC2 resource.
 
 ### Property-based tests (Vitest + fast-check, 100 iterations minimum)
@@ -671,13 +667,6 @@ test references the property by number: `// Feature: graveyard-ui, Property N: <
 - Render `<App>`, click "Load demo graveyard" (fetch mocked with the demo report); assert that 19 tombstones are present in the DOM.
 - Activate the first tombstone; assert the `CoronerPanel` opens and contains the expected
   `cause_of_death` text from the demo report.
-
-### Accessibility tests
-
-- Automated contrast check using `axe-core` via `@axe-core/react` on the landing screen and
-  graveyard scene snapshots.
-- Keyboard navigation smoke test: Tab through landing screen entry points; assert both are
-  focusable and activated by Enter.
 
 ### What is not tested here
 

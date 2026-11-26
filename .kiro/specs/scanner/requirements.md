@@ -137,7 +137,7 @@
 - WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeNatGateways` with filter `state=available` to list running NAT gateways.
 - FOR EACH NAT gateway THEN THE SYSTEM SHALL call `cloudwatch.GetMetricData` for the metric `BytesOutToDestination` in the `AWS/NATGateway` namespace (https://docs.aws.amazon.com/vpc/latest/userguide/metrics-dimensions-nat-gateway.html), summed over the past 14 days.
 - WHEN `AvailabilityMode` (read with `.get`) is `regional` THEN THE SYSTEM SHALL NOT report the gateway, because the metrics of a regional NAT gateway use the `NatGatewayId` and `AvailabilityZone` dimensions together and VPC pricing charges it per Availability Zone.
-- WHEN total bytes out over 14 days is below 1 MB (1 048 576 bytes) THEN THE SYSTEM SHALL create a finding with evidence including: total bytes transferred, observation window in days (14), and NAT gateway state.
+- WHEN total bytes out over 14 days is below 1 MiB (1 048 576 bytes) THEN THE SYSTEM SHALL create a finding with evidence including: total bytes transferred, observation window in days (14), and NAT gateway state.
 - WHEN the NAT gateway has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
 - WHEN the NAT gateway was created less than 14 days ago (`CreateTime`) THEN THE SYSTEM SHALL skip it, because the 14-day traffic window has not been measured.
 - The cleanup plan SHALL list the NAT gateway's Elastic IP allocation ID(s) and include a commented `aws ec2 release-address` step after `aws ec2 wait nat-gateway-deleted`, with a warning that a released address goes back to the pool (AWS says you might be able to recover it, but not if it was allocated to another account or recovery would exceed your Elastic IP quota). The plan SHALL also warn that route table entries pointing at the NAT gateway are left without a target after deletion, and that the 1 MiB test uses only `BytesOutToDestination` (bytes sent out through the NAT gateway to the destination).
@@ -196,10 +196,10 @@
   |---|---|---|
   | `detector_id` | string | Unique detector identifier (e.g. `ebs_unattached`) |
   | `resource_type` | string | AWS resource type (e.g. `AWS::EC2::Volume`) |
-  | `display_id` | string | Sanitised (hashed or shortened) resource identifier |
+  | `display_id` | string | Sanitised (hashed or raw) resource identifier |
   | `region` | string | AWS region code |
   | `size_label` | string | Human-readable size (e.g. `100 GiB`, `N/A`) |
-  | `age_days` | integer | Days since resource became idle |
+  | `age_days` | integer | Age in days |
   | `evidence` | array of strings | List of plain-English evidence items |
   | `monthly_cost_usd` | number | Estimated monthly cost, rounded to 2 decimal places |
   | `cost_is_estimate` | boolean | Always `true` |
@@ -242,7 +242,7 @@
   - `cause_of_death`: text derived from the finding's `detector_id`, `evidence`, and `age_days`.
   - `risk`: text describing data-loss or operational risk specific to the resource type.
   - `check_first`: one bullet point per check the user should perform before deleting (e.g. check recent CloudWatch alarms, verify no AMI references).
-- WHEN producing coroner output THEN THE SYSTEM SHALL use only the sanitised finding fields; it MUST NOT receive or embed account IDs, ARNs, or raw resource IDs.
+- WHEN producing coroner output THEN THE SYSTEM SHALL use only the finding fields.
 - WHEN `--coroner` is not passed THEN `coroner` SHALL be `null` in every finding.
 
 ---

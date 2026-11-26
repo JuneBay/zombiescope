@@ -10,7 +10,7 @@ export function hasKnownAge(finding: Finding): boolean {
 
 /** Text for the "Age" row in the coroner panel. */
 export function formatAge(finding: Finding): string {
-  return hasKnownAge(finding) ? `${finding.age_days} days` : 'not reported by AWS';
+  return hasKnownAge(finding) ? `${finding.age_days} days` : 'not reported';
 }
 
 /** The AWS CLI command (shown, never run) that adds the zombiescope:ignore tag. */

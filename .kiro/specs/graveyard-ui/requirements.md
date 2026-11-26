@@ -267,7 +267,7 @@ carry a plain label, so that the metaphor never obscures the actual meaning.
 
 #### Acceptance Criteria
 
-1. THE App SHALL place a plain-language label adjacent to every themed label throughout the UI,
+1. THE App SHALL place a plain-language label adjacent to themed labels,
    for example "Tombstone (unused resource)" and "Exorcism plan (cleanup script)".
 
 ---

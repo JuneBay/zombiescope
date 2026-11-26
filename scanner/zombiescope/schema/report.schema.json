@@ -124,7 +124,7 @@
         "age_days": {
           "type": "integer",
           "minimum": 0,
-          "description": "Days since the resource became idle."
+          "description": "Age in days."
         },
         "evidence": {
           "type": "array",
@@ -151,7 +151,7 @@
             { "type": "null" },
             { "$ref": "#/$defs/Coroner" }
           ],
-          "description": "Rule-based or AI explanation; null when --coroner was not passed."
+          "description": "Rule-based explanation; null when --coroner was not passed."
         }
       }
     },
@@ -162,11 +162,11 @@
       "properties": {
         "cause_of_death": {
           "type": "string",
-          "description": "One or two sentences explaining why the resource is considered dead."
+          "description": "Why the resource is considered dead."
         },
         "risk": {
           "type": "string",
-          "description": "One sentence describing data-loss or operational risk of deleting."
+          "description": "Data-loss or operational risk of deleting."
         },
         "check_first": {
           "type": "array",

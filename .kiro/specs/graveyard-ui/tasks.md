@@ -97,7 +97,7 @@ report JSON in the browser and renders findings as tombstones in an animated gra
     - **Validates: Requirements 7.1**
     - File: `web/src/lib/__tests__/epitaph.property.test.ts`
   - [x]* 3.14 Write property test for P13 (parser round-trip integrity).
-    - **Property 13: parseReport(JSON.parse(JSON.stringify(report))) deep-equals original report**
+    - **Property 13: parseReport(JSON.stringify(report)) deep-equals original report**
     - **Validates: Requirements 20.1, 20.2**
     - File: `web/src/lib/__tests__/parser.property.test.ts`
 
@@ -203,7 +203,7 @@ report JSON in the browser and renders findings as tombstones in an animated gra
     - Create `web/src/components/SoundToggle.tsx`.
     - _Satisfies: REQ-GU-060_
   - [x] 12.2 Write unit test for `SoundToggle`.
-    - Toggle starts disabled; enabling it sets `soundEnabled` to true.
+    - Toggle starts disabled; enabling it calls `onToggle` with true.
     - File: `web/src/components/__tests__/SoundToggle.test.tsx`
     - _Satisfies: REQ-GU-060_
 

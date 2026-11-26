@@ -136,7 +136,7 @@ class Finding:
     """Human-readable size, e.g. '100 GiB' or 'N/A'."""
 
     age_days: int
-    """Days since resource became idle (must be ≥ 0)."""
+    """Age in days (must be ≥ 0)."""
 
     evidence: list[str]
     """Plain-English evidence items; at least one item required."""

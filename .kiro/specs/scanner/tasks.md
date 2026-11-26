@@ -22,7 +22,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 - [x] **T06** – Create `scanner/zombiescope/prices/ebs.json` for EBS volume types (gp2, gp3, io1, io2, st1, sc1) and EBS snapshot storage, covering at least `us-east-1`, `us-west-2`, `eu-west-1`, `ap-southeast-1`. Include `source_url` and `captured_date`. *(R11)*
 
-- [x] **T07** – Create `scanner/zombiescope/prices/eip.json` (EIP idle hourly rate), `elb.json` (ALB, NLB, CLB hourly rates per region), `nat.json` (NAT gateway hourly rate per region), `ec2.json` (EBS gp3 rates reused for stopped-instance storage, same as ebs.json structure). Include `source_url` and `captured_date`. *(R11)*
+- [x] **T07** – Create `scanner/zombiescope/prices/eip.json` (EIP idle hourly rate), `elb.json` (ALB, NLB, CLB hourly rates per region), `nat.json` (NAT gateway hourly rate per region), `ec2.json` (same as ebs.json structure). Include `source_url` and `captured_date`. *(R11)*
 
 - [x] **T08** – Write `tests/test_costs.py` with Hypothesis property tests P01–P03 and P08 for all six cost functions (functions can be stubs returning 0.0 at this stage; the tests will fail until detectors are implemented, which is expected). *(R11, P01–P03, P08)*
 
@@ -80,7 +80,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ## Phase 8 – Demo data and schema finalisation
 
-- [x] **T24** – Write `web/public/demo/report.json` with at least one synthetic finding per detector (six total). All resource IDs follow `<type>-demo<4-digit-number>`. Validate the file against `schema/report.schema.json` and include that validation as a pytest test in `tests/test_demo.py`. *(R20)*
+- [x] **T24** – Write `web/public/demo/report.json` with at least one synthetic finding per detector. All resource IDs follow `<type>-demo<4-digit-number>`. Validate the file against `schema/report.schema.json` and include that validation as a pytest test in `tests/test_demo.py`. *(R20)*
 
 - [x] **T25** – Final schema review: confirm `schema/report.schema.json` has `additionalProperties: false` on all objects, the `$id` version matches `schema_version: "1.1.0"`, and both scanner and demo data pass validation. Bump `schema_version` if any field changed during implementation. *(R14)*
 

@@ -89,7 +89,6 @@ function playTone(audioContext: AudioContext): void {
 
 /**
  * Play a tone when a tombstone is activated.
- * Call this from Tombstone component when sound is enabled.
  */
 export function playActivationTone(soundEnabled: boolean): void {
   if (!soundEnabled) return;

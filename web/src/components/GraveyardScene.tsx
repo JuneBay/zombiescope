@@ -85,8 +85,7 @@ export function GraveyardScene({
         <div className={styles.tombstoneGrid}>
           {visibleFindings.length === 0 ? (
             <div className={styles.emptyMessage}>
-              <p>No tombstones match your filters.</p>
-              <p className={styles.emptyHint}>Adjust the filters to see findings.</p>
+              <p>No tombstones to show.</p>
             </div>
           ) : (
             visibleFindings.map((finding, index) => (

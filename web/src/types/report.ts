@@ -19,7 +19,7 @@ export interface Meta {
   scanner_version: string;
   regions_scanned: string[];
   regions_skipped: SkippedRegion[];
-  /** Optional: detectors that raised an unexpected error in a scanned region. */
+  /** Optional: detector checks that failed. */
   detectors_failed?: FailedDetector[];
   coroner_enabled: boolean;
   redacted: boolean;

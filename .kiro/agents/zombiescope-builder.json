@@ -23,7 +23,7 @@
     },
     {
       "name": "web-tests-on-stop",
-      "description": "Run the web tests when the agent finishes so every run ends with the real result.",
+      "description": "Run the web tests when the agent finishes.",
       "trigger": "Stop",
       "action": { "type": "command", "command": "npm --prefix web run test" },
       "timeout": 300

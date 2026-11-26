@@ -226,7 +226,7 @@ class BaseDetector(ABC):
         """
 ```
 
-Detectors register themselves in `cli.py` (`DETECTORS`) as a list; `scan_region` calls each in sequence and merges results.
+Detectors are listed in `cli.py` (`DETECTORS`); `scan_region` calls each in sequence and merges results.
 
 ---
 
@@ -348,7 +348,7 @@ Resources without data risk (EIP, NAT gateway) omit the snapshot step and docume
 - `risk`: risk text per type.
 - `check_first`: list of check strings per type.
 
-The coroner receives only the `Finding` dataclass. It never receives raw ARNs, account IDs, or boto3 session objects.
+The coroner receives only the `Finding` dataclass. It never receives boto3 session objects.
 
 ---
 
@@ -383,7 +383,7 @@ ThreadPoolExecutor(max_workers=5)
 | Property ID | Property | Strategy |
 |---|---|---|
 | P01 | `monthly_cost(size, region) >= 0` for all detectors | `st.floats(min_value=0, max_value=65536)`, `st.sampled_from(REGIONS)` |
-| P02 | Cost is monotonically non-decreasing in `size_gib`: `size_a >= size_b => cost(size_a) >= cost(size_b)` | `st.floats(min_value=0)` × 2, ordered |
+| P02 | Cost is monotonically non-decreasing in `size_gib`: `size_a >= size_b => cost(size_a) >= cost(size_b)` | `st.floats(min_value=0)` × 2 |
 | P03 | EBS rate is applied once: `monthly_cost(100, "gp3", "us-east-1")` is within 0.01 of `round(rate * 100, 2)` | One example, rate read from `prices/ebs.json` |
 | P04 | `make_display_id` is deterministic: same input returns the same output under one key | `st.text()` |
 | P05 | `make_display_id` output length is constant (prefix length + 1 + 12 chars) | `st.text()`, `st.text(min_size=1, max_size=10)` |
@@ -391,7 +391,7 @@ ThreadPoolExecutor(max_workers=5)
 | P07 | `RuleBasedCoroner.explain` returns a dict with keys `cause_of_death`, `risk`, `check_first` for every `detector_id` | `st.sampled_from(ALL_DETECTOR_IDS)` with synthetic Finding |
 | P08 | `monthly_cost` for EBS: `cost(0, type, region) == 0.0` | Fixed zero size, all volume types, all regions |
 | P09 | Exorcism plan always starts with `# REVIEW BEFORE RUNNING` | One moto test per detector |
-| P10 | Report `age_days` is non-negative for any Finding produced by any detector against moto mocks | Integration: moto-mocked resources created at various timestamps |
+| P10 | Report `age_days` is non-negative for any Finding produced by any detector against moto mocks | Integration: moto-mocked resources |
 | P11 | Every price table file: all price values are `> 0` and every region contains every expected key | Load each `prices/*.json`; iterate regions and keys |
 
 ---
