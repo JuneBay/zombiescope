@@ -185,7 +185,7 @@ def test_every_volume_shared_plan_has_the_bill_comment() -> None:
     line = (
         "# Every volume of this instance is also attached to another instance, so "
         "terminating it may not lower the bill. The snapshots this plan creates "
-        "are kept and billed until you delete them."
+        "are kept until you delete them."
     )
     assert line in finding.exorcism_plan
     [other] = _scan([_inst("i-a", "vol-root-a", True)])

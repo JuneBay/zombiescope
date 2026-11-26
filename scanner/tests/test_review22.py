@@ -33,7 +33,7 @@ OLD_COMMENT_PARTS = ("then run\n# the delete steps by hand", "reuse the snapshot
 README_ITEM2 = (
     "If the unattached-volume script stops there, reuse the snapshot ID printed "
     "by step 1 on a rerun instead of creating another snapshot. If a "
-    "stopped-instance script stops at a wait step, it has terminated and "
+    "stopped-instance script stops at a snapshot wait step, it has terminated and "
     "deleted nothing; do not run its remaining steps by hand, because they may "
     "terminate the instance before every volume has a completed snapshot: run "
     "the scan again and review the plan it writes."
