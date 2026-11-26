@@ -21,8 +21,9 @@ from .test_review17 import SHARED, _by_id, _inst, _scan
 REPO = Path(__file__).resolve().parents[2]
 
 SECOND_PLAN = (
-    f"# If another plan's terminate step already made AWS delete {SHARED}, this "
-    "plan stops at its snapshot step for it before terminating anything."
+    f"# If the snapshot step for {SHARED} fails (for example because another "
+    "plan's terminate step already made AWS delete it), this plan stops there "
+    "before terminating anything."
 )
 DELETE_TRUE = f"Volume {SHARED} has DeleteOnTermination=true on this instance."
 DELETE_FALSE = (
@@ -35,12 +36,15 @@ CACHE = (
     "cached by applications or the operating system there (CreateSnapshot)."
 )
 CONSISTENT = (
-    "To get a consistent and complete snapshot, AWS advises pausing all file "
-    "writes to the volume, or unmounting it from within the instance, before the "
-    "snapshot (CreateSnapshot)."
+    "The CreateSnapshot page says a snapshot should be complete if you can pause "
+    "the file systems on the volume, and that if you cannot pause all file "
+    "writes you should unmount the volume from within the instance, take the "
+    "snapshot and remount it to ensure a consistent and complete snapshot; it "
+    "does not say how this applies to a volume attached to more than one "
+    "instance (CreateSnapshot)."
 )
 CHECK_OTHERS = (
-    "Check the other instances the shared volume is attached to, and their "
+    "Check the other instances each shared volume is attached to, and their "
     "delete on termination setting for it."
 )
 STOPPED = RuleBasedCoroner.EXPLANATIONS["stopped_instance"]
@@ -72,7 +76,7 @@ def test_two_instances_sharing_a_volume() -> None:
         assert "(Multi-Attach)" in lines[head]
         assert lines[head + 1] == SECOND_PLAN
         assert all(SECOND_PLAN not in e for e in finding.evidence)
-        assert all("If another plan" not in e for e in finding.evidence)
+        assert all("If the snapshot step for" not in e for e in finding.evidence)
 
         out = RuleBasedCoroner().explain(finding)
         risk = out["risk"]
@@ -128,14 +132,14 @@ def test_spot_with_a_shared_volume_has_none_of_the_new_lines() -> None:
     assert _spot()["InstanceLifecycle"] == "spot"
     [finding] = _scan([spot])
     assert any("(Multi-Attach)" in e for e in finding.evidence)
-    assert "If another plan" not in finding.exorcism_plan
+    assert "If the snapshot step for" not in finding.exorcism_plan
     assert DELETE_TRUE not in finding.evidence
     assert not has_runnable_command(finding.exorcism_plan)
     out = RuleBasedCoroner().explain(finding)
     assert CHECK_OTHERS not in out["check_first"]
     assert CONSISTENT not in out["risk"]
     text = _all_text(finding)
-    assert "If another plan" not in text
+    assert "If the snapshot step for" not in text
     assert "only if" not in text
     assert "the last one attached" not in text
 
@@ -144,7 +148,7 @@ def test_without_shared_volumes_nothing_changes() -> None:
     inst = _inst("i-a", "vol-root-a", True)
     inst["BlockDeviceMappings"] = inst["BlockDeviceMappings"][:1]
     [finding] = _scan([inst])
-    assert "If another plan" not in finding.exorcism_plan
+    assert "If the snapshot step for" not in finding.exorcism_plan
     assert all("DeleteOnTermination=true" not in e for e in finding.evidence)
     out = RuleBasedCoroner().explain(finding)
     assert out["risk"] == STOPPED["risk"]
@@ -179,10 +183,13 @@ def test_readme_has_the_two_plan_sentence() -> None:
     assert (
         "If two reported instances share a volume, each plan snapshots it, so "
         "running both can make two snapshots of it; both are kept and billed "
-        "until you delete them. If AWS deletes the volume when the first plan "
-        "terminates its instance, the second plan stops at its snapshot step for "
-        "that volume before it terminates anything; snapshots it already made of "
-        "its other volumes are kept and billed. Run the scan again after the "
-        "first plan."
+        "until you delete them. If the second plan's snapshot step for that "
+        "volume fails (for example because AWS already deleted the volume when "
+        "the first plan terminated its instance, or because AWS limits how often "
+        "one volume can be snapshotted), the plan stops there before it "
+        "terminates anything. The snapshots it already made are kept and billed, "
+        "and so is the first plan's snapshot of the shared volume, which may "
+        "then be the only copy of its data. Run plans that share a volume one at "
+        "a time, and run the scan again after the first plan."
     ) in text
     assert "so running both makes two snapshots of it" not in text

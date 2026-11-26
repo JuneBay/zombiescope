@@ -413,6 +413,10 @@ class RuleBasedCoroner:
                 "The plan snapshots every attached volume first, but you cannot "
                 "restart the instance afterward.",
             )
+            risk = risk.replace(
+                "network and IAM settings); only the volume snapshots are kept.",
+                "network and IAM settings); the volume snapshots are kept.",
+            )
             # CreateSnapshot (EC2 API reference): a snapshot of an in-use volume
             # might exclude data cached by applications or the operating system,
             # and AWS advises pausing file writes or unmounting for a consistent
@@ -424,13 +428,17 @@ class RuleBasedCoroner:
                 "set to delete it, so it may be deleted or left (still billed). "
                 "A snapshot of a volume that another instance is using may not "
                 "include data cached by applications or the operating system there "
-                "(CreateSnapshot). To get a consistent and complete snapshot, AWS "
-                "advises pausing all file writes to the volume, or unmounting it "
-                "from within the instance, before the snapshot (CreateSnapshot)."
+                "(CreateSnapshot). The CreateSnapshot page says a snapshot should "
+                "be complete if you can pause the file systems on the volume, and "
+                "that if you cannot pause all file writes you should unmount the "
+                "volume from within the instance, take the snapshot and remount "
+                "it to ensure a consistent and complete snapshot; it does not say "
+                "how this applies to a volume attached to more than one instance "
+                "(CreateSnapshot)."
             )
             check_first = [
                 *check_first,
-                "Check the other instances the shared volume is attached to, and "
+                "Check the other instances each shared volume is attached to, and "
                 "their delete on termination setting for it.",
             ]
 

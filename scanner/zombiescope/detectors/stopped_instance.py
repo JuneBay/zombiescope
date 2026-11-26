@@ -173,6 +173,7 @@ class StoppedInstanceDetector(BaseDetector):
                             vol_perf.append((v.get("Iops"), v.get("Throughput")))
                     shared_kept_shown: list[str] = []
                     shared_delete_shown: list[str] = []
+                    shared_unset_shown: list[str] = []
                     if shared:
                         # Shared volumes are snapshotted (they stay in
                         # volume_ids) but never deleted by the plan.
@@ -191,6 +192,13 @@ class StoppedInstanceDetector(BaseDetector):
                             if b.get("Ebs")
                             and b["Ebs"]["VolumeId"] in shared_ids
                             and b["Ebs"].get("DeleteOnTermination") is True
+                        ]
+                        shared_unset_shown = [
+                            resolve_display_id(b["Ebs"]["VolumeId"], "vol", redact)
+                            for b in bdms
+                            if b.get("Ebs")
+                            and b["Ebs"]["VolumeId"] in shared_ids
+                            and "DeleteOnTermination" not in b["Ebs"]
                         ]
                     shared_shown = [
                         (resolve_display_id(vid, "vol", redact), n) for vid, n in shared
@@ -267,6 +275,12 @@ class StoppedInstanceDetector(BaseDetector):
                             evidence.append(
                                 f"Volume {sid} has DeleteOnTermination=true on "
                                 "this instance."
+                            )
+                        for sid in shared_unset_shown:
+                            evidence.append(
+                                f"Volume {sid}: DescribeInstances returned no "
+                                "DeleteOnTermination value for it on this "
+                                "instance; the plan treats it as true."
                             )
                     if shared and not vol_sizes:
                         evidence.append(
@@ -519,9 +533,11 @@ class StoppedInstanceDetector(BaseDetector):
             "# "
             + StoppedInstanceDetector.shared_volume_fact(vid, n)
             + "\n"
-            + f"# If another plan's terminate step already made AWS delete {vid}, "
-            "this plan stops at its snapshot step for it before terminating "
-            "anything.\n"
+            + f"# If the snapshot step for {vid} fails (for example because another "
+            "plan's terminate step already made AWS delete it), this plan stops "
+            "there before terminating anything.\n"
+            "# Run the scan again instead of rerunning this plan: a rerun creates "
+            "new snapshots of the volumes before that step.\n"
             for vid, n in (shared_volumes or [])
         )
         if all_shared:
