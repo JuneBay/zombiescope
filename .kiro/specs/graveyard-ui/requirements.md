@@ -104,8 +104,7 @@ scene, so that the graveyard metaphor is immediately legible.
 2. THE App SHALL render one Tombstone element per visible Finding.
 3. THE App SHALL render a "monthly haunting cost (total estimate)" counter at the top of the scene
    that equals the sum of `monthly_cost_usd` for all currently visible Findings.
-4. THE App SHALL display the disclaimer "Costs are estimates" adjacent to every cost figure shown
-   in the scene.
+4. THE App SHALL display the disclaimer "Costs are estimates" next to the total in the cost banner.
 
 ---
 
@@ -120,7 +119,7 @@ immediately identify my most expensive idle resources.
    Finding with a higher `monthly_cost_usd` SHALL render a Tombstone that is visually at least as
    large as one with a lower value.
 2. THE App SHALL display an on-screen legend that maps visual size ranges to cost ranges in USD.
-3. THE legend SHALL label each size tier with both the themed name "Tombstone" and the plain name
+3. THE legend SHALL carry in its title both the themed name "Tombstone" and the plain name
    "unused resource".
 
 ---
@@ -133,8 +132,7 @@ resources stand out at a glance.
 #### Acceptance Criteria
 
 1. THE App SHALL apply a moss or weathered visual effect to each Tombstone that scales
-   monotonically with `age_days`: a Finding with a higher `age_days` SHALL appear visually more
-   weathered than one with a lower value.
+   monotonically with `age_days`: a Finding with a higher `age_days` SHALL appear at least as weathered as one with a lower value.
 
 ---
 

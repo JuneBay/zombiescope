@@ -6,7 +6,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ## Phase 1 – Foundations
 
-- [x] **T01** – Create the Python package skeleton: `scanner/zombiescope/__init__.py`, `pyproject.toml` (or `setup.cfg`) declaring the `zombiescope` package and the `zombiescope` console script entry point pointing to `cli.py`. Add `pytest`, `hypothesis`, `boto3`, `moto[ec2,elbv2,cloudwatch]`, `jsonschema` to dev dependencies. *(R01)*
+- [x] **T01** – Create the Python package skeleton: `scanner/zombiescope/__init__.py`, `pyproject.toml` (or `setup.cfg`) declaring the `zombiescope` package and the `zombiescope` console script entry point pointing to `cli.py`. Add `boto3` and `jsonschema` to the dependencies and `pytest`, `hypothesis`, `moto[ec2,elbv2,elb,cloudwatch]` to the dev dependencies. *(R01)*
 
 - [x] **T02** – Write `schema/report.schema.json` with the full JSON Schema (draft 2020-12) covering `schema_version`, `meta`, and `findings` as specified in `design.md` §3. Confirm the schema is valid JSON and contains no account-identifying fields. *(R14, R16)*
 
@@ -14,7 +14,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 - [x] **T04** – Write `scanner/zombiescope/retry.py` with an exponential back-off decorator (parameters: base 1 s, max retries 5, cap 32 s) that retries on `ThrottlingException` and `RequestLimitExceeded`. Write a unit test that patches `time.sleep` and asserts correct retry counts and delays. *(R18)*
 
-- [x] **T05** – Write `scanner/zombiescope/detectors/base.py` defining the `Finding` dataclass and `BaseDetector` ABC exactly as specified in `design.md` §4. No tests needed beyond import smoke test. *(R10)*
+- [x] **T05** – Write `scanner/zombiescope/detectors/base.py` defining the `Finding` dataclass and `BaseDetector` ABC as specified in `design.md` §4. No tests needed beyond import smoke test. *(R10)*
 
 ---
 
@@ -36,7 +36,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 - [x] **T11** – Write `scanner/zombiescope/detectors/stopped_instance.py`: `detect()` calls `ec2.DescribeInstances(Filters=[instance-state-name=stopped])`, sums EBS GiB from `BlockDeviceMappings`, skips ignored tags, creates Finding. `exorcism()` includes per-volume snapshot commands then `terminate-instances`. Write `tests/test_stopped_instance.py` with moto. *(R06, R10, R11, R12, P01, P09)*
 
-- [x] **T12** – Write `scanner/zombiescope/detectors/orphan_snapshot.py`: `detect()` calls `ec2.DescribeSnapshots(Filters=[owner-id=self])`, checks volume existence via `ec2.DescribeVolumes`, checks AMI references via `ec2.DescribeImages` (and launch template versions and launch configurations), filters for age > 90 days, skips ignored tags. `exorcism()` uses `ec2 delete-snapshot` with no data-loss step (snapshot IS the backup). Write `tests/test_orphan_snapshot.py` with moto. *(R07, R10, R11, R12, P01, P09)*
+- [x] **T12** – Write `scanner/zombiescope/detectors/orphan_snapshot.py`: `detect()` calls `ec2.DescribeSnapshots(OwnerIds=["self"])`, checks volume existence via `ec2.DescribeVolumes`, checks AMI references via `ec2.DescribeImages` (and launch template versions and launch configurations), filters for age > 90 days, skips ignored tags. `exorcism()` uses `ec2 delete-snapshot` with no data-loss step (snapshot IS the backup). Write `tests/test_orphan_snapshot.py` with moto. *(R07, R10, R11, R12, P01, P09)*
 
 - [x] **T13** – Write `scanner/zombiescope/detectors/load_balancer.py`: `detect()` calls `elbv2.DescribeLoadBalancers`, `elbv2.DescribeTargetGroups`, `elbv2.DescribeTargetHealth` for ALB/NLB; calls `elb.DescribeLoadBalancers` and `elb.DescribeInstanceHealth` for CLB; skips ignored tags; creates Finding per empty LB. `exorcism()` uses `elbv2 delete-load-balancer` or `elb delete-load-balancer`. Write `tests/test_load_balancer.py` with moto. *(R08, R10, R11, R12, P01, P09)*
 
@@ -56,7 +56,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ## Phase 5 – CLI
 
-- [x] **T18** – Write `scanner/zombiescope/cli.py`: `argparse`-based entry point accepting `--regions`, `--out`, `--coroner`, `--redact`/`--no-redact`. Calls `RegionDiscovery` or uses the explicit list (R01, R02). Calls `scan_all`, then `ReportBuilder`. Catches `NoCredentialsError` and exits with code 1 and the message from R19. *(R01, R02, R19)*
+- [x] **T18** – Write `scanner/zombiescope/cli.py`: `argparse`-based entry point accepting `--regions`, `--out`, `--coroner`, `--redact`/`--no-redact`. Calls `_discover_regions()` or uses the explicit list (R01, R02). Calls `scan_all`, then `ReportBuilder`. Catches `NoCredentialsError` and exits with code 1 and the message from R19. *(R01, R02, R19)*
 
 - [x] **T19** – Write `tests/test_read_only.py`: statically scans all `.py` files under `scanner/zombiescope/` using `ast.parse`, finds every use of a `boto3` client (names assigned from `.client(...)`), and fails if any client method does not start with `describe_`, `list_` or `get_` (paginator/waiter factories included), or if a paginator/waiter is used for anything but `paginate`/`wait`. Self-tests cover the checker. Exempt list: `create-snapshot` referenced only inside string literals (exorcism plan templates), not as actual boto3 calls. *(R03)*
 
@@ -74,7 +74,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 - [x] **T22** – Write `tests/test_report.py`: test that `ReportBuilder` raises (does not write) on schema-invalid input; test that it writes correctly on valid input; test that `meta` never contains the string `"arn:"`, `"account"`, or looks like a 12-digit AWS account ID. *(R14, R16)*
 
-- [x] **T23** – Write an integration test `tests/test_integration.py` using moto to mock all six AWS service areas: run `scan_all` end-to-end, assert the report passes schema validation, and verify Hypothesis property P10 (age_days ≥ 0 for all findings). *(R10, P10)*
+- [x] **T23** – Write an integration test `tests/test_integration.py` using moto to mock all six AWS service areas: run `scan_all` end-to-end, assert the report passes schema validation, and verify property P10 (age_days ≥ 0 for all findings). *(R10, P10)*
 
 ---
 
@@ -88,4 +88,4 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ## Phase 9 – Price table accuracy
 
-- [x] **T26** – Implement `scanner/tools/refresh_prices.py`: a maintenance script (not part of the installed package) that downloads the regional JSON index files from the AWS Price List Bulk API (no credentials needed) for `AmazonEC2` (EBS volume storage per GiB-month by `volumeApiName`, EBS snapshot storage, NAT gateway `NatGateway-Hours` per hour), `AWSELB` (ALB/NLB `LoadBalancerUsage` hourly rate and CLB `ClassicLoadBalancerUsage` hourly rate — not the LCU rate), and `AmazonVPC` (public IPv4 idle per hour); filters by explicit product attributes (`usagetype` suffix, `productFamily`, `volumeApiName`) not by guessing at values; rewrites `scanner/zombiescope/prices/*.json` with `source_url` pointing to the bulk API URL and `captured_date` = today; caches downloads under `scanner/tools/.cache/` (gitignored). Add a pytest test `tests/test_price_tables.py` with property P11 (all prices positive, all regions have all keys) and spot-check tests for known values (ALB us-east-1 = 0.0225, CLB us-east-1 = 0.025, gp3 us-east-1 = 0.08, NAT us-east-1 = 0.045). *(R21, P11)*
+- [x] **T26** – Implement `scanner/tools/refresh_prices.py`: a maintenance script (not part of the installed package) that downloads the regional JSON index files from the AWS Price List Bulk API (no credentials needed) for `AmazonEC2` (EBS volume storage per GiB-month by `volumeApiName`, EBS snapshot storage, NAT gateway `NatGateway-Hours` per hour), `AWSELB` (ALB/NLB/CLB `LoadBalancerUsage` hourly rate — not the LCU rate), and `AmazonVPC` (public IPv4 idle per hour); filters by explicit product attributes (`usagetype` suffix, `productFamily`, `volumeApiName`) not by guessing at values; rewrites `scanner/zombiescope/prices/*.json` with `source_url` pointing to the bulk API URL and `captured_date` = today; caches downloads under `scanner/tools/.cache/` (gitignored). Add a pytest test `tests/test_price_tables.py` with property P11 (all prices positive, all regions have all keys) and spot-check tests for known values (ALB us-east-1 = 0.0225, CLB us-east-1 = 0.025, gp3 us-east-1 = 0.08, NAT us-east-1 = 0.045). *(R21, P11)*

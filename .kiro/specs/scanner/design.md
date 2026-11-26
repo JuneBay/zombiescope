@@ -8,7 +8,7 @@ zombiescope scan [options]
         ▼
    cli.py  ──── parses args, sets up logging
         │
-        ├─── RegionDiscovery (R02)
+        ├─── `_discover_regions()` (R02)
         │       └── ec2.DescribeRegions
         │
         ├─── ThreadPoolExecutor (max 5 workers) (R18)
@@ -232,7 +232,7 @@ class BaseDetector(ABC):
 
     @staticmethod
     @abstractmethod
-    def monthly_cost(size_gib: float, region: str) -> float:
+    def monthly_cost(*args: Any, **kwargs: Any) -> float:
         """
         Pure function. No side effects. Used in property tests.
         Returns non-negative USD cost rounded to 2 dp.
@@ -257,12 +257,12 @@ Detectors register themselves in `cli.py` (`DETECTORS`) as a list; `scan_region`
 
 ```jsonc
 {
-  "source_url": "https://aws.amazon.com/ebs/pricing/",
-  "captured_date": "2025-10-01",
+  "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json",
+  "captured_date": "2026-11-18",
   "unit": "USD per GiB-month",
   "regions": {
-    "us-east-1": { "gp3": 0.08, "gp2": 0.10, "io1": 0.125, "st1": 0.045, "sc1": 0.015 },
-    "eu-west-1": { "gp3": 0.088, "gp2": 0.11, "io1": 0.138, "st1": 0.05,  "sc1": 0.017 }
+    "us-east-1": { "gp2": 0.1, "gp3": 0.08, "io1": 0.125, "io2": 0.125, "st1": 0.045, "sc1": 0.015, "snapshot": 0.05 },
+    "eu-west-1": { "gp2": 0.11, "gp3": 0.088, "io1": 0.138, "io2": 0.138, "st1": 0.05, "sc1": 0.0168, "snapshot": 0.05 }
     // …
   },
   "fallback_region": "us-east-1"
@@ -284,7 +284,7 @@ All cost functions must satisfy:
 |---|---|---|
 | `ebs_unattached` | `size_gib`, `volume_type`, `region` | `price[region][volume_type] * size_gib` |
 | `elastic_ip` | `region` | `idle_per_hour[region] * 730` (EIP idle rate × hours/month) |
-| `stopped_instance` | `total_gib`, `volume_types`, `region` | sum of `ebs_cost(gib, type, region)` per volume |
+| `stopped_instance` | `sizes_gib`, `volume_types`, `region` | sum of `ebs_cost(gib, type, region)` per volume |
 | `orphan_snapshot` | `size_gib`, `region` | `price[region]["snapshot"] * size_gib` |
 | `load_balancer` | `lb_type`, `region` | `hourly_rate[lb_type] * 730` |
 | `nat_gateway` | `region` | `hourly_rate[region] * 730` |
@@ -293,7 +293,7 @@ All cost functions must satisfy:
 
 ## 6. Redaction
 
-`redact.py` `make_display_id`:
+`redact.py` defines `make_display_id`:
 
 ```python
 def make_display_id(raw_id: str, prefix: str) -> str:
@@ -315,19 +315,46 @@ Each detector's `exorcism()` static method returns a multi-line string. Example 
 
 ```bash
 # REVIEW BEFORE RUNNING
+set -euo pipefail
 # Zombie: Unattached EBS Volume (Tombstone)
 # Estimated monthly savings: $<cost>
 
-# Step 1 – create a final snapshot before deleting (data safety)
-aws ec2 create-snapshot \
+# Step 1 - create a final snapshot before deleting (data safety)
+SNAPSHOT_ID=$(aws ec2 create-snapshot \
   --volume-id <display_id> \
   --description "ZombieScope pre-delete backup" \
-  --region <region>
+  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \
+  --region <region> \
+  --no-cli-pager \
+  --query SnapshotId --output text)
+echo "Snapshot ID: $SNAPSHOT_ID"
 
-# Step 2 – confirm snapshot is complete, then delete the volume
+# Step 2 - wait until the snapshot is complete
+# The AWS CLI waiter gives up after about 10 minutes, so it is repeated
+# up to 6 times (about 1 hour). If the script stops here, nothing
+# was deleted. On a rerun, reuse the snapshot ID printed above instead of
+# creating a new snapshot: wait for that snapshot to be completed, then run
+# the delete steps by hand.
+SNAPSHOT_ID_DONE=0
+for attempt in 1 2 3 4 5 6; do
+  if aws ec2 wait snapshot-completed \
+    --snapshot-ids "$SNAPSHOT_ID" \
+    --region <region> \
+    --no-cli-pager; then
+    SNAPSHOT_ID_DONE=1
+    break
+  fi
+done
+if [ "${SNAPSHOT_ID_DONE}" -ne 1 ]; then
+  echo "Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted." >&2
+  exit 1
+fi
+
+# Step 3 - delete the volume
 aws ec2 delete-volume \
   --volume-id <display_id> \
-  --region <region>
+  --region <region> \
+  --no-cli-pager
 ```
 
 Resources without data risk (EIP, NAT gateway) omit the snapshot step and document why.
@@ -338,8 +365,8 @@ Resources without data risk (EIP, NAT gateway) omit the snapshot step and docume
 
 `coroner/rule_based.py` contains a `RuleBasedCoroner` class with a `explain(finding: Finding) -> dict` method. It uses a lookup table keyed on `detector_id` to populate:
 
-- `cause_of_death`: template strings with `{age_days}`, `{size_label}`, `{evidence[0]}` slots.
-- `risk`: fixed per-type risk sentence (e.g. "Deleting this volume destroys its data if no snapshot exists.").
+- `cause_of_death`: template strings with `{age_days}`, `{size_label}` slots.
+- `risk`: risk text per type.
 - `check_first`: list of check strings per type.
 
 The coroner receives only the `Finding` dataclass. It never receives raw ARNs, account IDs, or boto3 session objects.
@@ -350,7 +377,7 @@ The coroner receives only the `Finding` dataclass. It never receives raw ARNs, a
 
 | Error category | Detection | Action |
 |---|---|---|
-| No credentials | `botocore.exceptions.NoCredentialsError` at client creation | Exit code 1, message to stderr |
+| No credentials | `botocore.exceptions.NoCredentialsError` | Exit code 1, message to stderr |
 | Access denied on one check | `ClientError` with code `AccessDenied`/`UnauthorizedOperation` in one detector | Append `{region, detector_id, reason}` to `meta.detectors_failed`; keep the other detectors' findings |
 | Region cannot be read | `AuthFailure`, opt-in required, or every detector in it failed (denied, throttled or any other error) | Append to `regions_skipped`; continue |
 | Endpoint unreachable | `EndpointResolutionError`, `ConnectTimeoutError` | Append to `regions_skipped`; continue |
@@ -378,13 +405,13 @@ ThreadPoolExecutor(max_workers=5)
 |---|---|---|
 | P01 | `monthly_cost(size, region) >= 0` for all detectors | `st.floats(min_value=0, max_value=65536)`, `st.sampled_from(REGIONS)` |
 | P02 | Cost is monotonically non-decreasing in `size_gib`: `size_a >= size_b => cost(size_a) >= cost(size_b)` | `st.floats(min_value=0)` × 2, ordered |
-| P03 | Region multiplier applied exactly once: `cost(size, r) != cost(size, r) * factor^2` for any factor ≠ 1 | Inject a doubled rate; assert result doubles exactly once |
-| P04 | `make_display_id` is deterministic: same input always returns same output | `st.text()` |
+| P03 | EBS rate is applied once: `monthly_cost(100, "gp3", "us-east-1")` is within 0.01 of `round(rate * 100, 2)` | One example, rate read from `prices/ebs.json` |
+| P04 | `make_display_id` is deterministic: same input returns the same output under one key | `st.text()` |
 | P05 | `make_display_id` output length is constant (prefix length + 1 + 12 chars) | `st.text()`, `st.text(min_size=1, max_size=10)` |
 | P06 | `make_display_id` output never contains the raw resource ID when raw ID is 13 to 32 hex characters | `st.text(alphabet="0123456789abcdef", min_size=13, max_size=32)` |
-| P07 | `RuleBasedCoroner.explain` returns a dict with keys `cause_of_death`, `risk`, `check_first` for every `detector_id` | `st.sampled_from(DETECTOR_IDS)` with synthetic Finding |
+| P07 | `RuleBasedCoroner.explain` returns a dict with keys `cause_of_death`, `risk`, `check_first` for every `detector_id` | `st.sampled_from(ALL_DETECTOR_IDS)` with synthetic Finding |
 | P08 | `monthly_cost` for EBS: `cost(0, type, region) == 0.0` | Fixed zero size, all volume types, all regions |
-| P09 | Exorcism plan always starts with `# REVIEW BEFORE RUNNING` | All detectors, any display_id, any region |
+| P09 | Exorcism plan always starts with `# REVIEW BEFORE RUNNING` | One moto test per detector |
 | P10 | Report `age_days` is non-negative for any Finding produced by any detector against moto mocks | Integration: moto-mocked resources created at various timestamps |
 | P11 | Every price table file: all price values are `> 0` and every region contains every expected key | Load each `prices/*.json`; iterate regions and keys |
 

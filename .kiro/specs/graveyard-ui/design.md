@@ -7,8 +7,7 @@ ZombieScope report JSON in the browser, validates it against `schema/report.sche
 renders each finding as a tombstone in an animated night-scene graveyard. No data leaves the
 browser; no server is required at runtime.
 
-The design follows a unidirectional data-flow model: a single root state object drives all
-rendering. Pure functions handle every data transformation so they can be tested in isolation with
+The design follows a unidirectional data-flow model: a root `AppState` object in `App` drives the scene. Pure functions in `web/src/lib` do the parsing, filtering, sorting and cost sums so they can be tested in isolation with
 Vitest + fast-check.
 
 **Technology choices**
@@ -33,12 +32,14 @@ Vitest + fast-check.
 ```
 App
 ├── LandingScreen          (shown until a report is loaded)
+├── ReportNotices         (shown after a report is loaded)
 ├── GraveyardScene         (shown after a report is loaded)
 │   ├── FilterBar
 │   ├── SortControl
 │   ├── SoundToggle
 │   ├── MotionToggle
 │   ├── CostBanner          (total haunting cost + "Costs are estimates" disclaimer)
+│   ├── SizeLegend
 │   └── Tombstone[]
 ├── CoronerPanel        (modal/drawer, opened on tombstone activation)
 └── SparedSection
@@ -60,7 +61,7 @@ flowchart TD
     end
 
     subgraph AppState
-        RootState["AppState\n{ report, filters, sort,\n  resurrected, panelFinding,\n  soundOn, motionReduced }"]
+        RootState["AppState\n{ report, filters, sort,\n  resurrected, panelFinding,\n  soundEnabled, motionReduced }"]
     end
 
     subgraph DerivedData
@@ -118,7 +119,7 @@ interface AppState {
 
   // User preferences
   soundEnabled: boolean;
-  motionReduced: boolean;  // true if OS prefers-reduced-motion OR toggle is on
+  motionReduced: boolean;  // true while the "Reduce motion" toggle is on
 }
 
 type SortKey = "cost_desc" | "age_desc";
@@ -163,7 +164,7 @@ touching source code.
 - Renders the "Enter the graveyard" heading.
 - Provides two entry-point buttons ("Load demo graveyard", "Load your own report") with keyboard
   support (Tab, Enter, Space).
-- Renders a drop zone that calls `onFileSelected` on drop.
+- Renders a drop zone that calls `onLoadFile` when a `.json` file is dropped.
 - Displays `parseError` as a plain-language error message below the entry points.
 
 ---
@@ -183,13 +184,13 @@ touching source code.
 
 ### Tombstone
 
-**Owns:** hover / focus state (local)
+**Owns:** nothing
 
 **Responsibilities:**
-- Renders the tombstone SVG/div scaled to `size` (enum drives CSS class).
-- Applies the CSS weathering class corresponding to `mossLevel`.
+- Renders the tombstone as a `div` with the CSS class of its `StoneSize` (from `scaleStoneToCost`).
+- Applies the weathering class from `scaleAgeToMoss(age_days)`, or the `ageUnknown` class when `hasKnownAge` is false.
 - Renders the epitaph: `resource_type`, `display_id`, `region`, `"$X / month (estimate)"`.
-- Triggers `onActivate` on click and Enter/Space key-down.
+- Calls `onOpen` when the open button is activated (click, Enter or Space).
 - Provides a "Resurrect (mark intentionally alive)" button that triggers `onResurrect`.
 
 ---
@@ -201,7 +202,7 @@ touching source code.
 **Responsibilities:**
 - Derives the distinct `region` and `resource_type` lists from `report.findings`.
 - Renders a region multi-select, a resource-type multi-select, and min/max USD inputs.
-- Calls `onChange` on every change.
+- Calls `onFiltersChange` on every change.
 - All controls meet keyboard-accessibility requirements (Tab, Enter/Space).
 
 ---
@@ -212,7 +213,7 @@ touching source code.
 
 **Responsibilities:**
 - Renders a two-option control ("Cost (highest first)", "Age (oldest first)").
-- Calls `onChange` on selection.
+- Calls `onSortChange` on selection.
 
 ---
 
@@ -238,15 +239,14 @@ touching source code.
 **Responsibilities:**
 - Renders a "Spared (intentionally alive)" heading.
 - Renders a card for each resurrected finding.
-- Each card shows the display_id, resource_type, region, and the appropriate
-  `aws … create-tags` tagging command for the resource type.
+- Each card shows the display_id, resource_type, region, and the text from `getTagCommand` (`aws ec2 create-tags …` for EC2 resource types).
 - Each card provides an un-resurrect button that calls `onUnresurrect`.
 
 ---
 
 ### SoundToggle
 
-**Owns:** an `AudioContext` ref (created lazily on first enable)
+**Owns:** one module-level `AudioContext` (created lazily on first enable)
 
 **Responsibilities:**
 - Renders a clearly labelled toggle ("Sound (spooky tones)").
@@ -270,9 +270,15 @@ touching source code.
 ### TypeScript interfaces (mirror `schema/report.schema.json`)
 
 ```typescript
-// web/src/types/report.ts — generated once from the JSON Schema
+// web/src/types/report.ts
 export interface SkippedRegion {
   region: string;
+  reason: string;
+}
+
+export interface FailedDetector {
+  region: string;
+  detector_id: string;
   reason: string;
 }
 
@@ -281,6 +287,7 @@ export interface Meta {
   scanner_version: string;
   regions_scanned: string[];
   regions_skipped: SkippedRegion[];
+  detectors_failed?: FailedDetector[];
   coroner_enabled: boolean;
   redacted: boolean;
 }
@@ -321,7 +328,7 @@ export enum StoneSize {
   Small  = 1,   // $5–$15
   Medium = 2,   // $15–$40
   Large  = 3,   // $40–$100
-  Colossal = 4, // > $100
+  Colossal = 4, // ≥ $100
 }
 
 // Weathering level — ordinal order matters for P3
@@ -361,8 +368,7 @@ export function computeTotalCost(findings: Finding[]): number;
 /**
  * Maps a cost to a StoneSize enum value using fixed thresholds.
  * Monotonic in cost: scaleStoneToCost(c1) ≤ scaleStoneToCost(c2) whenever c1 ≤ c2.
- * min and max are the range of costs in the current report (used only for
- * relative scaling; the thresholds are absolute so monotonicity holds globally).
+ * min and max are not used; the thresholds are absolute.
  */
 export function scaleStoneToCost(
   cost: number,
@@ -662,15 +668,13 @@ that accepts untrusted external input; it is the sole entry point for all schema
 ### Property-based tests (Vitest + fast-check, 100 iterations minimum)
 
 Thirteen properties are listed in the Correctness Properties section above (P1–P13). Each is
-implemented as `fc.assert(fc.property(...))` call in Vitest. The tag comment on each
+implemented with `fc.assert(fc.property(...))` in Vitest. The tag comment on each
 test references the property by number: `// Feature: graveyard-ui, Property N: <property_text>`.
 
 ### Integration / smoke tests
 
-- Load `web/public/demo/report.json` through `parseReport`; assert `ok: true` and that
-  `findings.length` matches the known count in the demo file (19 findings).
-- Render `<GraveyardScene>` with the parsed demo report; assert that 19 tombstones are present in
-  the DOM.
+- `parser.property.test.ts` loads `web/public/demo/report.json` through `parseReport` and asserts `ok: true`.
+- Render `<App>`, click "Load demo graveyard" (fetch mocked with the demo report); assert that 19 tombstones are present in the DOM.
 - Activate the first tombstone; assert the `CoronerPanel` opens and contains the expected
   `cause_of_death` text from the demo report.
 

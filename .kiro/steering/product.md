@@ -20,7 +20,7 @@ Forgotten resources keep billing quietly: unattached EBS volumes, idle Elastic I
 2. Price: each zombie gets an estimated monthly cost from a local price table, so the user sees "this is costing you about $X per month". Every cost is labelled as an estimate.
 3. Graveyard: the web app shows each zombie as a tombstone. Bigger cost means a bigger stone (five tiers: Pebble, Small, Medium, Large, Colossal, with a size legend). Age shows as moss on the stone, and the coroner panel lists the age in days. Users can filter by region, resource type and cost, and sort by cost or age.
 4. Coroner: a rule-based explanation per zombie (cause of death, risk of deleting it, what to check first), attached by the scanner with `--coroner`. It needs no AI.
-5. Exorcism plan: each finding carries a reviewable cleanup script (AWS CLI), with a snapshot step first where data could be lost. The coroner panel shows it with a "Copy to clipboard" button. The app never runs the script.
+5. Exorcism plan: each finding carries a reviewable cleanup script (AWS CLI), with a snapshot step first in the unattached-volume and stopped-instance plans. The coroner panel shows it with a "Copy to clipboard" button. The app never runs the script.
 6. Resurrect: the user can mark a finding "intentionally alive". The app moves it to a "Spared" section and remembers the choice in the browser's localStorage. The coroner panel also shows an `aws ec2 create-tags` command (for EC2 resources) that adds `zombiescope:ignore=true`; the user runs it themselves, and the scanner skips tagged resources on later scans. The app does not tag anything.
 
 ## Hard product rules

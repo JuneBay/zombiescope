@@ -4,8 +4,7 @@
 
 Build a purely static React + TypeScript + Vite single-page application that reads a ZombieScope
 report JSON in the browser and renders findings as tombstones in an animated graveyard.
-All state management is handled by a `useReducer` at the root; pure utility functions
-drive every data transformation.
+`App` holds `AppState` in a `useReducer`; pure functions in `web/src/lib` do the parsing, filtering, sorting and cost sums.
 
 ## Tasks
 
@@ -33,7 +32,7 @@ drive every data transformation.
     - _Satisfies: REQ-GU-003_
   - [x] 2.3 Implement `computeTotalCost`, `scaleStoneToCost`, `scaleAgeToMoss`.
     - Create `web/src/lib/costs.ts`.
-    - _Satisfies: REQ-GU-004, REQ-GU-011_
+    - _Satisfies: REQ-GU-010, REQ-GU-011, REQ-GU-012_
   - [x] 2.4 Implement `applyFilters` and `sortFindings`.
     - Create `web/src/lib/filters.ts`.
     - _Satisfies: REQ-GU-020, REQ-GU-021_
@@ -184,8 +183,7 @@ drive every data transformation.
     normal text (≥ 4.5:1) and large text (≥ 3:1).
     - _Satisfies: REQ-GU-051_
   - [x] 11.2 Implement `MotionToggle` component and wire `motionReduced` state into fog and
-    tombstone-entrance CSS animations via a `data-reduced-motion` attribute; also honour
-    `prefers-reduced-motion` media query via a `useMediaQuery` hook.
+    tombstone-entrance CSS animations via a `data-reduced-motion` attribute; `web/src/index.css` honours the `prefers-reduced-motion` media query; a `useMediaQuery` hook shows "(OS preference active)" in the toggle.
     - Create `web/src/components/MotionToggle.tsx` and `web/src/hooks/useMediaQuery.ts`.
     - _Satisfies: REQ-GU-052_
   - [x] 11.3 Verify 375 px responsive layout: replace any fixed widths that cause horizontal scroll
@@ -216,8 +214,8 @@ drive every data transformation.
       root-absolute `/demo/...` path, which breaks under the GitHub Pages sub-path) and pipe to `parseReport`.
     - _Satisfies: REQ-GU-002, REQ-GU-003_
   - [x] 13.2 Write integration smoke tests.
-    - Load demo report through `parseReport`; assert `ok: true` and `findings.length === 19`.
-    - Render `<GraveyardScene>` with parsed demo report; assert 19 tombstones in the DOM.
+    - `parser.property.test.ts` loads `web/public/demo/report.json` through `parseReport` and asserts `ok: true`.
+    - Render `<App>`, click "Load demo graveyard" (fetch mocked with the demo report); assert that 19 tombstones are present in the DOM.
     - Activate first tombstone; assert `CoronerPanel` opens with expected `cause_of_death`.
     - File: `web/src/integration/__tests__/demo.integration.test.tsx`
     - _Satisfies: REQ-GU-003, REQ-GU-010, REQ-GU-030_
