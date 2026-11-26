@@ -290,6 +290,14 @@ class RuleBasedCoroner:
                     "another instance (Multi-Attach), so terminating it may not "
                     "lower the storage bill."
                 )
+            shared_some = any("(Multi-Attach)" in item for item in finding.evidence)
+            if shared_some:
+                return (
+                    f"{lead}, yet the {size} of attached EBS storage that is not "
+                    "shared with other instances is still reserved and charged "
+                    "monthly. A stopped instance with data but no traffic is a "
+                    "common zombie."
+                )
             return (
                 f"{lead}, yet the {size} of attached EBS storage is still reserved "
                 "and charged monthly. A stopped instance with data but no traffic is "
@@ -381,10 +389,30 @@ class RuleBasedCoroner:
             and not any("(InstanceLifecycle spot)" in item for item in finding.evidence)
             and any("(Multi-Attach)" in item for item in finding.evidence)
         ):
+            prefix = (
+                "Terminating a stopped instance destroys the EBS volumes marked "
+                "DeleteOnTermination=true. Volumes marked DeleteOnTermination=false are "
+                "kept by AWS and keep costing money, so the plan deletes them after "
+                "their snapshot is complete. "
+            )
+            if risk.startswith(prefix):
+                risk = "For the volumes attached only to this instance: " + risk
             risk = (
                 f"{risk} A volume also attached to another instance is snapshotted "
-                "but not deleted by this plan."
+                "first. The plan has no delete-volume command for it; terminating "
+                "this instance deletes it only if this instance is then the last one "
+                "attached and is set to delete it on termination."
             )
+
+        # A NAT gateway with no CloudWatch datapoints has no delete command.
+        if (
+            finding.detector_id == "nat_gateway"
+            and any(
+                item.startswith("No BytesOutToDestination datapoints")
+                for item in finding.evidence
+            )
+        ):
+            risk = f"{risk} No delete command is given because the traffic is not known."
 
         # Classic load balancers have registered instances, not target groups.
         if (

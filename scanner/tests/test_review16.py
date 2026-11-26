@@ -102,7 +102,7 @@ def test_shared_volume_is_left_out_of_cost_snapshots_and_deletes() -> None:
     assert finding.monthly_cost_usd == StoppedInstanceDetector.monthly_cost([8.0], ["gp3"], REGION)
     plan = finding.exorcism_plan
     assert "create-snapshot" in plan
-    assert "delete-volume" not in plan  # the only DeleteOnTermination=false volume is shared
+    assert "aws ec2 delete-volume" not in plan  # the only DeleteOnTermination=false volume is shared
     assert "Terminating this instance does not delete it" not in plan
     assert f"--volume-id {SHARED}" in plan.split("aws ec2 terminate-instances")[0]
     assert plan.count("aws ec2 create-snapshot") == 2
@@ -110,7 +110,10 @@ def test_shared_volume_is_left_out_of_cost_snapshots_and_deletes() -> None:
         f"# Volume {SHARED} is also attached to 1 other instance(s) (Multi-Attach). "
         "AWS deletes a Multi-Attach volume on termination if the last attached "
         "instance is terminated and that instance is configured to delete it, so "
-        "this plan snapshots it first. The plan does not delete it, and its cost is "
+        "this plan snapshots it first. This plan has no delete-volume command for "
+        "it. If this instance is the last one attached when it is terminated, its "
+        "terminate step deletes the volume when this instance is set to delete it "
+        "on termination, and leaves it (still billed) when it is not. Its cost is "
         "not counted because terminating this instance may not free it."
     )
     assert comment in plan
@@ -130,7 +133,7 @@ def test_two_stopped_instances_sharing_a_volume_both_snapshot_it() -> None:
         plan = finding.exorcism_plan
         before = plan.split("aws ec2 terminate-instances")[0]
         assert f"--volume-id {SHARED}" in before
-        assert "delete-volume" not in plan
+        assert "aws ec2 delete-volume" not in plan
         assert "Terminating this instance does not delete it" not in plan
         assert finding.monthly_cost_usd == StoppedInstanceDetector.monthly_cost(
             [8.0], ["gp3"], REGION
@@ -143,7 +146,7 @@ def test_shared_volume_with_detaching_other_attachment_gets_the_same_plan() -> N
     [finding] = _detect_stopped(_two_volume_instance(), [_root(), vol])
     plan = finding.exorcism_plan
     assert f"--volume-id {SHARED}" in plan.split("aws ec2 terminate-instances")[0]
-    assert "delete-volume" not in plan
+    assert "aws ec2 delete-volume" not in plan
     assert "Not counted: 500 GiB on 1 volume(s) also attached to other instances." in finding.evidence
 
 
@@ -179,7 +182,7 @@ def test_every_volume_shared_costs_nothing_and_keeps_terminate() -> None:
     assert "Cost not counted: every volume of this instance is also attached to another instance." in finding.evidence
     assert any(ln.startswith("aws ec2 terminate-instances") for ln in _aws_lines(finding.exorcism_plan))
     assert f"--volume-id {SHARED}" in finding.exorcism_plan.split("aws ec2 terminate-instances")[0]
-    assert "delete-volume" not in finding.exorcism_plan
+    assert "aws ec2 delete-volume" not in finding.exorcism_plan
     cause = RuleBasedCoroner().explain(finding)["cause_of_death"]
     assert cause == (
         f"This EC2 instance has been stopped for {finding.age_days} days. Every EBS "
@@ -188,7 +191,10 @@ def test_every_volume_shared_costs_nothing_and_keeps_terminate() -> None:
     )
     risk = RuleBasedCoroner().explain(finding)["risk"]
     assert risk.endswith(
-        "A volume also attached to another instance is snapshotted but not deleted by this plan."
+        "A volume also attached to another instance is snapshotted first. The plan "
+        "has no delete-volume command for it; terminating this instance deletes it "
+        "only if this instance is then the last one attached and is set to delete "
+        "it on termination."
     )
 
 

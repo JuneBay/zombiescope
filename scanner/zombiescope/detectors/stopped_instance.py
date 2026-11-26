@@ -145,13 +145,14 @@ class StoppedInstanceDetector(BaseDetector):
                     vol_perf: list[tuple[int | None, int | None]] = []
 
                     # A volume that is also attached to another instance
-                    # (Multi-Attach) is not deleted by terminate-instances and
-                    # cannot be deleted while attached (EBS user guide,
-                    # "Attach a volume to multiple instances with Amazon EBS
-                    # Multi-Attach", "Considerations and limitations"; EC2 API
-                    # reference, DeleteVolume). It is snapshotted like the others
-                    # but not deleted by the plan and left out of the cost
-                    # (terminating the last attached instance may delete it).
+                    # (Multi-Attach) cannot be deleted while attached (EBS user
+                    # guide, "Attach a volume to multiple instances with Amazon
+                    # EBS Multi-Attach", "Considerations and limitations"; EC2 API
+                    # reference, DeleteVolume). The same page says AWS deletes a
+                    # Multi-Attach volume on termination if the last attached
+                    # instance is terminated and that instance is configured to
+                    # delete it. So the plan snapshots it but has no delete-volume
+                    # command for it, and its cost is left out.
                     shared: list[tuple[str, int]] = []
                     shared_gib = 0.0
                     if volume_ids:
@@ -169,10 +170,16 @@ class StoppedInstanceDetector(BaseDetector):
                             vol_sizes.append(float(v.get("Size", 0)))
                             vol_types.append(v.get("VolumeType", "gp3"))
                             vol_perf.append((v.get("Iops"), v.get("Throughput")))
+                    shared_kept_shown: list[str] = []
                     if shared:
                         # Shared volumes are snapshotted (they stay in
                         # volume_ids) but never deleted by the plan.
                         shared_ids = {s[0] for s in shared}
+                        shared_kept_shown = [
+                            resolve_display_id(x, "vol", redact)
+                            for x in kept_volume_ids
+                            if x in shared_ids
+                        ]
                         kept_volume_ids = [
                             x for x in kept_volume_ids if x not in shared_ids
                         ]
@@ -243,7 +250,10 @@ class StoppedInstanceDetector(BaseDetector):
                         shared_gib=shared_gib,
                     )
                     for sid, n in shared_shown:
-                        evidence.append(self.shared_volume_fact(sid, n))
+                        evidence.append(self.shared_volume_fact(sid, n, spot=is_spot))
+                    if not is_spot:
+                        for sid in shared_kept_shown:
+                            evidence.append(self.shared_kept_fact(sid))
                     if shared and not vol_sizes and not is_spot:
                         evidence.append(
                             "Cost not counted: every volume of this instance is also "
@@ -277,6 +287,7 @@ class StoppedInstanceDetector(BaseDetector):
                                     redact=redact,
                                     spot_request=spot_request,
                                     shared_volumes=shared_shown,
+                                    all_shared=bool(shared) and not vol_sizes,
                                 ),
                                 redact,
                             ),
@@ -318,15 +329,34 @@ class StoppedInstanceDetector(BaseDetector):
     # -- evidence ------------------------------------------------------------
 
     @staticmethod
-    def shared_volume_fact(volume: str, others: int) -> str:
+    def shared_volume_fact(volume: str, others: int, spot: bool = False) -> str:
         """The Multi-Attach fact for a volume also attached to other instances."""
-        return (
+        head = (
             f"Volume {volume} is also attached to {others} other instance(s) "
             "(Multi-Attach). AWS deletes a Multi-Attach volume on termination if the "
             "last attached instance is terminated and that instance is configured to "
-            "delete it, so this plan snapshots it first. The plan does not delete it, "
-            "and its cost is not counted because terminating this instance may not "
-            "free it."
+            "delete it."
+        )
+        if spot:
+            return (
+                f"{head} No command is given for this Spot Instance; snapshot this "
+                "volume before cancelling the request or terminating the instance."
+            )
+        return (
+            f"{head[:-1]}, so this plan snapshots it first. This plan has no "
+            "delete-volume command for it. If this instance is the last one attached "
+            "when it is terminated, its terminate step deletes the volume when this "
+            "instance is set to delete it on termination, and leaves it (still "
+            "billed) when it is not. Its cost is not counted because terminating "
+            "this instance may not free it."
+        )
+
+    @staticmethod
+    def shared_kept_fact(volume: str) -> str:
+        """Evidence for a shared volume set to stay on termination of this instance."""
+        return (
+            f"Volume {volume} is set to stay on termination of this instance "
+            "(DeleteOnTermination=false); the plan does not delete it."
         )
 
     @staticmethod
@@ -421,6 +451,7 @@ class StoppedInstanceDetector(BaseDetector):
         redact: bool = True,
         spot_request: str | None = None,
         shared_volumes: list[tuple[str, int]] | None = None,
+        all_shared: bool = False,
         **kwargs: Any,
     ) -> str:
         """Build the cleanup script.
@@ -431,13 +462,22 @@ class StoppedInstanceDetector(BaseDetector):
         has been snapshotted and the snapshot waited on before that).
 
         *shared_volumes* are (volume as shown, other instance count) pairs for
-        Multi-Attach volumes also attached to other instances; they get a
-        comment only, no snapshot and no delete.
+        Multi-Attach volumes also attached to other instances; they are
+        snapshotted (they are in *volume_ids*) and get a comment, but the plan
+        has no delete-volume command for them. *all_shared* adds a comment
+        that every volume of the instance is shared.
 
         *spot_request* (the request ID as shown) marks a Spot Instance: the
-        plan then has comments only and no terminate command.
+        plan then has comments only and no terminate command; each shared
+        volume gets a comment saying to snapshot it first.
         """
         if spot_request is not None:
+            spot_shared = "".join(
+                "# "
+                + StoppedInstanceDetector.shared_volume_fact(vid, n, spot=True)
+                + "\n"
+                for vid, n in (shared_volumes or [])
+            )
             return (
                 f"# REVIEW BEFORE RUNNING\n"
                 f"set -euo pipefail\n"
@@ -449,16 +489,19 @@ class StoppedInstanceDetector(BaseDetector):
                 f"# volumes set to delete on termination are then deleted and cannot be recovered.\n"
                 f"# Terminating the instance instead re-opens a persistent request so that a new Spot\n"
                 f"# Instance can be launched. Snapshot the volumes you need before either step.\n"
+                f"{spot_shared}"
                 f"# No command is given.\n"
             )
         shared_comments = "".join(
-            f"# Volume {vid} is also attached to {n} other instance(s) (Multi-Attach). "
-            f"AWS deletes a Multi-Attach volume on termination if the last attached "
-            f"instance is terminated and that instance is configured to delete it, "
-            f"so this plan snapshots it first. The plan does not delete it, and its "
-            f"cost is not counted because terminating this instance may not free it.\n"
+            "# " + StoppedInstanceDetector.shared_volume_fact(vid, n) + "\n"
             for vid, n in (shared_volumes or [])
         )
+        if all_shared:
+            shared_comments += (
+                "# Every volume of this instance is also attached to another instance, "
+                "so terminating it may not lower the bill. The snapshots this plan "
+                "creates are kept and billed until you delete them.\n"
+            )
         volume_ids = volume_ids or []
         keep_volume_ids = keep_volume_ids or []
         snap_steps = ""
