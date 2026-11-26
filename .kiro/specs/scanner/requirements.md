@@ -316,11 +316,11 @@
 **US-21** As a maintainer I want every price in the price tables to come from the AWS Price List Bulk API, so that hand-written estimates are never used and costs shown to users are accurate.
 
 - THE SYSTEM SHALL provide a generator script `scanner/tools/refresh_prices.py` that fetches the regional JSON index files from the AWS Price List Bulk API (`https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<ServiceCode>/current/<region>/index.json`) using plain HTTPS; no AWS credentials are needed.
-- WHEN the generator runs THEN THE SYSTEM SHALL download data for `AmazonEC2` (EBS volume storage per GiB-month by `volumeApiName`, public IPv4 idle per hour, EBS snapshot storage per GiB-month), `AWSELB` (ALB hourly `LoadBalancerUsage` rate, NLB hourly rate, CLB hourly rate — explicitly NOT the LCU-hour rate), and `AmazonVPC` or `AmazonEC2` for NAT gateway per hour.
+- WHEN the generator runs THEN THE SYSTEM SHALL download data for `AmazonEC2` (EBS volume storage per GiB-month by `volumeApiName`, EBS snapshot storage per GiB-month, NAT gateway per hour), `AWSELB` (ALB hourly `LoadBalancerUsage` rate, NLB hourly rate, CLB hourly rate — explicitly NOT the LCU-hour rate), and `AmazonVPC` (public IPv4 idle per hour).
 - WHEN filtering products from the bulk API THEN THE SYSTEM SHALL filter by explicit product attributes (`usagetype` suffix, `productFamily`, `volumeApiName`) rather than by guessing at price values.
 - WHEN the generator completes THEN THE SYSTEM SHALL rewrite the existing `scanner/zombiescope/prices/*.json` files, keeping the existing JSON structure, with `source_url` pointing to the bulk API URL used and `captured_date` set to today's ISO date.
 - THE SYSTEM SHALL cache downloaded bulk API files under `scanner/tools/.cache/` (which is gitignored) to avoid redundant downloads on re-runs.
-- WHEN a price entry cannot be found in the bulk API for a region THEN THE SYSTEM SHALL log a warning and retain the previous value for that entry.
+- WHEN a price entry cannot be found in the bulk API for a region THEN THE SYSTEM SHALL retain the previous value for that entry.
 - THE SYSTEM SHALL include a correctness property test: for every price table file, all price values are positive (`> 0`) and every region in the table contains every expected key.
 
 ---

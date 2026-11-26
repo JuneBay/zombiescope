@@ -4,8 +4,8 @@
 
 Build a purely static React + TypeScript + Vite single-page application that reads a ZombieScope
 report JSON in the browser and renders findings as tombstones in an animated graveyard.
-All state management is handled by a single `useReducer` at the root; pure utility functions
-drive every data transformation and are covered by fast-check property-based tests.
+All state management is handled by a `useReducer` at the root; pure utility functions
+drive every data transformation.
 
 ## Tasks
 
@@ -118,12 +118,12 @@ drive every data transformation and are covered by fast-check property-based tes
 
 - [x] 6. Tombstone component and GraveyardScene layout
   - [x] 6.1 Implement `Tombstone` component: SVG/div scaled by `StoneSize`, weathered by `MossLevel`,
-    epitaph fields, Resurrect button, `tabIndex={0}`, Enter/Space activation.
+    epitaph fields, Resurrect button, Enter/Space activation.
     - Create `web/src/components/Tombstone.tsx` and `web/src/components/Tombstone.module.css`.
     - Include the on-screen size legend (maps size tiers to cost ranges, labelled "Tombstone (unused resource)").
     - _Satisfies: REQ-GU-010, REQ-GU-011, REQ-GU-012, REQ-GU-013, REQ-GU-050_
   - [x] 6.2 Implement `GraveyardScene` with night-scene background (moon, animated fog), `CostBanner`
-    ("monthly haunting cost (total estimate)" + "Costs are estimates" disclaimer), and `TombstoneGrid`.
+    ("monthly haunting cost (total estimate)" + "Costs are estimates" disclaimer), and the tombstone grid.
     - Create `web/src/components/GraveyardScene.tsx`, `CostBanner.tsx`, and matching CSS modules.
     - Derive `visibleFindings` via `applyFilters` → `sortFindings`; render one `Tombstone` per entry.
     - _Satisfies: REQ-GU-010, REQ-GU-011_
@@ -165,7 +165,7 @@ drive every data transformation and are covered by fast-check property-based tes
   - [x] 9.1 Wire the `resurrect` / `unresurrect` actions into the `AppReducer`; persist to and
     hydrate from `localStorage` using `serialiseStore` / `deserialiseStore` (silent fallback
     on quota error).
-    - Modify `web/src/state/appReducer.ts`.
+    - Modify `web/src/App.tsx`.
     - _Satisfies: REQ-GU-040, REQ-GU-041_
   - [x] 9.2 Implement `SparedSection` component with "Spared (intentionally alive)" heading,
     per-finding tagging command (`aws ec2 create-tags …` for EC2), and un-resurrect button.

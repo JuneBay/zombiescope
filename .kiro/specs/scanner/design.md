@@ -29,7 +29,7 @@ zombiescope scan [options]
         └─── writes report.json
 ```
 
-The scanner is **pure Python** (no server, no daemon). Every AWS call the detectors make, and the `describe_regions` call that discovers regions, is wrapped in a retry helper (`aws_call`, `paginate_all` in `retry.py`) that handles throttling before bubbling up; creating the boto3 `Session` is not wrapped. Any exception that escapes a detector for a given region is caught at the `scan_region` boundary. A region becomes a `regions_skipped` entry ("not scanned", and none of its findings are kept) only when the region itself cannot be read: authentication failure, region opt-in required, an unreachable endpoint (connection errors and read timeouts), or every detector in the region denied access or throttled after retries. Every other error, including access denied or throttling on only some detectors, drops that one detector for that region and is recorded in `meta.detectors_failed` as `{region, detector_id, reason}`; the other detectors keep running and keep their findings, and the region stays in `regions_scanned`. The viewer says "zombies of that type may be missing" for a failed check and "not scanned" for a skipped region.
+The scanner is **pure Python** (no server, no daemon). Every AWS call the detectors make, and the `describe_regions` call that discovers regions, is wrapped in a retry helper (`aws_call`, `paginate_all` in `retry.py`) that handles throttling before bubbling up; creating the boto3 `Session` is not wrapped. Any exception that escapes a detector for a given region is caught at the `scan_region` boundary. A region becomes a `regions_skipped` entry ("not scanned", and none of its findings are kept) only when the region itself cannot be read: authentication failure, region opt-in required, an unreachable endpoint (connection errors and read timeouts), or every detector in the region failed (denied, throttled or any other error). Every other error, including access denied or throttling on only some detectors, drops that one detector for that region and is recorded in `meta.detectors_failed` as `{region, detector_id, reason}`; the other detectors keep running and keep their findings, and the region stays in `regions_scanned`. The viewer says "zombies of that type may be missing" for a failed check and "not scanned" for a skipped region.
 
 ---
 
@@ -247,7 +247,7 @@ class BaseDetector(ABC):
         """
 ```
 
-Detectors register themselves in `scan.py` as a list; `scan_region` calls each in sequence and merges results.
+Detectors register themselves in `cli.py` (`DETECTORS`) as a list; `scan_region` calls each in sequence and merges results.
 
 ---
 
@@ -283,7 +283,7 @@ All cost functions must satisfy:
 | Detector | Input | Formula |
 |---|---|---|
 | `ebs_unattached` | `size_gib`, `volume_type`, `region` | `price[region][volume_type] * size_gib` |
-| `elastic_ip` | `region` | `0.005 * 730` (EIP idle rate × hours/month) |
+| `elastic_ip` | `region` | `idle_per_hour[region] * 730` (EIP idle rate × hours/month) |
 | `stopped_instance` | `total_gib`, `volume_types`, `region` | sum of `ebs_cost(gib, type, region)` per volume |
 | `orphan_snapshot` | `size_gib`, `region` | `price[region]["snapshot"] * size_gib` |
 | `load_balancer` | `lb_type`, `region` | `hourly_rate[lb_type] * 730` |
@@ -293,7 +293,7 @@ All cost functions must satisfy:
 
 ## 6. Redaction
 
-`redact.py` exports one function:
+`redact.py` `make_display_id`:
 
 ```python
 def make_display_id(raw_id: str, prefix: str) -> str:
@@ -381,7 +381,7 @@ ThreadPoolExecutor(max_workers=5)
 | P03 | Region multiplier applied exactly once: `cost(size, r) != cost(size, r) * factor^2` for any factor ≠ 1 | Inject a doubled rate; assert result doubles exactly once |
 | P04 | `make_display_id` is deterministic: same input always returns same output | `st.text()` |
 | P05 | `make_display_id` output length is constant (prefix length + 1 + 12 chars) | `st.text()`, `st.text(min_size=1, max_size=10)` |
-| P06 | `make_display_id` output never contains the raw resource ID when raw ID ≥ 9 chars | `st.text(min_size=9)` |
+| P06 | `make_display_id` output never contains the raw resource ID when raw ID is 13 to 32 hex characters | `st.text(alphabet="0123456789abcdef", min_size=13, max_size=32)` |
 | P07 | `RuleBasedCoroner.explain` returns a dict with keys `cause_of_death`, `risk`, `check_first` for every `detector_id` | `st.sampled_from(DETECTOR_IDS)` with synthetic Finding |
 | P08 | `monthly_cost` for EBS: `cost(0, type, region) == 0.0` | Fixed zero size, all volume types, all regions |
 | P09 | Exorcism plan always starts with `# REVIEW BEFORE RUNNING` | All detectors, any display_id, any region |
@@ -418,11 +418,11 @@ refresh_prices.py
 |---|---|---|---|
 | `ebs.json` / `ec2.json` | `AmazonEC2` | `productFamily=Storage`, `volumeApiName` in (gp2, gp3, io1, io2, st1, sc1) | GiB-month price per type |
 | `ebs.json` / `ec2.json` | `AmazonEC2` | `productFamily=Storage Snapshot`, `usagetype` ends with `EBS:SnapshotUsage` | snapshot GiB-month price |
-| `eip.json` | `AmazonEC2` | `productFamily=IP Address`, `usagetype` ends with `ElasticIP:IdleAddress` | idle hour price |
-| `elb.json` | `AWSELB` | `productFamily=Load Balancer-Application`, `usagetype=LoadBalancerUsage`, `locationType=AWS Region` | ALB hour price |
-| `elb.json` | `AWSELB` | `productFamily=Load Balancer-Network`, `usagetype=LoadBalancerUsage`, `locationType=AWS Region` | NLB hour price |
-| `elb.json` | `AWSELB` | `productFamily=Load Balancer`, `usagetype=LoadBalancerUsage`, `locationType=AWS Region` | CLB hour price |
-| `nat.json` | `AmazonVPC` | `productFamily=NAT Gateway`, `usagetype` ends with `NatGateway-Hours` | NAT gateway hour price |
+| `eip.json` | `AmazonVPC` | `usagetype` ends with `PublicIPv4:IdleAddress` | idle hour price |
+| `elb.json` | `AWSELB` | `productFamily=Load Balancer-Application`, `usagetype` ends with `LoadBalancerUsage`, `locationType=AWS Region` | ALB hour price |
+| `elb.json` | `AWSELB` | `productFamily=Load Balancer-Network`, `usagetype` ends with `LoadBalancerUsage`, `locationType=AWS Region` | NLB hour price |
+| `elb.json` | `AWSELB` | `productFamily=Load Balancer`, `usagetype` ends with `LoadBalancerUsage`, `locationType=AWS Region` | CLB hour price |
+| `nat.json` | `AmazonEC2` | `productFamily=NAT Gateway`, `locationType=AWS Region`, `usagetype` ends with `NatGateway-Hours` (`RegionalNatGateway-Hours` only when the region has no zonal one) | NAT gateway hour price |
 
 ### Caching
 

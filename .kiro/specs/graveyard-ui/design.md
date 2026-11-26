@@ -33,18 +33,15 @@ Vitest + fast-check.
 ```
 App
 ├── LandingScreen          (shown until a report is loaded)
-└── GraveyardScene         (shown after a report is loaded)
-    ├── SceneControls
-    │   ├── FilterBar
-    │   ├── SortControl
-    │   ├── SoundToggle
-    │   └── MotionToggle
-    ├── CostBanner          (total haunting cost + "Costs are estimates" disclaimer)
-    ├── TombstoneGrid
-    │   └── Tombstone[]
-    ├── CoronerPanel        (modal/drawer, opened on tombstone activation)
-    └── SparedSection
-        └── SparedCard[]
+├── GraveyardScene         (shown after a report is loaded)
+│   ├── FilterBar
+│   ├── SortControl
+│   ├── SoundToggle
+│   ├── MotionToggle
+│   ├── CostBanner          (total haunting cost + "Costs are estimates" disclaimer)
+│   └── Tombstone[]
+├── CoronerPanel        (modal/drawer, opened on tombstone activation)
+└── SparedSection
 ```
 
 ### Data flow
@@ -99,7 +96,7 @@ flowchart TD
 // Root application state — held in a single useReducer at <App>
 interface AppState {
   // Phase: which screen is shown
-  phase: "landing" | "graveyard" | "error";
+  phase: "landing" | "graveyard";
 
   // Loaded report (present once a valid file is loaded)
   report: Report | null;
@@ -151,7 +148,7 @@ export default defineConfig({
 });
 ```
 
-The `BASE_PATH` environment variable lets CI/CD set `/zombiescope/` for GitHub Pages without
+The `BASE_PATH` environment variable lets the build set `/zombiescope/` for GitHub Pages without
 touching source code.
 
 ---
@@ -160,9 +157,7 @@ touching source code.
 
 ### LandingScreen
 
-**Props:** `onLoadDemo: () => void`, `onFileSelected: (file: File) => void`, `parseError: string | null`
-
-**Owns:** drag-over highlight state (local `useState`)
+**Owns:** file-type error (local `useState`)
 
 **Responsibilities:**
 - Renders the "Enter the graveyard" heading.
@@ -175,24 +170,18 @@ touching source code.
 
 ### GraveyardScene
 
-**Props:** `report: Report`, `appState: AppState`, `dispatch: Dispatch<AppAction>`
-
 **Owns:** nothing (all state lives in root `AppState`)
 
 **Responsibilities:**
 - Renders the night-scene background (moon, animated fog — suppressed when `motionReduced`).
 - Renders `CostBanner` with the filtered total and the "Costs are estimates" disclaimer.
-- Renders `SceneControls` (FilterBar, SortControl, SoundToggle, MotionToggle).
+- Renders FilterBar, SortControl, SoundToggle and MotionToggle.
 - Derives `visibleFindings` by calling `applyFilters` then `sortFindings`.
 - Renders a `Tombstone` for each visible finding not in `resurrected`.
-- Renders `CoronerPanel` when `panelFinding != null`.
-- Renders `SparedSection` with all resurrected findings.
 
 ---
 
 ### Tombstone
-
-**Props:** `finding: Finding`, `size: StoneSize`, `mossLevel: MossLevel`, `onActivate: () => void`, `onResurrect: () => void`
 
 **Owns:** hover / focus state (local)
 
@@ -202,13 +191,10 @@ touching source code.
 - Renders the epitaph: `resource_type`, `display_id`, `region`, `"$X / month (estimate)"`.
 - Triggers `onActivate` on click and Enter/Space key-down.
 - Provides a "Resurrect (mark intentionally alive)" button that triggers `onResurrect`.
-- Is focusable (`tabIndex={0}`).
 
 ---
 
 ### FilterBar
-
-**Props:** `report: Report`, `filters: FilterState`, `onChange: (f: FilterState) => void`
 
 **Owns:** nothing
 
@@ -222,8 +208,6 @@ touching source code.
 
 ### SortControl
 
-**Props:** `sort: SortKey`, `onChange: (s: SortKey) => void`
-
 **Owns:** nothing
 
 **Responsibilities:**
@@ -234,8 +218,6 @@ touching source code.
 
 ### CoronerPanel
 
-**Props:** `finding: Finding`, `onClose: () => void`, `onResurrect: () => void`
-
 **Owns:** nothing
 
 **Responsibilities:**
@@ -245,19 +227,17 @@ touching source code.
 - Provides a copy-to-clipboard button adjacent to the code block.
 - Displays "Review before running — this app never runs anything" in a prominent position.
 - Steals keyboard focus on open (`useEffect` + `ref.focus()`).
-- Returns focus to the triggering tombstone on close (parent passes back a ref).
+- Returns focus to the triggering tombstone on close.
 
 ---
 
 ### SparedSection
 
-**Props:** `findings: Finding[]`, `onUnresurrect: (displayId: string) => void`
-
 **Owns:** nothing
 
 **Responsibilities:**
 - Renders a "Spared (intentionally alive)" heading.
-- Renders a `SparedCard` for each resurrected finding.
+- Renders a card for each resurrected finding.
 - Each card shows the display_id, resource_type, region, and the appropriate
   `aws … create-tags` tagging command for the resource type.
 - Each card provides an un-resurrect button that calls `onUnresurrect`.
@@ -266,12 +246,10 @@ touching source code.
 
 ### SoundToggle
 
-**Props:** `enabled: boolean`, `onChange: (v: boolean) => void`
-
 **Owns:** an `AudioContext` ref (created lazily on first enable)
 
 **Responsibilities:**
-- Renders a clearly labelled toggle ("Sound effects").
+- Renders a clearly labelled toggle ("Sound (spooky tones)").
 - When enabled, plays short synthesised tones via the Web Audio API on tombstone activate (open). No tone plays on hover.
 - Never loads audio files.
 
@@ -279,9 +257,7 @@ touching source code.
 
 ### MotionToggle
 
-**Props:** `reduced: boolean`, `onChange: (v: boolean) => void`
-
-**Owns:** nothing (the OS media-query is read by a hook at the `App` level)
+**Owns:** nothing (the OS media-query is read by a hook in `MotionToggle`)
 
 **Responsibilities:**
 - Renders a "Reduce motion (disable animations)" toggle.
@@ -294,7 +270,7 @@ touching source code.
 ### TypeScript interfaces (mirror `schema/report.schema.json`)
 
 ```typescript
-// schema/report.ts — generated once from the JSON Schema; never hand-edited
+// web/src/types/report.ts — generated once from the JSON Schema
 export interface SkippedRegion {
   region: string;
   reason: string;
@@ -657,12 +633,10 @@ runs a minimum of 100 iterations. The tag comment format is:
 |---|---|---|
 | File is not valid JSON | `parseReport` — JSON.parse failure | Plain-language message: "Could not read this file: it is not valid JSON." |
 | JSON does not match schema | `parseReport` — Ajv validation | "This report is not valid: field `{failingField}` is missing or has the wrong type." |
-| Demo report fetch fails (network unavailable) | `fetch` in `loadDemoReport` | "Could not load the demo report. Check your connection and try again." |
-| `localStorage` read/write error (private mode quota) | `serialiseStore` / `deserialiseStore` | Resurrect state silently falls back to in-memory only; no crash. |
-| `AudioContext` not available | `SoundToggle` init | Sound toggle is hidden; no error shown. |
-| Any unexpected JS exception | React error boundary at `<App>` root | Full-page fallback with "Something went wrong" and a reload button. |
+| Demo report fetch fails (network unavailable) | `fetch` in `handleLoadDemo` | "Failed to load demo report" (or the error's own message) |
+| `localStorage` read/write error (private mode quota) | try/catch in `App.tsx` | Resurrect state silently falls back to in-memory only; no crash. |
 
-All error paths are caught before reaching React's render cycle. `parseReport` is the only function
+`parseReport` is the only function
 that accepts untrusted external input; it is the sole entry point for all schema-validation errors.
 
 ---
@@ -688,7 +662,7 @@ that accepts untrusted external input; it is the sole entry point for all schema
 ### Property-based tests (Vitest + fast-check, 100 iterations minimum)
 
 Thirteen properties are listed in the Correctness Properties section above (P1–P13). Each is
-implemented as a single `fc.assert(fc.property(...))` call in Vitest. The tag comment on each
+implemented as `fc.assert(fc.property(...))` call in Vitest. The tag comment on each
 test references the property by number: `// Feature: graveyard-ui, Property N: <property_text>`.
 
 ### Integration / smoke tests

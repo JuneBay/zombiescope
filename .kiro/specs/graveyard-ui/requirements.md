@@ -61,7 +61,7 @@ that I can choose to explore the demo graveyard or analyse my own report without
    before any graveyard scene is rendered.
 2. THE App SHALL present exactly two mutually exclusive entry-point actions on the landing screen:
    "Load demo graveyard" and "Load your own report".
-3. WHEN the user activates "Load demo graveyard", THE App SHALL load `/demo/report.json` (the file
+3. WHEN the user activates "Load demo graveyard", THE App SHALL load `demo/report.json` under the base path (the file
    bundled with the static site) and transition to the graveyard scene.
 4. WHEN the user activates "Load your own report", THE App SHALL open a file-selection dialog that
    accepts `.json` files, OR allow the user to drag and drop a `.json` file onto the designated
@@ -245,7 +245,7 @@ from my main graveyard and I know it was a deliberate choice.
    (intentionally alive)" section.
 5. WHEN the user views a resurrected Finding, THE App SHALL show the tag command appropriate for
    the resource type; for EC2 resources the command SHALL be:
-   `aws ec2 create-tags --resources <display_id> --tags Key=zombiescope:ignore,Value=true`.
+   `aws ec2 create-tags --resources <display_id> --tags Key=zombiescope:ignore,Value=true --region <region>`.
 
 ---
 
