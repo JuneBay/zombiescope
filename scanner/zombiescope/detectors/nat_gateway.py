@@ -338,8 +338,8 @@ class NatGatewayDetector(BaseDetector):
                 f"# Allocation ID(s): {listing}\n"
                 f"# WARNING: a released address goes back to the pool. AWS says you might\n"
                 f"# be able to recover it, but not if it was allocated to another account\n"
-                f"# or recovery would exceed your Elastic IP quota. Uncomment it when\n"
-                f"# nothing allowlists it.\n"
+                f"# or recovery would exceed your Elastic IP quota.\n"
+                f"# Do not uncomment it if anything allowlists it.\n"
                 f"{release}"
             )
         if no_data and not no_delete:

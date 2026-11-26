@@ -27,10 +27,8 @@ RISK_SENTENCE = (
 )
 CACHE_SENTENCE = (
     "The plan snapshots every attached volume first, but you cannot restart the "
-    "instance afterward. A snapshot of a volume that another instance is using "
-    "may not include data cached by applications or the operating system there "
-    "(CreateSnapshot)."
-)
+    "instance afterward."
+)  # nineteenth round: the CreateSnapshot sentence moved to the end of the risk
 LABEL = "Attached storage not shared with other instances: 8 GiB"
 
 

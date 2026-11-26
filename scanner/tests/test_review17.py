@@ -157,7 +157,7 @@ def test_coroner_wording_with_some_and_all_shared() -> None:
         "data but no traffic is a common zombie."
     )
     assert out["risk"].startswith("For the volumes attached only to this instance: Terminating")
-    assert out["risk"].endswith("so it may be deleted or left (still billed).")
+    assert "so it may be deleted or left (still billed)." in out["risk"]  # nineteenth round: CreateSnapshot sentences follow
 
 
 def test_coroner_risk_without_shared_volume_is_unchanged() -> None:

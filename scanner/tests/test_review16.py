@@ -195,12 +195,12 @@ def test_every_volume_shared_costs_nothing_and_keeps_terminate() -> None:
         "so terminating it may not lower the storage bill."
     )
     risk = RuleBasedCoroner().explain(finding)["risk"]
-    assert risk.endswith(
+    assert (
         "A volume also attached to another instance is snapshotted first. The plan "
         "has no delete-volume command for it; AWS deletes it on termination if the "
         "last attached instance is terminated and is set to delete it, so it may "
         "be deleted or left (still billed)."
-    )
+    ) in risk  # nineteenth round: CreateSnapshot sentences now follow it
 
 
 # ---------------------------------------------------------------------------

@@ -106,9 +106,9 @@ class RuleBasedCoroner:
                 "volume ID is not found and no AMI, launch template or launch "
                 "configuration references this snapshot, but "
                 "it may be a copy (for example a disaster-recovery copy) with an "
-                "arbitrary volume ID. Delete it when you are sure it is not a "
-                "copy you keep on purpose and you no longer need the data or have "
-                "another backup of it."
+                "arbitrary volume ID. Do not delete it unless you are sure it is "
+                "not a copy you keep on purpose and you no longer need the data or "
+                "have another backup of it."
             ),
             "check_first": [
                 "Check that the snapshot is not a copy you keep on purpose (for example a cross-region or cross-account disaster-recovery copy).",
@@ -407,22 +407,32 @@ class RuleBasedCoroner:
                     risk = risk[len(prefix):]
                 else:
                     risk = "For the volumes attached only to this instance: " + risk
-            # CreateSnapshot (EC2 API reference): a snapshot of an in-use volume
-            # might exclude data cached by applications or the operating system.
             risk = risk.replace(
                 "The plan snapshots every attached volume first, so no data is "
                 "lost, but you cannot restart the instance afterward.",
                 "The plan snapshots every attached volume first, but you cannot "
-                "restart the instance afterward. A snapshot of a volume that "
-                "another instance is using may not include data cached by "
-                "applications or the operating system there (CreateSnapshot).",
+                "restart the instance afterward.",
             )
+            # CreateSnapshot (EC2 API reference): a snapshot of an in-use volume
+            # might exclude data cached by applications or the operating system,
+            # and AWS advises pausing file writes or unmounting for a consistent
+            # snapshot. These come last, after the delete-volume sentence.
             risk = (
                 f"{risk} A volume also attached to another instance is snapshotted "
                 "first. The plan has no delete-volume command for it; AWS deletes it "
                 "on termination if the last attached instance is terminated and is "
-                "set to delete it, so it may be deleted or left (still billed)."
+                "set to delete it, so it may be deleted or left (still billed). "
+                "A snapshot of a volume that another instance is using may not "
+                "include data cached by applications or the operating system there "
+                "(CreateSnapshot). To get a consistent and complete snapshot, AWS "
+                "advises pausing all file writes to the volume, or unmounting it "
+                "from within the instance, before the snapshot (CreateSnapshot)."
             )
+            check_first = [
+                *check_first,
+                "Check the other instances the shared volume is attached to, and "
+                "their delete on termination setting for it.",
+            ]
 
         # A NAT gateway with no CloudWatch datapoints has no delete command.
         if (

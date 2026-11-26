@@ -172,6 +172,7 @@ class StoppedInstanceDetector(BaseDetector):
                             vol_types.append(v.get("VolumeType", "gp3"))
                             vol_perf.append((v.get("Iops"), v.get("Throughput")))
                     shared_kept_shown: list[str] = []
+                    shared_delete_shown: list[str] = []
                     if shared:
                         # Shared volumes are snapshotted (they stay in
                         # volume_ids) but never deleted by the plan.
@@ -183,6 +184,13 @@ class StoppedInstanceDetector(BaseDetector):
                         ]
                         kept_volume_ids = [
                             x for x in kept_volume_ids if x not in shared_ids
+                        ]
+                        shared_delete_shown = [
+                            resolve_display_id(b["Ebs"]["VolumeId"], "vol", redact)
+                            for b in bdms
+                            if b.get("Ebs")
+                            and b["Ebs"]["VolumeId"] in shared_ids
+                            and b["Ebs"].get("DeleteOnTermination") is True
                         ]
                     shared_shown = [
                         (resolve_display_id(vid, "vol", redact), n) for vid, n in shared
@@ -255,6 +263,11 @@ class StoppedInstanceDetector(BaseDetector):
                     if not is_spot:
                         for sid in shared_kept_shown:
                             evidence.append(self.shared_kept_fact(sid))
+                        for sid in shared_delete_shown:
+                            evidence.append(
+                                f"Volume {sid} has DeleteOnTermination=true on "
+                                "this instance."
+                            )
                     if shared and not vol_sizes:
                         evidence.append(
                             "Cost not counted: every volume of this instance is also "
@@ -503,7 +516,12 @@ class StoppedInstanceDetector(BaseDetector):
                 f"# No command is given.\n"
             )
         shared_comments = "".join(
-            "# " + StoppedInstanceDetector.shared_volume_fact(vid, n) + "\n"
+            "# "
+            + StoppedInstanceDetector.shared_volume_fact(vid, n)
+            + "\n"
+            + f"# If another plan's terminate step already made AWS delete {vid}, "
+            "this plan stops at its snapshot step for it before terminating "
+            "anything.\n"
             for vid, n in (shared_volumes or [])
         )
         if all_shared:
