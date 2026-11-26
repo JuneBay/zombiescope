@@ -238,7 +238,6 @@ drive every data transformation and are covered by fast-check property-based tes
 - Each task references specific requirements for traceability.
 - Property tests (3.2–3.14) each correspond to a named property in `design.md` Correctness Properties.
 - Pure functions in `web/src/lib/` must have no side effects and be fully typed under `strict: true`.
-- The `CoronerPanel` and `Tombstone` focus-management contract (steal focus on open, return on close) is covered by unit tests in task 8.2.
 
 ## Task Dependency Graph
 

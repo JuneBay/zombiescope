@@ -25,4 +25,16 @@ describe("GitHub Pages deploy config", () => {
     expect(existsSync(readme)).toBe(true);
     expect(readFileSync(readme, "utf8")).toContain("npm run deploy");
   });
+
+  it("keeps one shell per README code block and deploys after every build", () => {
+    const text = readFileSync(path.join(webRoot, "README.md"), "utf8");
+    const blocks = [...text.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1]);
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      expect(block.includes("BASE_PATH=/") && block.includes("$env:BASE_PATH")).toBe(false);
+      if (block.includes("npm run build")) {
+        expect(block).toContain("npm run deploy");
+      }
+    }
+  });
 });
