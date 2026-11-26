@@ -555,7 +555,8 @@ class LoadBalancerDetector(BaseDetector):
                 "# Not checked: Spot Fleet LoadBalancersConfig, target groups managed from\n"
                 "# Kubernetes, or any other owner that can scale to zero.\n"
                 "# AWS refuses to delete a load balancer with deletion protection on, or a\n"
-                "# Network Load Balancer used by a VPC endpoint service.\n"
+                "# Network Load Balancer in use by another service (for example a VPC\n"
+                "# endpoint service).\n"
             )
         else:
             not_checked = (

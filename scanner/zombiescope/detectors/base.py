@@ -93,7 +93,8 @@ def warn_if_service_managed_unknown(ec2: Any) -> bool:
         "ServiceManaged",
         "address_service_managed",
         "has no Address ServiceManaged field; Elastic IP addresses managed by "
-        "AWS services cannot be recognised. Upgrade boto3/botocore.",
+        "AWS services cannot be recognised, so Elastic IP findings get no "
+        "release command. Upgrade boto3/botocore.",
     )
 
 

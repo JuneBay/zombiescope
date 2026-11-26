@@ -461,7 +461,8 @@ def test_old_model_without_service_managed_warns_once(
     err = capsys.readouterr().err
     text = (
         "has no Address ServiceManaged field; Elastic IP addresses managed by AWS "
-        "services cannot be recognised. Upgrade boto3/botocore."
+        "services cannot be recognised, so Elastic IP findings get no release "
+        "command. Upgrade boto3/botocore."
     )
     assert err == f"botocore {REAL_BOTOCORE_VERSION} {text}\n"
 
@@ -512,9 +513,17 @@ def test_stopped_spot_instance_has_no_command_and_no_cost() -> None:
     assert "cancel-spot-instance-requests" not in plan
     assert "# Spot Instance from request sir-0abc1234 (InstanceLifecycle spot)." in plan
     assert (
-        "# AWS: terminating it re-opens a persistent request so that a new Spot "
-        "Instance can be launched; cancel the request first. No terminate command "
-        "is given." in plan
+        "# AWS: the request of a stopped Spot Instance is disabled (or cancelled "
+        "if it expired).\n"
+        "# Cancelling a disabled request makes the Spot service terminate the "
+        "stopped instance;\n"
+        "# volumes set to delete on termination are then deleted and cannot be "
+        "recovered.\n"
+        "# Terminating the instance instead re-opens a persistent request so that "
+        "a new Spot\n"
+        "# Instance can be launched. Snapshot the volumes you need before either "
+        "step.\n"
+        "# No command is given.\n" in plan
     )
     assert finding.monthly_cost_usd == 0.0
     assert NO_COMMAND_EVIDENCE in finding.evidence
@@ -711,8 +720,9 @@ def test_recycle_bin_text_says_it_is_billed(detector_id: str) -> None:
 
 def test_nat_coroner_does_not_say_likely_abandoned() -> None:
     sentence = (
-        "No traffic was sent through it in the last 14 days; check whether "
-        "anything still routes through it."
+        "Less than 1 MiB was sent out through it to destinations in the last 14 "
+        "days (BytesOutToDestination); check whether anything still routes "
+        "through it."
     )
     for age in (0, 30):
         text = _coroner_text("nat_gateway", age)["cause_of_death"]
@@ -766,7 +776,8 @@ def test_load_balancer_plan_header_mentions_protection_and_endpoint_service() ->
     flat = plan.replace("\n# ", " ")
     assert (
         "AWS refuses to delete a load balancer with deletion protection on, or a "
-        "Network Load Balancer used by a VPC endpoint service." in flat
+        "Network Load Balancer in use by another service (for example a VPC "
+        "endpoint service)." in flat
     )
     assert has_runnable_command(plan)
 

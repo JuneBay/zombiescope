@@ -29,11 +29,18 @@ from botocore.exceptions import (
     ReadTimeoutError,
 )
 
-from zombiescope.detectors.base import BaseDetector, Finding
+from zombiescope.detectors.base import (
+    NO_COMMAND_EVIDENCE,
+    BaseDetector,
+    Finding,
+    has_runnable_command,
+)
 from zombiescope.redact import new_redaction_key
 from zombiescope.retry import THROTTLE_CODES
 
 logger = logging.getLogger(__name__)
+
+_ZERO_SAVINGS_RE = re.compile(r"# Estimated monthly savings: \$[0-9][0-9,]*(?:\.[0-9]+)?")
 
 # botocore errors that mean the AWS credentials are missing, incomplete or
 # expired (all BotoCoreError, not ClientError). They make the whole scan
@@ -164,6 +171,22 @@ class ScanResult:
         }
 
 
+def _count_savings_only_with_command(findings: list[Finding]) -> None:
+    """One rule for the savings: a finding whose plan has no runnable command
+    (no line that starts with ``aws ``) saves nothing the plan can deliver, so
+    its cost is set to 0 and the evidence says so (once)."""
+    for finding in findings:
+        if finding.monthly_cost_usd > 0 and not has_runnable_command(
+            finding.exorcism_plan
+        ):
+            finding.monthly_cost_usd = 0.0
+            if NO_COMMAND_EVIDENCE not in finding.evidence:
+                finding.evidence.append(NO_COMMAND_EVIDENCE)
+            finding.exorcism_plan = _ZERO_SAVINGS_RE.sub(
+                "# Estimated monthly savings: $0.00", finding.exorcism_plan
+            )
+
+
 def _call_detect(
     detector: BaseDetector, session: boto3.Session, region: str, redact: bool
 ) -> list[Finding]:
@@ -218,6 +241,7 @@ def scan_region(
     for detector in detectors:
         try:
             detector_findings = _call_detect(detector, session, region, redact)
+            _count_savings_only_with_command(detector_findings)
             findings.extend(detector_findings)
         except CREDENTIAL_ERRORS:
             # Fatal: credentials missing, incomplete or expired; propagate

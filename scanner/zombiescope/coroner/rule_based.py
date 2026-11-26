@@ -140,8 +140,9 @@ class RuleBasedCoroner:
             "cause_of_death": (
                 "This NAT Gateway has been idle or underutilized for {age_days} days and "
                 "processed virtually no outbound traffic in the past 14 days but is still "
-                "charged hourly. No traffic was sent through it in the last 14 days; "
-                "check whether anything still routes through it."
+                "charged hourly. Less than 1 MiB was sent out through it to destinations "
+                "in the last 14 days (BytesOutToDestination); check whether anything "
+                "still routes through it."
             ),
             "risk": (
                 "Deleting a NAT Gateway is low-risk from a data perspective: it does not "
@@ -174,11 +175,50 @@ class RuleBasedCoroner:
         "nat_gateway": (
             "This NAT Gateway processed virtually no outbound traffic during the "
             "observation window shown in the evidence, but it is still charged hourly. "
-            "No traffic was sent through it in the last 14 days; check whether "
-            "anything still routes through it. AWS does not report how "
+            "Less than 1 MiB was sent out through it to destinations in the last 14 "
+            "days (BytesOutToDestination); check whether anything still routes "
+            "through it. AWS does not report how "
             "long it has been idle."
         ),
     }
+
+    def _elastic_ip_cause(self, finding: Finding) -> str | None:
+        """Cause of death for an Elastic IP whose cost is 0, or None.
+
+        Service-managed address, address of an unknown service state (older
+        botocore), and addresses of an IPAM or other pool. The BYOIP and Amazon
+        pool wording stays in ``_cause_of_death``.
+        """
+        prefix = "Managed by service: "
+        for item in finding.evidence:
+            if item.startswith(prefix):
+                service = item[len(prefix):].split(" ", 1)[0]
+                return (
+                    f"This address is managed by {service} and is not associated. "
+                    "Its cost is not counted because no release command is given."
+                )
+        if any(item.startswith("Service-managed or not is not known") for item in finding.evidence):
+            return (
+                "This Elastic IP address is not associated with any instance or "
+                "network interface. Whether an AWS service manages it is not known "
+                "(older botocore), so no release command is given and its cost is "
+                "not counted. AWS does not report how long it has been idle."
+            )
+        pool_prefix = "Address pool: "
+        for item in finding.evidence:
+            if item.startswith(pool_prefix) and (
+                "(IPAM pool;" in item or "(not the Amazon pool; the scan does not" in item
+            ):
+                pool = item[len(pool_prefix):].split(" (", 1)[0]
+                return (
+                    f"This address is from the pool {pool}. Its cost is not counted: "
+                    "BYOIP and COIP addresses are not charged, and an address in an "
+                    "Amazon-provided contiguous IPv4 block is charged from the time "
+                    "the block is provisioned (VPC pricing, Public IPv4 Address), so "
+                    "releasing it may not lower the bill. It is reported because it "
+                    "is not associated."
+                )
+        return None
 
     def _cause_of_death(self, finding: Finding, template: dict[str, Any]) -> str:
         """Pick the cause-of-death wording for *finding*.
@@ -192,6 +232,11 @@ class RuleBasedCoroner:
         det = finding.detector_id
         age = finding.age_days
         size = finding.size_label
+
+        if det == "elastic_ip":
+            special = self._elastic_ip_cause(finding)
+            if special is not None:
+                return special
 
         if age == 0 and det in self.NO_AGE_CAUSE_OF_DEATH:
             if det == "elastic_ip" and any(
@@ -286,6 +331,30 @@ class RuleBasedCoroner:
                         f"{service}."
                     )
                     break
+            else:
+                if any(
+                    item.startswith("Service-managed or not is not known")
+                    for item in finding.evidence
+                ):
+                    risk = (
+                        "No release command is given: whether an AWS service manages "
+                        "the address is not known."
+                    )
+
+        # A Spot Instance finding has a comments-only plan.
+        if finding.detector_id == "stopped_instance" and any(
+            "(InstanceLifecycle spot)" in item for item in finding.evidence
+        ):
+            risk = (
+                "No command is given for a Spot Instance. Cancelling its request "
+                "terminates the stopped instance and deletes the volumes set to "
+                "delete on termination; terminating it re-opens a persistent "
+                "request. Snapshot the volumes you need first."
+            )
+            check_first = [
+                *check_first,
+                "Check the state of the Spot Instance request.",
+            ]
 
         # Classic load balancers have registered instances, not target groups.
         if (

@@ -144,12 +144,37 @@ class StoppedInstanceDetector(BaseDetector):
                     vol_types: list[str] = []
                     vol_perf: list[tuple[int | None, int | None]] = []
 
+                    # A volume that is also attached to another instance
+                    # (Multi-Attach) is not deleted by terminate-instances and
+                    # cannot be deleted while attached (EBS user guide,
+                    # "Attach a volume to multiple instances with Amazon EBS
+                    # Multi-Attach", "Considerations and limitations"; EC2 API
+                    # reference, DeleteVolume). It is left out of the cost, the
+                    # snapshot steps and the delete steps.
+                    shared: list[tuple[str, int]] = []
                     if volume_ids:
                         vols_resp = aws_call(ec2.describe_volumes, VolumeIds=volume_ids)
                         for v in vols_resp.get("Volumes", []):
+                            others = {
+                                a["InstanceId"]
+                                for a in v.get("Attachments", [])
+                                if a.get("InstanceId") and a["InstanceId"] != raw_id
+                            }
+                            if others:
+                                shared.append((v["VolumeId"], len(others)))
+                                continue
                             vol_sizes.append(float(v.get("Size", 0)))
                             vol_types.append(v.get("VolumeType", "gp3"))
                             vol_perf.append((v.get("Iops"), v.get("Throughput")))
+                    if shared:
+                        shared_ids = {s[0] for s in shared}
+                        volume_ids = [x for x in volume_ids if x not in shared_ids]
+                        kept_volume_ids = [
+                            x for x in kept_volume_ids if x not in shared_ids
+                        ]
+                    shared_shown = [
+                        (resolve_display_id(vid, "vol", redact), n) for vid, n in shared
+                    ]
 
                     total_gib = sum(vol_sizes)
                     monthly = self.monthly_cost(vol_sizes, vol_types, region)
@@ -184,12 +209,12 @@ class StoppedInstanceDetector(BaseDetector):
 
                     display_id = resolve_display_id(raw_id, "i", redact)
 
-                    # A Spot Instance cannot simply be terminated: terminating
-                    # one launched from a persistent request re-opens the
-                    # request so that a new Spot Instance can be launched, and
-                    # the request must be cancelled first (EC2 user guide,
-                    # "Manage your Spot Instances", "Stop a Spot Instance" and
-                    # "Terminate a Spot Instance"). Reported, but no command.
+                    # A Spot Instance is reported without a command: cancelling
+                    # its disabled request makes the Spot service terminate it
+                    # (volumes set to delete on termination are deleted), and
+                    # terminating it re-opens a persistent request (EC2 user
+                    # guide, "Manage your Spot Instances", "Terminate a Spot
+                    # Instance"; "State changes for a Spot request").
                     is_spot = inst.get("InstanceLifecycle") == "spot"
                     spot_request: str | None = None
                     if is_spot:
@@ -210,6 +235,12 @@ class StoppedInstanceDetector(BaseDetector):
                         len(kept_volume_ids),
                         vol_perf,
                     )
+                    for sid, n in shared_shown:
+                        evidence.append(self.shared_volume_fact(sid, n))
+                    if shared and not vol_sizes and not is_spot:
+                        evidence.append(
+                            "Cost not counted: no volume of this instance would be freed."
+                        )
                     if is_spot:
                         evidence.append(
                             f"Spot Instance from request {spot_request} "
@@ -237,6 +268,7 @@ class StoppedInstanceDetector(BaseDetector):
                                     keep_volume_ids=kept_volume_ids,
                                     redact=redact,
                                     spot_request=spot_request,
+                                    shared_volumes=shared_shown,
                                 ),
                                 redact,
                             ),
@@ -276,6 +308,16 @@ class StoppedInstanceDetector(BaseDetector):
         return ids
 
     # -- evidence ------------------------------------------------------------
+
+    @staticmethod
+    def shared_volume_fact(volume: str, others: int) -> str:
+        """The Multi-Attach fact for a volume also attached to other instances."""
+        return (
+            f"Volume {volume} is also attached to {others} other instance(s) "
+            "(Multi-Attach). Terminating this instance does not delete it and it "
+            "cannot be deleted while attached, so it is not snapshotted or deleted "
+            "here and its cost is not counted."
+        )
 
     @staticmethod
     def build_evidence(
@@ -356,6 +398,7 @@ class StoppedInstanceDetector(BaseDetector):
         keep_volume_ids: list[str] | None = None,
         redact: bool = True,
         spot_request: str | None = None,
+        shared_volumes: list[tuple[str, int]] | None = None,
         **kwargs: Any,
     ) -> str:
         """Build the cleanup script.
@@ -364,6 +407,10 @@ class StoppedInstanceDetector(BaseDetector):
         keeps them when the instance is terminated, so the script waits for
         termination and deletes each of them (every volume in *volume_ids*
         has been snapshotted and the snapshot waited on before that).
+
+        *shared_volumes* are (volume as shown, other instance count) pairs for
+        Multi-Attach volumes also attached to other instances; they get a
+        comment only, no snapshot and no delete.
 
         *spot_request* (the request ID as shown) marks a Spot Instance: the
         plan then has comments only and no terminate command.
@@ -375,10 +422,20 @@ class StoppedInstanceDetector(BaseDetector):
                 f"# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n"
                 f"# Estimated monthly savings: ${cost:.2f}\n"
                 f"# Spot Instance from request {spot_request} (InstanceLifecycle spot).\n"
-                f"# AWS: terminating it re-opens a persistent request so that a new Spot "
-                f"Instance can be launched; cancel the request first. No terminate "
-                f"command is given.\n"
+                f"# AWS: the request of a stopped Spot Instance is disabled (or cancelled if it expired).\n"
+                f"# Cancelling a disabled request makes the Spot service terminate the stopped instance;\n"
+                f"# volumes set to delete on termination are then deleted and cannot be recovered.\n"
+                f"# Terminating the instance instead re-opens a persistent request so that a new Spot\n"
+                f"# Instance can be launched. Snapshot the volumes you need before either step.\n"
+                f"# No command is given.\n"
             )
+        shared_comments = "".join(
+            f"# Volume {vid} is also attached to {n} other instance(s) (Multi-Attach). "
+            f"Terminating this instance does not delete it and it cannot be deleted "
+            f"while attached, so it is not snapshotted or deleted here and its cost "
+            f"is not counted.\n"
+            for vid, n in (shared_volumes or [])
+        )
         volume_ids = volume_ids or []
         keep_volume_ids = keep_volume_ids or []
         snap_steps = ""
@@ -425,6 +482,7 @@ class StoppedInstanceDetector(BaseDetector):
             f"# NOTE: an Elastic IP associated with this instance stays allocated (and\n"
             f"# billed) after the instance is terminated. The Elastic IP check reports\n"
             f"# it separately once it is unassociated.\n"
+            f"{shared_comments}"
             f"{snap_steps}\n"
             f"# Step {terminate_step} - terminate the instance (all snapshots are complete)\n"
             f"aws ec2 terminate-instances \\\n"

@@ -116,7 +116,7 @@ class NatGatewayDetector(BaseDetector):
                 # Query CloudWatch for total outbound bytes
                 total_bytes = self._get_total_bytes(cw, raw_id, start_time, end_time)
 
-                if total_bytes >= _BYTES_THRESHOLD:
+                if total_bytes is not None and total_bytes >= _BYTES_THRESHOLD:
                     continue  # Active traffic; not a zombie.
 
                 monthly = self.monthly_cost(region)
@@ -169,8 +169,10 @@ class NatGatewayDetector(BaseDetector):
     @staticmethod
     def _get_total_bytes(
         cw: Any, nat_id: str, start_time: datetime, end_time: datetime
-    ) -> int:
+    ) -> int | None:
         """Return total BytesOutToDestination bytes via CloudWatch (AWS/NATGateway).
+
+        Returns None when CloudWatch returned no datapoints at all (no values).
 
         Errors propagate: a failed lookup must not be read as "0 bytes",
         which would flag a busy NAT gateway as idle.
@@ -196,6 +198,7 @@ class NatGatewayDetector(BaseDetector):
             }
         ]
         total = 0.0
+        points = 0
         token: str | None = None
         while True:
             kwargs: dict[str, Any] = {
@@ -223,20 +226,37 @@ class NatGatewayDetector(BaseDetector):
                         f"CloudWatch result is not complete (StatusCode={status!r})"
                     )
                 total += sum(result.get("Values", []))
+                points += len(result.get("Values", []))
             if not token:
                 break
+        if points == 0:
+            return None
         return int(total)
 
     # -- evidence ------------------------------------------------------------
 
     @staticmethod
-    def build_evidence(region: str, state: str, total_bytes: int) -> list[str]:
-        """Evidence lines for a low-traffic NAT gateway (also used by the demo)."""
+    def build_evidence(
+        region: str, state: str, total_bytes: int | None
+    ) -> list[str]:
+        """Evidence lines for a low-traffic NAT gateway (also used by the demo).
+
+        ``total_bytes=None`` means CloudWatch returned no datapoints.
+        """
         _, used_fallback = _get_hourly_rate(region)
+        if total_bytes is None:
+            traffic_line = (
+                f"No BytesOutToDestination datapoints were returned for the past "
+                f"{_OBSERVATION_DAYS} days."
+            )
+        else:
+            traffic_line = (
+                f"Bytes out to destination (past {_OBSERVATION_DAYS} days): "
+                f"{total_bytes:,}"
+            )
         evidence = [
             f"NAT gateway state: {state}",
-            f"Bytes out to destination (past {_OBSERVATION_DAYS} days): "
-            f"{total_bytes:,}",
+            traffic_line,
             f"Threshold for zombie classification: {_BYTES_THRESHOLD:,} bytes (1 MiB)",
             f"Observation window: {_OBSERVATION_DAYS} days",
         ]

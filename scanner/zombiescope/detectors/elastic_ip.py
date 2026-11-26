@@ -58,7 +58,7 @@ class ElasticIpDetector(BaseDetector):
         self, session: boto3.Session, region: str, redact: bool = True
     ) -> list[Finding]:
         ec2 = session.client("ec2", region_name=region)
-        warn_if_service_managed_unknown(ec2)
+        service_unknown = warn_if_service_managed_unknown(ec2)
         findings: list[Finding] = []
 
         resp = aws_call(ec2.describe_addresses)
@@ -88,8 +88,8 @@ class ElasticIpDetector(BaseDetector):
             )
             service = self._safe(addr.get("ServiceManaged"))
             allocation_display = resolve_display_id(alloc_id, "eipalloc", redact)
-            if service:
-                # The plan has no command, so the cost is not counted.
+            if service or service_unknown:
+                # The plan has no release command, so the cost is not counted.
                 monthly = 0.0
             # With redaction on, the public IP is left out of the evidence
             # (even hashed, an IPv4 address can be brute-forced).
@@ -101,8 +101,16 @@ class ElasticIpDetector(BaseDetector):
                 pool=pool_display,
                 pool_kind=kind,
                 service_managed=service or None,
+                cost_counted=monthly > 0,
             )
-            if service:
+            if service_unknown:
+                import botocore
+
+                evidence.append(
+                    f"Service-managed or not is not known (botocore "
+                    f"{botocore.__version__} has no ServiceManaged field)."
+                )
+            if service or service_unknown:
                 evidence.append(NO_COMMAND_EVIDENCE)
 
             display_id = allocation_display
@@ -124,6 +132,7 @@ class ElasticIpDetector(BaseDetector):
                             region,
                             cost=monthly,
                             service_managed=service or None,
+                            service_unknown=service_unknown,
                         ),
                         redact,
                     ),
@@ -159,10 +168,12 @@ class ElasticIpDetector(BaseDetector):
         pool: str | None = None,
         service_managed: str | None = None,
         pool_kind: str | None = None,
+        cost_counted: bool = True,
     ) -> list[str]:
         """Evidence lines for an idle Elastic IP (also used by the demo).
 
         Pass ``public_ip_display=None`` to leave the public IP out (redacted reports).
+        ``cost_counted=False`` leaves out the idle charge line (the cost is 0).
         ``pool`` is the address pool ID as shown (hashed when redacted). It is
         None for the Amazon pool. The kind (byoip, ipam, other) is worked out
         from ``pool`` unless ``pool_kind`` is given (needed when ``pool`` is a
@@ -194,7 +205,8 @@ class ElasticIpDetector(BaseDetector):
                 "know its price, so the cost is not counted)"
             )
         else:
-            evidence.append(f"Idle charge: ${rate:.4f}/hour")
+            if cost_counted and not service_managed:
+                evidence.append(f"Idle charge: ${rate:.4f}/hour")
         if service_managed:
             evidence.append(
                 f"Managed by service: {service_managed} "
@@ -227,12 +239,33 @@ class ElasticIpDetector(BaseDetector):
         *,
         cost: float = 0.0,
         service_managed: str | None = None,
+        service_unknown: bool = False,
         **kwargs: Any,
     ) -> str:
         managed = (
             f"# Managed by service: {service_managed} (DescribeAddresses ServiceManaged).\n"
             "# No release command is given for a service-managed address; manage it in that service.\n"
         )
+        if service_unknown and not service_managed:
+            return f"""\
+# REVIEW BEFORE RUNNING
+set -euo pipefail
+# Zombie: Unassociated Elastic IP (Tombstone)
+# Estimated monthly savings: ${cost:.2f}
+# No data-loss risk: Elastic IPs hold no data.
+# No release command is given: this botocore has no Address ServiceManaged field,
+# so an address managed by an AWS service cannot be told apart. Upgrade
+# boto3/botocore and scan again, or check the address in the console.
+# WARNING: a released address goes back to the pool. AWS says you might be able
+# to recover it, but not if it was allocated to another account or recovery
+# would exceed your Elastic IP quota. Check that nothing allowlists or points
+# DNS at it.
+
+# aws ec2 release-address \\
+#   --allocation-id {display_id} \\
+#   --region {region} \\
+#   --no-cli-pager
+"""
         if service_managed:
             return f"""\
 # REVIEW BEFORE RUNNING
