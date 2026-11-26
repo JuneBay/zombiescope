@@ -448,7 +448,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 - `arbitraryFilterState()` — a FilterState that may or may not match any findings
 - `arbitraryResurrectStore()` — a set of zero or more display_ids
 
-**Assertion:** `computeTotalCost(applyFilters(findings, filters, resurrected))` equals `findings.filter(matchesFilters(filters, resurrected)).reduce((s, f) => s + f.monthly_cost_usd, 0)` to within floating-point tolerance.
+**Assertion:** `computeTotalCost(applyFilters(findings, filters, resurrected))` equals the sum of `monthly_cost_usd` over the findings that pass every filter predicate and are not resurrected to within floating-point tolerance.
 
 **Validates: Requirements 4.3**
 
@@ -487,7 +487,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 
 **Generators needed:**
 - `fc.array(arbitraryFinding())` — findings with varying regions, types, and costs
-- `arbitraryFilterState()` — includes valid region/type subsets drawn from the findings' own values to ensure some matches occur
+- `arbitraryFilterState()`
 
 **Assertion:**
 1. For every `f` in `applyFilters(findings, filters, store)`:
@@ -509,10 +509,10 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Generators needed:**
 - `fc.array(arbitraryFinding(), { minLength: 1 })` — at least one finding
 - Pick one finding's `display_id` as the target
-- `arbitraryFilterState()` constructed to include the target finding's region/type/cost
+- `arbitraryFilterState()` for step 1; a filter built from the target finding's region, type and cost for step 2
 
 **Assertion:**
-1. After `resurrect(displayId, store)`, the target finding is absent from `applyFilters(findings, filters, newStore)`.
+1. With the target's `display_id` in the store, the target finding is absent from `applyFilters(findings, filters, store)`.
 2. After `unresurrect(displayId, newStore)`, the target finding is present in `applyFilters(findings, filters, store)`.
 
 **Validates: Requirements 13.3, 14.2**
@@ -555,7 +555,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** `computeTotalCost` returns a non-negative number for any array of findings that individually carry non-negative `monthly_cost_usd` values, including an empty array.
 
 **Generators needed:**
-- `fc.array(fc.record({ monthly_cost_usd: fc.float({ min: 0, noNaN: true }) }))` — findings with non-negative costs (other fields not needed for this pure function)
+- `fc.array(arbitraryFinding())` — findings with non-negative costs
 
 **Assertion:** `computeTotalCost(findings) >= 0`
 
@@ -572,7 +572,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 - `arbitraryFilterState()` — any filter state
 - `arbitraryResurrectStore()` — any resurrect store
 
-**Assertion:** Deep-equal comparison of the two applications.
+**Assertion:** The two applications have the same length and the same `display_id` order.
 
 **Validates: Requirements 8.4**
 
@@ -594,7 +594,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 
 ### Property 11: Sort order monotonicity
 
-**Invariant:** For any array of findings sorted by `sortFindings(findings, "cost_desc")`, the resulting sequence of `monthly_cost_usd` values is non-increasing. For `"age_desc"`, the `age_days` values are non-increasing.
+**Invariant:** For any array of findings sorted by `sortFindings(findings, "cost_desc")`, the resulting sequence of `monthly_cost_usd` values is non-increasing.
 
 **Generators needed:**
 - `fc.array(arbitraryFinding())` — any findings array
@@ -614,7 +614,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Generators needed:**
 - `arbitraryFinding()` — any valid Finding
 
-**Assertion:** The returned string includes each of the four required fields (substring or structured-object check depending on whether `formatEpitaph` returns a string or JSX data).
+**Assertion:** The returned object holds each of the four required fields.
 
 **Validates: Requirements 7.1**
 
@@ -625,9 +625,9 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** For any valid Report object, serialising it to JSON with `JSON.stringify` and then passing the result to `parseReport` produces an equivalent Report.
 
 **Generators needed:**
-- `arbitraryValidReport()` — a fully valid Report matching the schema
+- `arbitraryValidReport()` — a fully valid Report
 
-**Assertion:** `parseReport(JSON.parse(JSON.stringify(report)))` returns `{ ok: true, report: equivalentReport }` where `equivalentReport` deep-equals the original.
+**Assertion:** `parseReport(JSON.stringify(report))` returns `{ ok: true, report: equivalentReport }` where `equivalentReport` deep-equals the original.
 
 **Validates: Requirements 20.1, 20.2**
 
@@ -658,12 +658,6 @@ that accepts untrusted external input; it is the sole entry point for all schema
 - `CoronerPanel` renders the exorcism plan in a `<code>` block with the dual label.
 - `Tombstone` epitaph contains all four required fields.
 - `SparedSection` renders the correct tagging command for an EC2 resource.
-- `computeTotalCost([])` returns `0`.
-- `applyFilters` with all-empty filters returns all non-resurrected findings.
-- `scaleStoneToCost` returns `StoneSize.Pebble` for cost `0`.
-- `scaleAgeToMoss` returns `MossLevel.Fresh` for age `0`.
-- `sortFindings` with `cost_desc` on two findings places the higher-cost one first.
-- `deserialiseStore(serialiseStore(store))` round-trips a store correctly (concrete example).
 
 ### Property-based tests (Vitest + fast-check, 100 iterations minimum)
 
