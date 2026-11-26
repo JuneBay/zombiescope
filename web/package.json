@@ -5,11 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run clean && tsc && vite build",
+    "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest --run",
-    "deploy": "gh-pages -d dist",
-    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+    "deploy": "gh-pages -d dist"
   },
   "dependencies": {
     "ajv": "^8.12.0",

@@ -86,7 +86,7 @@ cd web
 npm install
 npm run dev
 npm test
-BASE_PATH=/zombiescope/ npm run build        # POSIX shells
+BASE_PATH=/zombiescope/ npm run build        # macOS and Linux shells
 $env:BASE_PATH="/zombiescope/"; npm run build  # Windows PowerShell
 ```
 

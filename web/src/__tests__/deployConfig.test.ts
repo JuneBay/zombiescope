@@ -11,6 +11,11 @@ describe("GitHub Pages deploy config", () => {
     expect(pkg.scripts.deploy).toBe("gh-pages -d dist");
   });
 
+  it("builds with tsc and vite only, with no clean script", () => {
+    expect(pkg.scripts.build).toBe("tsc && vite build");
+    expect(pkg.scripts).not.toHaveProperty("clean");
+  });
+
   it("has gh-pages in devDependencies", () => {
     expect(pkg.devDependencies).toHaveProperty("gh-pages");
   });
