@@ -123,6 +123,15 @@ class NatGatewayDetector(BaseDetector):
                 display_id = resolve_display_id(raw_id, "nat", redact)
 
                 evidence = self.build_evidence(region, state, total_bytes)
+                # No datapoints: the page does not say whether an idle gateway
+                # publishes zeros or nothing (Amazon VPC user guide,
+                # "CloudWatch metrics for your NAT gateway"), so the traffic
+                # is not known and no delete command is given.
+                no_data = total_bytes is None
+                if no_data:
+                    monthly = 0.0
+                    if NO_COMMAND_EVIDENCE not in evidence:
+                        evidence.append(NO_COMMAND_EVIDENCE)
                 if mode_unknown:
                     # No delete command, so the cost is not counted.
                     import botocore
@@ -134,7 +143,8 @@ class NatGatewayDetector(BaseDetector):
                         "regional NAT gateway has no data under the "
                         "NatGatewayId-only query."
                     )
-                    evidence.append(NO_COMMAND_EVIDENCE)
+                    if NO_COMMAND_EVIDENCE not in evidence:
+                        evidence.append(NO_COMMAND_EVIDENCE)
 
                 findings.append(
                     Finding(
@@ -158,6 +168,7 @@ class NatGatewayDetector(BaseDetector):
                                 ],
                                 private=ngw.get("ConnectivityType") == "private",
                                 no_delete=mode_unknown,
+                                no_data=no_data,
                             ),
                             redact,
                         ),
@@ -289,6 +300,7 @@ class NatGatewayDetector(BaseDetector):
         allocation_ids: list[str] | None = None,
         private: bool = False,
         no_delete: bool = False,
+        no_data: bool = False,
         **kwargs: Any,
     ) -> str:
         alloc_ids = allocation_ids or []
@@ -330,7 +342,39 @@ class NatGatewayDetector(BaseDetector):
                 f"# nothing allowlists it.\n"
                 f"{release}"
             )
+        if no_data and not no_delete:
+            step3 = step3.replace(
+                "# Step 3 (optional) - release",
+                "# Optional, after the NAT gateway is deleted - release",
+            )
+            return (
+                f"# REVIEW BEFORE RUNNING\n"
+                f"set -euo pipefail\n"
+                f"# Zombie: NAT Gateway with Low Traffic (Tombstone)\n"
+                f"# Estimated monthly savings: ${cost:.2f}\n"
+                f"# No data-loss risk: NAT gateways hold no persistent data.\n"
+                f"# No BytesOutToDestination datapoints were returned for the past 14 days, so the traffic is not known. No delete command is given.\n"
+                f"# WARNING: route table entries that point at this NAT gateway are left\n"
+                f"# without a target (blackhole) once it is deleted; update those routes.\n"
+                f"# Check whether anything still routes through it. To delete it anyway, uncomment:\n"
+                f"# aws ec2 delete-nat-gateway \\\n"
+                f"#   --nat-gateway-id {display_id} \\\n"
+                f"#   --region {region} \\\n"
+                f"#   --no-cli-pager\n"
+                f"# aws ec2 wait nat-gateway-deleted \\\n"
+                f"#   --nat-gateway-ids {display_id} \\\n"
+                f"#   --region {region} \\\n"
+                f"#   --no-cli-pager\n"
+                f"\n"
+                f"{step3}"
+            )
         if no_delete:
+            traffic_note = (
+                "# No BytesOutToDestination datapoints were returned for the past 14 days, so the traffic is not known. No delete command is given.\n"
+                if no_data
+                else "# The low-traffic test looks only at BytesOutToDestination\n"
+                "# (bytes sent out through the NAT gateway to the destination), under 1 MiB in the last 14 days.\n"
+            )
             step3 = step3.replace(
                 "# Step 3 (optional) - release",
                 "# Optional, after the NAT gateway is deleted - release",
@@ -348,8 +392,7 @@ class NatGatewayDetector(BaseDetector):
                 f"# check the gateway in the console.\n"
                 f"# WARNING: route table entries that point at this NAT gateway are left\n"
                 f"# without a target (blackhole) once it is deleted; update those routes.\n"
-                f"# The low-traffic test looks only at BytesOutToDestination\n"
-                f"# (bytes sent out through the NAT gateway to the destination), under 1 MiB in the last 14 days.\n"
+                f"{traffic_note}"
                 f"# Deleting the NAT gateway {display_id} is not scripted here.\n"
                 f"\n"
                 f"{step3}"

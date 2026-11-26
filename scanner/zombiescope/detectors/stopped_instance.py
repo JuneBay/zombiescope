@@ -149,9 +149,11 @@ class StoppedInstanceDetector(BaseDetector):
                     # cannot be deleted while attached (EBS user guide,
                     # "Attach a volume to multiple instances with Amazon EBS
                     # Multi-Attach", "Considerations and limitations"; EC2 API
-                    # reference, DeleteVolume). It is left out of the cost, the
-                    # snapshot steps and the delete steps.
+                    # reference, DeleteVolume). It is snapshotted like the others
+                    # but not deleted by the plan and left out of the cost
+                    # (terminating the last attached instance may delete it).
                     shared: list[tuple[str, int]] = []
+                    shared_gib = 0.0
                     if volume_ids:
                         vols_resp = aws_call(ec2.describe_volumes, VolumeIds=volume_ids)
                         for v in vols_resp.get("Volumes", []):
@@ -162,13 +164,15 @@ class StoppedInstanceDetector(BaseDetector):
                             }
                             if others:
                                 shared.append((v["VolumeId"], len(others)))
+                                shared_gib += float(v.get("Size", 0))
                                 continue
                             vol_sizes.append(float(v.get("Size", 0)))
                             vol_types.append(v.get("VolumeType", "gp3"))
                             vol_perf.append((v.get("Iops"), v.get("Throughput")))
                     if shared:
+                        # Shared volumes are snapshotted (they stay in
+                        # volume_ids) but never deleted by the plan.
                         shared_ids = {s[0] for s in shared}
-                        volume_ids = [x for x in volume_ids if x not in shared_ids]
                         kept_volume_ids = [
                             x for x in kept_volume_ids if x not in shared_ids
                         ]
@@ -234,12 +238,16 @@ class StoppedInstanceDetector(BaseDetector):
                         stop_known,
                         len(kept_volume_ids),
                         vol_perf,
+                        attached_count=len(vol_sizes) + len(shared),
+                        shared_count=len(shared),
+                        shared_gib=shared_gib,
                     )
                     for sid, n in shared_shown:
                         evidence.append(self.shared_volume_fact(sid, n))
                     if shared and not vol_sizes and not is_spot:
                         evidence.append(
-                            "Cost not counted: no volume of this instance would be freed."
+                            "Cost not counted: every volume of this instance is also "
+                            "attached to another instance."
                         )
                     if is_spot:
                         evidence.append(
@@ -314,9 +322,11 @@ class StoppedInstanceDetector(BaseDetector):
         """The Multi-Attach fact for a volume also attached to other instances."""
         return (
             f"Volume {volume} is also attached to {others} other instance(s) "
-            "(Multi-Attach). Terminating this instance does not delete it and it "
-            "cannot be deleted while attached, so it is not snapshotted or deleted "
-            "here and its cost is not counted."
+            "(Multi-Attach). AWS deletes a Multi-Attach volume on termination if the "
+            "last attached instance is terminated and that instance is configured to "
+            "delete it, so this plan snapshots it first. The plan does not delete it, "
+            "and its cost is not counted because terminating this instance may not "
+            "free it."
         )
 
     @staticmethod
@@ -328,18 +338,30 @@ class StoppedInstanceDetector(BaseDetector):
         stop_known: bool,
         kept_count: int,
         perf: list[tuple[int | None, int | None]] | None = None,
+        attached_count: int | None = None,
+        shared_count: int = 0,
+        shared_gib: float = 0.0,
     ) -> list[str]:
         """Evidence lines for a stopped instance (also used by the demo).
 
         *perf* holds an (Iops, Throughput) pair per volume, if known.
+        *attached_count* is every attached volume, shared ones included
+        (default: the number of *sizes_gib*); *sizes_gib* lists only the
+        volumes that are not shared.
         """
         age_basis = "since stopped" if stop_known else "since launch"
+        count = len(sizes_gib) if attached_count is None else attached_count
         evidence = [
             "Instance state: stopped",
-            f"Attached EBS volumes: {len(sizes_gib)}",
+            f"Attached EBS volumes: {count}",
             f"Total attached storage: {sum(sizes_gib):.0f} GiB",
-            f"Age: {age_days} days {age_basis}",
         ]
+        if shared_count:
+            evidence.append(
+                f"Not counted: {shared_gib:.0f} GiB on {shared_count} volume(s) "
+                "also attached to other instances."
+            )
+        evidence.append(f"Age: {age_days} days {age_basis}")
         if not stop_known:
             evidence.append("Stop time: unknown (age counted from launch)")
         if kept_count:
@@ -431,9 +453,10 @@ class StoppedInstanceDetector(BaseDetector):
             )
         shared_comments = "".join(
             f"# Volume {vid} is also attached to {n} other instance(s) (Multi-Attach). "
-            f"Terminating this instance does not delete it and it cannot be deleted "
-            f"while attached, so it is not snapshotted or deleted here and its cost "
-            f"is not counted.\n"
+            f"AWS deletes a Multi-Attach volume on termination if the last attached "
+            f"instance is terminated and that instance is configured to delete it, "
+            f"so this plan snapshots it first. The plan does not delete it, and its "
+            f"cost is not counted because terminating this instance may not free it.\n"
             for vid, n in (shared_volumes or [])
         )
         volume_ids = volume_ids or []

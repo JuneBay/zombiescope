@@ -101,17 +101,50 @@ def test_shared_volume_is_left_out_of_cost_snapshots_and_deletes() -> None:
     [finding] = _detect_stopped(_two_volume_instance(), [_root(), _shared(["i-running"])])
     assert finding.monthly_cost_usd == StoppedInstanceDetector.monthly_cost([8.0], ["gp3"], REGION)
     plan = finding.exorcism_plan
-    assert all(SHARED not in ln for ln in _aws_lines(plan))
-    assert "create-snapshot" in plan  # the root volume is still snapshotted
+    assert "create-snapshot" in plan
     assert "delete-volume" not in plan  # the only DeleteOnTermination=false volume is shared
+    assert "Terminating this instance does not delete it" not in plan
+    assert f"--volume-id {SHARED}" in plan.split("aws ec2 terminate-instances")[0]
+    assert plan.count("aws ec2 create-snapshot") == 2
     comment = (
         f"# Volume {SHARED} is also attached to 1 other instance(s) (Multi-Attach). "
-        "Terminating this instance does not delete it and it cannot be deleted while "
-        "attached, so it is not snapshotted or deleted here and its cost is not counted."
+        "AWS deletes a Multi-Attach volume on termination if the last attached "
+        "instance is terminated and that instance is configured to delete it, so "
+        "this plan snapshots it first. The plan does not delete it, and its cost is "
+        "not counted because terminating this instance may not free it."
     )
     assert comment in plan
     assert any(SHARED in e and "Multi-Attach" in e for e in finding.evidence)
+    assert all("Terminating this instance does not delete it" not in e for e in finding.evidence)
+    assert "Attached EBS volumes: 2" in finding.evidence
+    assert "Total attached storage: 8 GiB" in finding.evidence
+    assert "Not counted: 500 GiB on 1 volume(s) also attached to other instances." in finding.evidence
     assert any(ln.startswith("aws ec2 terminate-instances") for ln in _aws_lines(plan))
+
+
+def test_two_stopped_instances_sharing_a_volume_both_snapshot_it() -> None:
+    for name, other in (("i-main", "i-b"), ("i-main", "i-a")):
+        inst = _two_volume_instance()
+        inst["InstanceId"] = name
+        [finding] = _detect_stopped(inst, [_root(), _shared([other])])
+        plan = finding.exorcism_plan
+        before = plan.split("aws ec2 terminate-instances")[0]
+        assert f"--volume-id {SHARED}" in before
+        assert "delete-volume" not in plan
+        assert "Terminating this instance does not delete it" not in plan
+        assert finding.monthly_cost_usd == StoppedInstanceDetector.monthly_cost(
+            [8.0], ["gp3"], REGION
+        )
+
+
+def test_shared_volume_with_detaching_other_attachment_gets_the_same_plan() -> None:
+    vol = _shared(["i-other"])
+    vol["Attachments"][1]["State"] = "detaching"
+    [finding] = _detect_stopped(_two_volume_instance(), [_root(), vol])
+    plan = finding.exorcism_plan
+    assert f"--volume-id {SHARED}" in plan.split("aws ec2 terminate-instances")[0]
+    assert "delete-volume" not in plan
+    assert "Not counted: 500 GiB on 1 volume(s) also attached to other instances." in finding.evidence
 
 
 def test_volume_attached_only_to_this_instance_is_unchanged() -> None:
@@ -143,9 +176,20 @@ def test_every_volume_shared_costs_nothing_and_keeps_terminate() -> None:
     ]
     [finding] = _detect_stopped(inst, [_shared(["i-running"])])
     assert finding.monthly_cost_usd == 0.0
-    assert "Cost not counted: no volume of this instance would be freed." in finding.evidence
+    assert "Cost not counted: every volume of this instance is also attached to another instance." in finding.evidence
     assert any(ln.startswith("aws ec2 terminate-instances") for ln in _aws_lines(finding.exorcism_plan))
-    assert all(SHARED not in ln for ln in _aws_lines(finding.exorcism_plan))
+    assert f"--volume-id {SHARED}" in finding.exorcism_plan.split("aws ec2 terminate-instances")[0]
+    assert "delete-volume" not in finding.exorcism_plan
+    cause = RuleBasedCoroner().explain(finding)["cause_of_death"]
+    assert cause == (
+        f"This EC2 instance has been stopped for {finding.age_days} days. Every EBS "
+        "volume attached to it is also attached to another instance (Multi-Attach), "
+        "so terminating it may not lower the storage bill."
+    )
+    risk = RuleBasedCoroner().explain(finding)["risk"]
+    assert risk.endswith(
+        "A volume also attached to another instance is snapshotted but not deleted by this plan."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -203,8 +247,26 @@ def test_nat_empty_values_say_no_datapoints_were_returned() -> None:
     [finding] = _nat_findings([])
     assert "No BytesOutToDestination datapoints were returned for the past 14 days." in finding.evidence
     assert all(not e.startswith("Bytes out to destination") for e in finding.evidence)
-    assert finding.monthly_cost_usd > 0
+    assert finding.monthly_cost_usd == 0.0
+    assert not has_runnable_command(finding.exorcism_plan)
+    assert (
+        "# No BytesOutToDestination datapoints were returned for the past 14 days, so "
+        "the traffic is not known. No delete command is given." in finding.exorcism_plan
+    )
+    assert "# aws ec2 delete-nat-gateway" in finding.exorcism_plan
+    cause = RuleBasedCoroner().explain(finding)["cause_of_death"]
+    assert cause == (
+        "CloudWatch returned no BytesOutToDestination datapoints for this NAT gateway "
+        "for the past 14 days, so how much traffic went through it is not known. "
+        "Check whether anything still routes through it."
+    )
+    assert "Less than 1 MiB" not in cause and "virtually no" not in cause
+
+
+def test_nat_with_values_keeps_runnable_delete_and_cost() -> None:
+    [finding] = _nat_findings([100.0])
     assert has_runnable_command(finding.exorcism_plan)
+    assert finding.monthly_cost_usd == NatGatewayDetector.monthly_cost(REGION)
 
 
 def test_nat_with_values_keeps_the_byte_line() -> None:
@@ -278,7 +340,8 @@ def test_coroner_cause_ipam_or_other_pool(pool: str) -> None:
         f"This address is from the pool {pool}. Its cost is not counted: BYOIP and "
         "COIP addresses are not charged, and an address in an Amazon-provided "
         "contiguous IPv4 block is charged from the time the block is provisioned "
-        "(VPC pricing, Public IPv4 Address), so releasing it may not lower the bill. "
+        "(VPC pricing, sections Public IPv4 Address and Amazon-provided contiguous IPv4 "
+        "block), so releasing it may not lower the bill. "
         "It is reported because it is not associated."
     )
     assert "charges an hourly fee" not in cause

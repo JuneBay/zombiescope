@@ -158,6 +158,15 @@ def test_model_with_the_field_keeps_the_delete_plan(
     extra: dict[str, Any], capsys: pytest.CaptureFixture[str]
 ) -> None:
     session = _NatSess(_nat(**extra))
+    # CloudWatch returns a datapoint: with no datapoints the plan has no
+    # delete command (sixteenth-review item 2), so give it a value here.
+    session.cw = SimpleNamespace(  # type: ignore[assignment]
+        get_metric_data=lambda **kw: {
+            "MetricDataResults": [
+                {"Id": "nat_bytes", "StatusCode": "Complete", "Values": [100.0]}
+            ]
+        }
+    )
     [finding] = NatGatewayDetector().detect(session, REGION)  # type: ignore[arg-type]
     assert has_runnable_command(finding.exorcism_plan)
     assert any(

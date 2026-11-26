@@ -214,7 +214,8 @@ class RuleBasedCoroner:
                     f"This address is from the pool {pool}. Its cost is not counted: "
                     "BYOIP and COIP addresses are not charged, and an address in an "
                     "Amazon-provided contiguous IPv4 block is charged from the time "
-                    "the block is provisioned (VPC pricing, Public IPv4 Address), so "
+                    "the block is provisioned (VPC pricing, sections Public IPv4 "
+                    "Address and Amazon-provided contiguous IPv4 block), so "
                     "releasing it may not lower the bill. It is reported because it "
                     "is not associated."
                 )
@@ -237,6 +238,15 @@ class RuleBasedCoroner:
             special = self._elastic_ip_cause(finding)
             if special is not None:
                 return special
+
+        if det == "nat_gateway" and any(
+            item.startswith("No BytesOutToDestination datapoints") for item in finding.evidence
+        ):
+            return (
+                "CloudWatch returned no BytesOutToDestination datapoints for this NAT "
+                "gateway for the past 14 days, so how much traffic went through it is "
+                "not known. Check whether anything still routes through it."
+            )
 
         if age == 0 and det in self.NO_AGE_CAUSE_OF_DEATH:
             if det == "elastic_ip" and any(
@@ -270,6 +280,16 @@ class RuleBasedCoroner:
                 lead = "This EC2 instance was stopped less than a day ago"
             else:
                 lead = f"This EC2 instance has been stopped for {age} days"
+            if any(
+                item == "Cost not counted: every volume of this instance is also "
+                "attached to another instance."
+                for item in finding.evidence
+            ):
+                return (
+                    f"{lead}. Every EBS volume attached to it is also attached to "
+                    "another instance (Multi-Attach), so terminating it may not "
+                    "lower the storage bill."
+                )
             return (
                 f"{lead}, yet the {size} of attached EBS storage is still reserved "
                 "and charged monthly. A stopped instance with data but no traffic is "
@@ -355,6 +375,16 @@ class RuleBasedCoroner:
                 *check_first,
                 "Check the state of the Spot Instance request.",
             ]
+
+        if (
+            finding.detector_id == "stopped_instance"
+            and not any("(InstanceLifecycle spot)" in item for item in finding.evidence)
+            and any("(Multi-Attach)" in item for item in finding.evidence)
+        ):
+            risk = (
+                f"{risk} A volume also attached to another instance is snapshotted "
+                "but not deleted by this plan."
+            )
 
         # Classic load balancers have registered instances, not target groups.
         if (
