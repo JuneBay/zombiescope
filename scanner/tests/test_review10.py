@@ -97,9 +97,10 @@ def test_dlm_snapshot_is_reported_with_dlm_evidence() -> None:
     findings = _snapshot_findings([_snapshot("snap-dlm", tags)])
     assert len(findings) == 1
     assert (
-        "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag "
-        "(count-based schedule); DLM no longer manages the snapshots of a "
-        "count-based schedule once the source volume is deleted"
+        "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag; AWS "
+        "documents that tag for age-based schedules, so this is taken to be a "
+        "count-based schedule snapshot, which DLM no longer manages once the "
+        "source volume is deleted"
     ) in findings[0].evidence
     assert "Data Lifecycle Manager" in findings[0].exorcism_plan
 

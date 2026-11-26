@@ -463,14 +463,18 @@ def _eip(**extra: Any) -> dict[str, Any]:
     return {"AllocationId": "eipalloc-1", "PublicIp": "198.51.100.7", "Domain": "vpc", **extra}
 
 
-def _eip_findings(*addresses: dict[str, Any]) -> list[Any]:
+def _eip_findings(*addresses: dict[str, Any], redact: bool = True) -> list[Any]:
     ec2 = _FakeEc2()
     ec2.addresses = list(addresses)
-    return ElasticIpDetector().detect(_Session(ec2), REGION)  # type: ignore[arg-type]
+    return ElasticIpDetector().detect(_Session(ec2), REGION, redact)  # type: ignore[arg-type]
 
 
 def test_byoip_address_is_reported_at_zero_cost_with_evidence() -> None:
-    [finding] = _eip_findings(_eip(PublicIpv4Pool="ipv4pool-ec2-0123456789abcdef"))
+    # Changed on purpose (thirteenth review, B): runs with redact=False because the
+    # pool ID is now hashed in redacted reports.
+    [finding] = _eip_findings(
+        _eip(PublicIpv4Pool="ipv4pool-ec2-0123456789abcdef"), redact=False
+    )
     assert finding.monthly_cost_usd == 0
     assert (
         "Address pool: ipv4pool-ec2-0123456789abcdef (Bring Your Own IP; AWS does not "

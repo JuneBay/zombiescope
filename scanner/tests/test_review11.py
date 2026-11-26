@@ -55,9 +55,10 @@ def test_dlm_evidence_text_is_exact() -> None:
     # Changed on purpose (twelfth review, item 1): the old unconditional
     # DLM_EVIDENCE sentence is replaced by the count-based and age-based rule.
     assert DLM_COUNT_EVIDENCE == (
-        "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag "
-        "(count-based schedule); DLM no longer manages the snapshots of a "
-        "count-based schedule once the source volume is deleted"
+        "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag; AWS "
+        "documents that tag for age-based schedules, so this is taken to be a "
+        "count-based schedule snapshot, which DLM no longer manages once the "
+        "source volume is deleted"
     )
 
 

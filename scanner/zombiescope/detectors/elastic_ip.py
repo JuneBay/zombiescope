@@ -74,9 +74,12 @@ class ElasticIpDetector(BaseDetector):
             # Addresses brought with BYOIP are not charged
             # (https://aws.amazon.com/vpc/pricing/). Still reported: idle.
             pool = self._safe(addr.get("PublicIpv4Pool"))
-            byoip = pool.startswith("ipv4pool-")
-            if byoip:
+            kind = self.pool_kind(pool)
+            if kind != "amazon":
                 monthly = 0.0
+            pool_display = (
+                resolve_display_id(pool, "ipv4pool", redact) if pool else None
+            )
             service = self._safe(addr.get("ServiceManaged"))
             allocation_display = resolve_display_id(alloc_id, "eipalloc", redact)
             # With redaction on, the public IP is left out of the evidence
@@ -86,7 +89,8 @@ class ElasticIpDetector(BaseDetector):
                 allocation_display,
                 None if redact else public_ip,
                 domain,
-                pool=pool if byoip else None,
+                pool=pool_display,
+                pool_kind=kind,
                 service_managed=service or None,
             )
 
@@ -122,6 +126,17 @@ class ElasticIpDetector(BaseDetector):
         """An API string reduced to safe characters (it goes into plan comments)."""
         return re.sub(r"[^A-Za-z0-9_.:-]", "", str(value or ""))
 
+    @staticmethod
+    def pool_kind(pool: str) -> str:
+        """Classify PublicIpv4Pool: amazon (or missing), byoip, ipam or other."""
+        if not pool or pool == "amazon":
+            return "amazon"
+        if pool.startswith("ipv4pool-ec2-"):
+            return "byoip"
+        if pool.startswith("ipam-pool-"):
+            return "ipam"
+        return "other"
+
     # -- evidence ------------------------------------------------------------
 
     @staticmethod
@@ -132,11 +147,15 @@ class ElasticIpDetector(BaseDetector):
         domain: str,
         pool: str | None = None,
         service_managed: str | None = None,
+        pool_kind: str | None = None,
     ) -> list[str]:
         """Evidence lines for an idle Elastic IP (also used by the demo).
 
         Pass ``public_ip_display=None`` to leave the public IP out (redacted reports).
-        ``pool`` is a BYOIP address pool ID (the address is not charged).
+        ``pool`` is the address pool ID as shown (hashed when redacted). It is
+        None for the Amazon pool. The kind (byoip, ipam, other) is worked out
+        from ``pool`` unless ``pool_kind`` is given (needed when ``pool`` is a
+        hash).
         """
         rate, used_fallback = _get_hourly_rate(region)
         evidence = [
@@ -146,10 +165,22 @@ class ElasticIpDetector(BaseDetector):
         if public_ip_display is not None:
             evidence.append(f"Public IP: {public_ip_display}")
         evidence.append(f"Domain: {domain}")
-        if pool:
+        kind = pool_kind or (ElasticIpDetector.pool_kind(pool) if pool else "amazon")
+        if pool and kind == "byoip":
             evidence.append(
                 f"Address pool: {pool} (Bring Your Own IP; AWS does not charge "
                 "for BYOIP public IPv4 addresses)"
+            )
+        elif pool and kind == "ipam":
+            evidence.append(
+                f"Address pool: {pool} (IPAM pool; it may be an Amazon-provided "
+                "contiguous IPv4 block at $0.008 per hour or BYOIP at no charge; "
+                "the scan cannot tell which, so the cost is not counted)"
+            )
+        elif pool and kind == "other":
+            evidence.append(
+                f"Address pool: {pool} (not the Amazon pool; the scan does not "
+                "know its price, so the cost is not counted)"
             )
         else:
             evidence.append(f"Idle charge: ${rate:.4f}/hour")

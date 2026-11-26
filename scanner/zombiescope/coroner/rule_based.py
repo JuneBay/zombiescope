@@ -87,14 +87,16 @@ class RuleBasedCoroner:
         "orphan_snapshot": {
             "cause_of_death": (
                 "This EBS snapshot is over {age_days} days old, its source volume ID "
-                "is not found, and it is not referenced by any AMI. Snapshot copies "
+                "is not found, and it is not referenced by any AMI, launch template "
+                "or launch configuration. Snapshot copies "
                 "(for example cross-region or cross-account disaster-recovery copies) "
                 "carry an arbitrary volume ID, so this may be a copy kept on purpose. "
                 "AWS charges you monthly for snapshot storage."
             ),
             "risk": (
                 "Deleting a snapshot is permanent and unrecoverable. The source "
-                "volume ID is not found and no AMI references this snapshot, but "
+                "volume ID is not found and no AMI, launch template or launch "
+                "configuration references this snapshot, but "
                 "it may be a copy (for example a disaster-recovery copy) with an "
                 "arbitrary volume ID. Delete it only if you are sure it is not a "
                 "copy you keep on purpose and you no longer need the data or have "
@@ -211,7 +213,8 @@ class RuleBasedCoroner:
         if det == "orphan_snapshot" and age == 0:
             return (
                 "This EBS snapshot is less than a day old, its source volume ID is "
-                "not found, and it is not referenced by any AMI. Snapshot copies "
+                "not found, and it is not referenced by any AMI, launch template or "
+                "launch configuration. Snapshot copies "
                 "(for example cross-region or cross-account disaster-recovery copies) "
                 "carry an arbitrary volume ID, so this may be a copy kept on purpose. "
                 "AWS charges you monthly for snapshot storage."

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1.0",
   "meta": {
-    "scanned_at": "2026-11-25T23:25:05+00:00",
+    "scanned_at": "2026-11-25T23:39:01+00:00",
     "scanner_version": "0.1.0",
     "regions_scanned": [
       "ap-northeast-2",
@@ -217,10 +217,10 @@
       ],
       "monthly_cost_usd": 7.5,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $7.50\n# Note: the snapshot IS the backup - no prior snapshot step is needed.\n# The source volume ID was not found, but a copy of a snapshot (for example a\n# cross-region or cross-account disaster-recovery copy) has an arbitrary volume\n# ID. Check that this snapshot is not a copy you keep on purpose.\n# Verify there are no AMI dependencies before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0008 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $7.50\n# Note: the snapshot IS the backup - no prior snapshot step is needed.\n# The source volume ID was not found, but a copy of a snapshot (for example a\n# cross-region or cross-account disaster-recovery copy) has an arbitrary volume\n# ID. Check that this snapshot is not a copy you keep on purpose.\n# The scan checked AMIs, launch templates and launch configurations; check\n# for any other use before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0008 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
       "coroner": {
-        "cause_of_death": "This EBS snapshot is over 180 days old, its source volume ID is not found, and it is not referenced by any AMI. Snapshot copies (for example cross-region or cross-account disaster-recovery copies) carry an arbitrary volume ID, so this may be a copy kept on purpose. AWS charges you monthly for snapshot storage.",
-        "risk": "Deleting a snapshot is permanent and unrecoverable. The source volume ID is not found and no AMI references this snapshot, but it may be a copy (for example a disaster-recovery copy) with an arbitrary volume ID. Delete it only if you are sure it is not a copy you keep on purpose and you no longer need the data or have another backup of it.",
+        "cause_of_death": "This EBS snapshot is over 180 days old, its source volume ID is not found, and it is not referenced by any AMI, launch template or launch configuration. Snapshot copies (for example cross-region or cross-account disaster-recovery copies) carry an arbitrary volume ID, so this may be a copy kept on purpose. AWS charges you monthly for snapshot storage.",
+        "risk": "Deleting a snapshot is permanent and unrecoverable. The source volume ID is not found and no AMI, launch template or launch configuration references this snapshot, but it may be a copy (for example a disaster-recovery copy) with an arbitrary volume ID. Delete it only if you are sure it is not a copy you keep on purpose and you no longer need the data or have another backup of it.",
         "check_first": [
           "Check that the snapshot is not a copy you keep on purpose (for example a cross-region or cross-account disaster-recovery copy).",
           "Verify you have an alternative backup of this data.",
@@ -245,10 +245,10 @@
       ],
       "monthly_cost_usd": 0.4,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $0.40\n# Note: the snapshot IS the backup - no prior snapshot step is needed.\n# The source volume ID was not found, but a copy of a snapshot (for example a\n# cross-region or cross-account disaster-recovery copy) has an arbitrary volume\n# ID. Check that this snapshot is not a copy you keep on purpose.\n# Verify there are no AMI dependencies before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0009 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $0.40\n# Note: the snapshot IS the backup - no prior snapshot step is needed.\n# The source volume ID was not found, but a copy of a snapshot (for example a\n# cross-region or cross-account disaster-recovery copy) has an arbitrary volume\n# ID. Check that this snapshot is not a copy you keep on purpose.\n# The scan checked AMIs, launch templates and launch configurations; check\n# for any other use before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0009 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
       "coroner": {
-        "cause_of_death": "This EBS snapshot is over 95 days old, its source volume ID is not found, and it is not referenced by any AMI. Snapshot copies (for example cross-region or cross-account disaster-recovery copies) carry an arbitrary volume ID, so this may be a copy kept on purpose. AWS charges you monthly for snapshot storage.",
-        "risk": "Deleting a snapshot is permanent and unrecoverable. The source volume ID is not found and no AMI references this snapshot, but it may be a copy (for example a disaster-recovery copy) with an arbitrary volume ID. Delete it only if you are sure it is not a copy you keep on purpose and you no longer need the data or have another backup of it.",
+        "cause_of_death": "This EBS snapshot is over 95 days old, its source volume ID is not found, and it is not referenced by any AMI, launch template or launch configuration. Snapshot copies (for example cross-region or cross-account disaster-recovery copies) carry an arbitrary volume ID, so this may be a copy kept on purpose. AWS charges you monthly for snapshot storage.",
+        "risk": "Deleting a snapshot is permanent and unrecoverable. The source volume ID is not found and no AMI, launch template or launch configuration references this snapshot, but it may be a copy (for example a disaster-recovery copy) with an arbitrary volume ID. Delete it only if you are sure it is not a copy you keep on purpose and you no longer need the data or have another backup of it.",
         "check_first": [
           "Check that the snapshot is not a copy you keep on purpose (for example a cross-region or cross-account disaster-recovery copy).",
           "Verify you have an alternative backup of this data.",
@@ -455,10 +455,10 @@
       ],
       "monthly_cost_usd": 12.5,
       "cost_is_estimate": true,
-      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $12.50\n# Note: the snapshot IS the backup - no prior snapshot step is needed.\n# The source volume ID was not found, but a copy of a snapshot (for example a\n# cross-region or cross-account disaster-recovery copy) has an arbitrary volume\n# ID. Check that this snapshot is not a copy you keep on purpose.\n# Verify there are no AMI dependencies before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0017 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $12.50\n# Note: the snapshot IS the backup - no prior snapshot step is needed.\n# The source volume ID was not found, but a copy of a snapshot (for example a\n# cross-region or cross-account disaster-recovery copy) has an arbitrary volume\n# ID. Check that this snapshot is not a copy you keep on purpose.\n# The scan checked AMIs, launch templates and launch configurations; check\n# for any other use before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0017 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
       "coroner": {
-        "cause_of_death": "This EBS snapshot is over 110 days old, its source volume ID is not found, and it is not referenced by any AMI. Snapshot copies (for example cross-region or cross-account disaster-recovery copies) carry an arbitrary volume ID, so this may be a copy kept on purpose. AWS charges you monthly for snapshot storage.",
-        "risk": "Deleting a snapshot is permanent and unrecoverable. The source volume ID is not found and no AMI references this snapshot, but it may be a copy (for example a disaster-recovery copy) with an arbitrary volume ID. Delete it only if you are sure it is not a copy you keep on purpose and you no longer need the data or have another backup of it.",
+        "cause_of_death": "This EBS snapshot is over 110 days old, its source volume ID is not found, and it is not referenced by any AMI, launch template or launch configuration. Snapshot copies (for example cross-region or cross-account disaster-recovery copies) carry an arbitrary volume ID, so this may be a copy kept on purpose. AWS charges you monthly for snapshot storage.",
+        "risk": "Deleting a snapshot is permanent and unrecoverable. The source volume ID is not found and no AMI, launch template or launch configuration references this snapshot, but it may be a copy (for example a disaster-recovery copy) with an arbitrary volume ID. Delete it only if you are sure it is not a copy you keep on purpose and you no longer need the data or have another backup of it.",
         "check_first": [
           "Check that the snapshot is not a copy you keep on purpose (for example a cross-region or cross-account disaster-recovery copy).",
           "Verify you have an alternative backup of this data.",

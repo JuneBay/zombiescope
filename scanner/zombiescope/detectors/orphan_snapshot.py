@@ -6,8 +6,8 @@ Finds snapshots that are:
   - older than 90 days
   - whose source volume is not found (copies have an arbitrary volume ID, so
     this does not prove the volume is gone)
-  - not referenced by any AMI (disabled AMIs included), launch template
-    version or launch configuration
+  - not referenced by an AMI (disabled AMIs included), a launch template
+    version or a launch configuration
 
 Snapshots tagged `zombiescope:ignore=true` or `zombiescope:backup`, snapshots
 with a tag key starting with `aws:backup:` (managed by AWS Backup), and
@@ -48,10 +48,19 @@ _MANAGED_TAG_PREFIXES = ("aws:backup:",)
 _DLM_TAG_PREFIX = "aws:dlm:"
 _DLM_EXPIRATION_TAG = "aws:dlm:expirationTime"
 
+_DLM_ARCHIVED_TAG = "aws:dlm:archived"
+
 DLM_COUNT_EVIDENCE = (
-    "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag "
-    "(count-based schedule); DLM no longer manages the snapshots of a "
-    "count-based schedule once the source volume is deleted"
+    "Tagged by Data Lifecycle Manager with no aws:dlm:expirationTime tag; AWS "
+    "documents that tag for age-based schedules, so this is taken to be a "
+    "count-based schedule snapshot, which DLM no longer manages once the "
+    "source volume is deleted"
+)
+
+DLM_ARCHIVED_EVIDENCE = (
+    "Archived by a Data Lifecycle Manager schedule (aws:dlm:archived); the "
+    "policy's archive retention rule may still delete it, and the scan does "
+    "not read DLM policies; check the policy before deleting"
 )
 
 # The AWS page does not give the tag's date format. Only ISO 8601 date-times
@@ -88,9 +97,12 @@ def _parse_expiration(value: str) -> datetime | None:
 def _dlm_decision(tags: dict[str, str], now: datetime) -> tuple[bool, str | None]:
     """For a snapshot with an aws:dlm: tag: (report, evidence sentence).
 
-    No expirationTime tag: count-based schedule, report. Expired: report.
-    In the future or unparseable: do not report.
+    Order: aws:dlm:archived -> report (archived line only). No expirationTime
+    tag -> report. Expired -> report. In the future or unparseable -> do not
+    report.
     """
+    if _DLM_ARCHIVED_TAG in tags:
+        return True, DLM_ARCHIVED_EVIDENCE
     if _DLM_EXPIRATION_TAG not in tags:
         return True, DLM_COUNT_EVIDENCE
     value = tags[_DLM_EXPIRATION_TAG].strip()
@@ -98,6 +110,8 @@ def _dlm_decision(tags: dict[str, str], now: datetime) -> tuple[bool, str | None
     if expires is None or expires > now:
         return False, None
     return True, dlm_age_evidence(value)
+
+
 ARCHIVE_EVIDENCE = (
     "Storage tier: archive (estimate uses the standard snapshot rate; archived "
     "snapshots have a 90-day minimum archive period and an early deletion is "
@@ -125,7 +139,7 @@ def _now_utc() -> datetime:
 
 
 class OrphanSnapshotDetector(BaseDetector):
-    """Detects orphaned EBS snapshots (source volume not found, no AMI ref, age > 90d)."""
+    """Detects orphaned EBS snapshots (source volume not found, no AMI, launch template or launch configuration reference, age > 90d)."""
 
     DETECTOR_ID = "orphan_snapshot"
     RESOURCE_TYPE = "AWS::EC2::Snapshot"
@@ -215,8 +229,7 @@ class OrphanSnapshotDetector(BaseDetector):
                 if snap_id in ami_snap_ids:
                     continue  # Still referenced by an AMI.
 
-                # aws:dlm: tag: count-based schedules are reported; age-based
-                # ones only after aws:dlm:expirationTime has passed.
+                # aws:dlm: tag: see _dlm_decision for the cases.
                 dlm_evidence: str | None = None
                 if is_dlm:
                     report_dlm, dlm_evidence = _dlm_decision(tags, now)
@@ -382,7 +395,8 @@ set -euo pipefail
 # The source volume ID was not found, but a copy of a snapshot (for example a
 # cross-region or cross-account disaster-recovery copy) has an arbitrary volume
 # ID. Check that this snapshot is not a copy you keep on purpose.
-# Verify there are no AMI dependencies before deleting.
+# The scan checked AMIs, launch templates and launch configurations; check
+# for any other use before deleting.
 {extra}
 # Delete the orphaned snapshot
 aws ec2 delete-snapshot \\
