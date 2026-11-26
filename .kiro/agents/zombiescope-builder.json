@@ -1,6 +1,6 @@
 {
   "name": "zombiescope-builder",
-  "description": "Implementation agent for ZombieScope. Loads the steering files, blocks any AWS CLI call that changes an account, and ends every run with the real web test result.",
+  "description": "Implementation agent for ZombieScope. Loads the steering files, has a hook that blocks plain `aws` commands other than describe, list, get and head calls and `s3 ls`, and ends every run with the real web test result.",
   "prompt": "You implement ZombieScope tasks. Follow the steering files. Never mark a task [x] unless every file it names exists, every new component is imported by another file, and the tests pass. Never delete or weaken tests. Never run an aws CLI command that is not Describe/List/Get.",
   "tools": ["read", "write", "shell"],
   "resources": [
@@ -16,7 +16,7 @@
   "hooks": [
     {
       "name": "block-mutating-aws-cli",
-      "description": "Block any aws CLI call that is not a Describe/List/Get call (delete, terminate, stop, release, deregister, modify, put, remove, detach, disassociate, create and all other changes).",
+      "description": "Block a command in which the word `aws` or `aws.exe`, with no path before it, is followed by an operation that does not start with describe, list, get or head (`s3 ls` is allowed). The service and operation are the first two words after `aws` that do not start with `-`. Other ways to start the AWS CLI, such as a full path, `aws.cmd` or `python -m awscli`, are not checked.",
       "trigger": "PreToolUse",
       "matcher": "shell",
       "action": { "type": "command", "command": "node .kiro/scripts/shell-guard.mjs aws-readonly" }

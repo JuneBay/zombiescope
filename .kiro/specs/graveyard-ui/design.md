@@ -32,7 +32,7 @@ Vitest + fast-check.
 ```
 App
 ├── LandingScreen          (shown until a report is loaded)
-├── ReportNotices         (shown after a report is loaded)
+├── ReportNotices          (shown after a report is loaded)
 ├── GraveyardScene         (shown after a report is loaded)
 │   ├── FilterBar
 │   ├── SortControl
@@ -165,7 +165,7 @@ touching source code.
 - Provides two entry-point buttons ("Load demo graveyard", "Load your own report") with keyboard
   support (Tab, Enter, Space).
 - Renders a drop zone that calls `onLoadFile` when a `.json` file is dropped.
-- Displays `parseError` as a plain-language error message below the entry points.
+- Displays `parseError` as a plain-language error message above the entry points.
 
 ---
 

@@ -8,7 +8,7 @@ zombiescope scan [options]
         ▼
    cli.py  ──── parses args, sets up logging
         │
-        ├─── `_discover_regions()` (R02)
+        ├─── _discover_regions() (R02)
         │       └── ec2.DescribeRegions
         │
         ├─── ThreadPoolExecutor (max 5 workers) (R18)
@@ -87,6 +87,7 @@ Schema lives at `schema/report.schema.json`. The scanner validates its output be
   "$id": "https://zombiescope.dev/schema/report/1.1.0",
   "type": "object",
   "required": ["schema_version", "meta", "findings"],
+  "additionalProperties": false,
   "properties": {
     "schema_version": { "type": "string", "const": "1.1.0" },
     "meta": { "$ref": "#/$defs/Meta" },
@@ -112,32 +113,10 @@ Schema lives at `schema/report.schema.json`. The scanner validates its output be
     "scanned_at":       { "type": "string", "format": "date-time" },
     "scanner_version":  { "type": "string" },
     "regions_scanned":  { "type": "array", "items": { "type": "string" } },
-    "regions_skipped":  {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["region", "reason"],
-        "properties": {
-          "region": { "type": "string" },
-          "reason": { "type": "string" }
-        }
-      }
-    },
+    "regions_skipped":  { "type": "array", "items": { "$ref": "#/$defs/SkippedRegion" } },
     "coroner_enabled": { "type": "boolean" },
     "redacted":        { "type": "boolean" },
-    "detectors_failed": {
-      "description": "Optional (added in 1.1.0). Checks that failed in a scanned region.",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["region", "detector_id", "reason"],
-        "properties": {
-          "region": { "type": "string" },
-          "detector_id": { "type": "string" },
-          "reason": { "type": "string" }
-        }
-      }
-    }
+    "detectors_failed": { "type": "array", "items": { "$ref": "#/$defs/FailedDetector" } }
   },
   "additionalProperties": false
 }
