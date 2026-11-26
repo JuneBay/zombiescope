@@ -338,7 +338,7 @@ class NatGatewayDetector(BaseDetector):
                 f"# Allocation ID(s): {listing}\n"
                 f"# WARNING: a released address goes back to the pool. AWS says you might\n"
                 f"# be able to recover it, but not if it was allocated to another account\n"
-                f"# or recovery would exceed your Elastic IP quota. Uncomment only if\n"
+                f"# or recovery would exceed your Elastic IP quota. Uncomment it when\n"
                 f"# nothing allowlists it.\n"
                 f"{release}"
             )
@@ -379,10 +379,15 @@ class NatGatewayDetector(BaseDetector):
                 "# Step 3 (optional) - release",
                 "# Optional, after the NAT gateway is deleted - release",
             )
+            header = (
+                "# Zombie: NAT Gateway, traffic not known (Tombstone)"
+                if no_data
+                else "# Zombie: NAT Gateway with Low Traffic (Tombstone)"
+            )
             return (
                 f"# REVIEW BEFORE RUNNING\n"
                 f"set -euo pipefail\n"
-                f"# Zombie: NAT Gateway with Low Traffic (Tombstone)\n"
+                f"{header}\n"
                 f"# Estimated monthly savings: ${cost:.2f}\n"
                 f"# No data-loss risk: NAT gateways hold no persistent data.\n"
                 f"# No delete command is given: this botocore has no NatGateway\n"

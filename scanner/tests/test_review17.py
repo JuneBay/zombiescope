@@ -25,12 +25,13 @@ SHARED = "vol-bigshared01"
 
 NEW_SENTENCE = (
     "AWS deletes a Multi-Attach volume on termination if the last attached "
-    "instance is terminated and that instance is configured to delete it, so "
-    "this plan snapshots it first. This plan has no delete-volume command for "
-    "it. If this instance is the last one attached when it is terminated, its "
-    "terminate step deletes the volume when this instance is set to delete it "
-    "on termination, and leaves it (still billed) when it is not. Its cost is "
-    "not counted because terminating this instance may not free it."
+    "instance is terminated and that instance is configured to delete it; when "
+    "the instances have different settings, the last attached instance's setting "
+    "decides. This plan snapshots it first and has no delete-volume command for "
+    "it, so terminating the instances it is attached to may delete it or leave "
+    "it (still billed). AWS advises enabling or disabling delete on termination "
+    "for all of the instances it is attached to, for predictable behavior. Its "
+    "cost is not counted because terminating this instance may not free it."
 )
 SPOT_SENTENCE = (
     "AWS deletes a Multi-Attach volume on termination if the last attached "
@@ -156,7 +157,7 @@ def test_coroner_wording_with_some_and_all_shared() -> None:
         "data but no traffic is a common zombie."
     )
     assert out["risk"].startswith("For the volumes attached only to this instance: Terminating")
-    assert out["risk"].endswith("and is set to delete it on termination.")
+    assert out["risk"].endswith("so it may be deleted or left (still billed).")
 
 
 def test_coroner_risk_without_shared_volume_is_unchanged() -> None:

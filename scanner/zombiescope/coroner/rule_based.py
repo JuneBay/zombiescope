@@ -106,7 +106,7 @@ class RuleBasedCoroner:
                 "volume ID is not found and no AMI, launch template or launch "
                 "configuration references this snapshot, but "
                 "it may be a copy (for example a disaster-recovery copy) with an "
-                "arbitrary volume ID. Delete it only if you are sure it is not a "
+                "arbitrary volume ID. Delete it when you are sure it is not a "
                 "copy you keep on purpose and you no longer need the data or have "
                 "another backup of it."
             ),
@@ -395,13 +395,33 @@ class RuleBasedCoroner:
                 "kept by AWS and keep costing money, so the plan deletes them after "
                 "their snapshot is complete. "
             )
+            every_shared = any(
+                item == "Cost not counted: every volume of this instance is also "
+                "attached to another instance."
+                for item in finding.evidence
+            )
             if risk.startswith(prefix):
-                risk = "For the volumes attached only to this instance: " + risk
+                if every_shared:
+                    # No volume is attached only to this instance, so the
+                    # sentences about such volumes do not apply.
+                    risk = risk[len(prefix):]
+                else:
+                    risk = "For the volumes attached only to this instance: " + risk
+            # CreateSnapshot (EC2 API reference): a snapshot of an in-use volume
+            # might exclude data cached by applications or the operating system.
+            risk = risk.replace(
+                "The plan snapshots every attached volume first, so no data is "
+                "lost, but you cannot restart the instance afterward.",
+                "The plan snapshots every attached volume first, but you cannot "
+                "restart the instance afterward. A snapshot of a volume that "
+                "another instance is using may not include data cached by "
+                "applications or the operating system there (CreateSnapshot).",
+            )
             risk = (
                 f"{risk} A volume also attached to another instance is snapshotted "
-                "first. The plan has no delete-volume command for it; terminating "
-                "this instance deletes it only if this instance is then the last one "
-                "attached and is set to delete it on termination."
+                "first. The plan has no delete-volume command for it; AWS deletes it "
+                "on termination if the last attached instance is terminated and is "
+                "set to delete it, so it may be deleted or left (still billed)."
             )
 
         # A NAT gateway with no CloudWatch datapoints has no delete command.

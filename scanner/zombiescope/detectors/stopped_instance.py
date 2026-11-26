@@ -145,14 +145,15 @@ class StoppedInstanceDetector(BaseDetector):
                     vol_perf: list[tuple[int | None, int | None]] = []
 
                     # A volume that is also attached to another instance
-                    # (Multi-Attach) cannot be deleted while attached (EBS user
-                    # guide, "Attach a volume to multiple instances with Amazon
-                    # EBS Multi-Attach", "Considerations and limitations"; EC2 API
-                    # reference, DeleteVolume). The same page says AWS deletes a
-                    # Multi-Attach volume on termination if the last attached
-                    # instance is terminated and that instance is configured to
-                    # delete it. So the plan snapshots it but has no delete-volume
-                    # command for it, and its cost is left out.
+                    # (Multi-Attach) cannot be deleted while attached (EC2 API
+                    # reference, DeleteVolume: "The volume must be in the
+                    # available state (not attached to an instance)"). The EBS
+                    # user guide, "Attach an EBS volume to multiple EC2 instances
+                    # using Multi-Attach", "Considerations and limitations", says
+                    # AWS deletes a Multi-Attach volume on termination if the
+                    # last attached instance is terminated and that instance is
+                    # configured to delete it. So the plan snapshots it but has
+                    # no delete-volume command for it, and its cost is left out.
                     shared: list[tuple[str, int]] = []
                     shared_gib = 0.0
                     if volume_ids:
@@ -254,7 +255,7 @@ class StoppedInstanceDetector(BaseDetector):
                     if not is_spot:
                         for sid in shared_kept_shown:
                             evidence.append(self.shared_kept_fact(sid))
-                    if shared and not vol_sizes and not is_spot:
+                    if shared and not vol_sizes:
                         evidence.append(
                             "Cost not counted: every volume of this instance is also "
                             "attached to another instance."
@@ -335,20 +336,24 @@ class StoppedInstanceDetector(BaseDetector):
             f"Volume {volume} is also attached to {others} other instance(s) "
             "(Multi-Attach). AWS deletes a Multi-Attach volume on termination if the "
             "last attached instance is terminated and that instance is configured to "
-            "delete it."
+            "delete it"
         )
         if spot:
             return (
-                f"{head} No command is given for this Spot Instance; snapshot this "
+                f"{head}. No command is given for this Spot Instance; snapshot this "
                 "volume before cancelling the request or terminating the instance."
             )
+        # EBS user guide, "Attach an EBS volume to multiple EC2 instances using
+        # Multi-Attach", "Considerations and limitations". The page does not
+        # define "last attached instance", so the text does not say which one it is.
         return (
-            f"{head[:-1]}, so this plan snapshots it first. This plan has no "
-            "delete-volume command for it. If this instance is the last one attached "
-            "when it is terminated, its terminate step deletes the volume when this "
-            "instance is set to delete it on termination, and leaves it (still "
-            "billed) when it is not. Its cost is not counted because terminating "
-            "this instance may not free it."
+            f"{head}; when the instances have different settings, the last attached "
+            "instance's setting decides. This plan snapshots it first and has no "
+            "delete-volume command for it, so terminating the instances it is "
+            "attached to may delete it or leave it (still billed). AWS advises "
+            "enabling or disabling delete on termination for all of the instances it "
+            "is attached to, for predictable behavior. Its cost is not counted "
+            "because terminating this instance may not free it."
         )
 
     @staticmethod
@@ -381,10 +386,15 @@ class StoppedInstanceDetector(BaseDetector):
         """
         age_basis = "since stopped" if stop_known else "since launch"
         count = len(sizes_gib) if attached_count is None else attached_count
+        storage_label = (
+            "Attached storage not shared with other instances"
+            if shared_count
+            else "Total attached storage"
+        )
         evidence = [
             "Instance state: stopped",
             f"Attached EBS volumes: {count}",
-            f"Total attached storage: {sum(sizes_gib):.0f} GiB",
+            f"{storage_label}: {sum(sizes_gib):.0f} GiB",
         ]
         if shared_count:
             evidence.append(
