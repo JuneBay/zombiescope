@@ -419,8 +419,10 @@ class RuleBasedCoroner:
             )
             # CreateSnapshot (EC2 API reference): a snapshot of an in-use volume
             # might exclude data cached by applications or the operating system,
-            # and AWS advises pausing file writes or unmounting for a consistent
-            # snapshot. These come last, after the delete-volume sentence.
+            # and the page says a snapshot taken after pausing the file systems
+            # "should be complete", and that unmounting, snapshotting and
+            # remounting the volume is "to ensure a consistent and complete
+            # snapshot". These come last, after the delete-volume sentence.
             risk = (
                 f"{risk} A volume also attached to another instance is snapshotted "
                 "first. The plan has no delete-volume command for it; AWS deletes it "
@@ -428,12 +430,15 @@ class RuleBasedCoroner:
                 "set to delete it, so it may be deleted or left (still billed). "
                 "A snapshot of a volume that another instance is using may not "
                 "include data cached by applications or the operating system there "
-                "(CreateSnapshot). The CreateSnapshot page says a snapshot should "
-                "be complete if you can pause the file systems on the volume, and "
-                "that if you cannot pause all file writes you should unmount the "
-                "volume from within the instance, take the snapshot and remount "
-                "it to ensure a consistent and complete snapshot; it does not say "
-                "how this applies to a volume attached to more than one instance "
+                "(CreateSnapshot). The CreateSnapshot page says that if you can "
+                "pause any file systems on the volume long enough to take a "
+                "snapshot, the snapshot should be complete, and that if you "
+                "cannot pause all file writes to the volume you should unmount "
+                "the volume from within the instance, issue the snapshot command "
+                "and then remount the volume to ensure a consistent and complete "
+                "snapshot; it adds that you may remount and use the volume while "
+                "the snapshot status is pending, and it does not say how any of "
+                "this applies to a volume attached to more than one instance "
                 "(CreateSnapshot)."
             )
             check_first = [

@@ -156,6 +156,7 @@ class StoppedInstanceDetector(BaseDetector):
                     # no delete-volume command for it, and its cost is left out.
                     shared: list[tuple[str, int]] = []
                     shared_gib = 0.0
+                    unshared_ids: set[str] = set()
                     if volume_ids:
                         vols_resp = aws_call(ec2.describe_volumes, VolumeIds=volume_ids)
                         for v in vols_resp.get("Volumes", []):
@@ -168,6 +169,8 @@ class StoppedInstanceDetector(BaseDetector):
                                 shared.append((v["VolumeId"], len(others)))
                                 shared_gib += float(v.get("Size", 0))
                                 continue
+                            if v.get("VolumeId"):
+                                unshared_ids.add(v["VolumeId"])
                             vol_sizes.append(float(v.get("Size", 0)))
                             vol_types.append(v.get("VolumeType", "gp3"))
                             vol_perf.append((v.get("Iops"), v.get("Throughput")))
@@ -200,6 +203,13 @@ class StoppedInstanceDetector(BaseDetector):
                             and b["Ebs"]["VolumeId"] in shared_ids
                             and "DeleteOnTermination" not in b["Ebs"]
                         ]
+                    unshared_unset_shown = [
+                        resolve_display_id(b["Ebs"]["VolumeId"], "vol", redact)
+                        for b in bdms
+                        if b.get("Ebs")
+                        and b["Ebs"]["VolumeId"] in unshared_ids
+                        and "DeleteOnTermination" not in b["Ebs"]
+                    ]
                     shared_shown = [
                         (resolve_display_id(vid, "vol", redact), n) for vid, n in shared
                     ]
@@ -280,7 +290,14 @@ class StoppedInstanceDetector(BaseDetector):
                             evidence.append(
                                 f"Volume {sid}: DescribeInstances returned no "
                                 "DeleteOnTermination value for it on this "
-                                "instance; the plan treats it as true."
+                                "instance."
+                            )
+                        for sid in unshared_unset_shown:
+                            evidence.append(
+                                f"Volume {sid}: DescribeInstances returned no "
+                                "DeleteOnTermination value for it on this "
+                                "instance; the plan has no delete-volume step for "
+                                "it and counts its cost in the savings."
                             )
                     if shared and not vol_sizes:
                         evidence.append(
@@ -536,10 +553,17 @@ class StoppedInstanceDetector(BaseDetector):
             + f"# If the snapshot step for {vid} fails (for example because another "
             "plan's terminate step already made AWS delete it), this plan stops "
             "there before terminating anything.\n"
-            "# Run the scan again instead of rerunning this plan: a rerun creates "
-            "new snapshots of the volumes before that step.\n"
             for vid, n in (shared_volumes or [])
         )
+        if shared_volumes:
+            shared_comments += (
+                "# If this plan stops at a snapshot step, the snapshots it made "
+                "before that step are kept and billed.\n"
+                "# Rerunning this plan, and running the plan from a new scan, both "
+                "create new snapshots of this instance's volumes.\n"
+                "# Before you run a plan for this instance again, run the scan "
+                "again to see whether each shared volume still exists.\n"
+            )
         if all_shared:
             shared_comments += (
                 "# Every volume of this instance is also attached to another instance, "

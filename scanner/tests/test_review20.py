@@ -25,17 +25,19 @@ PLAN_1 = (
     "before terminating anything."
 )
 PLAN_2 = (
-    "# Run the scan again instead of rerunning this plan: a rerun creates new "
-    "snapshots of the volumes before that step."
+    "# If this plan stops at a snapshot step, the snapshots it made before that "
+    "step are kept and billed."
 )
 OLD_PLAN = "this plan stops at its snapshot step for it"
 SNAPSHOT_SENTENCE = (
-    "The CreateSnapshot page says a snapshot should be complete if you can pause "
-    "the file systems on the volume, and that if you cannot pause all file "
-    "writes you should unmount the volume from within the instance, take the "
-    "snapshot and remount it to ensure a consistent and complete snapshot; it "
-    "does not say how this applies to a volume attached to more than one "
-    "instance (CreateSnapshot)."
+    "The CreateSnapshot page says that if you can pause any file systems on the "
+    "volume long enough to take a snapshot, the snapshot should be complete, and "
+    "that if you cannot pause all file writes to the volume you should unmount "
+    "the volume from within the instance, issue the snapshot command and then "
+    "remount the volume to ensure a consistent and complete snapshot; it adds "
+    "that you may remount and use the volume while the snapshot status is "
+    "pending, and it does not say how any of this applies to a volume attached "
+    "to more than one instance (CreateSnapshot)."
 )
 CHECK_EACH = (
     "Check the other instances each shared volume is attached to, and their "
@@ -44,7 +46,7 @@ CHECK_EACH = (
 KEPT = "the volume snapshots are kept."
 UNSET_LINE = (
     f"Volume {SHARED}: DescribeInstances returned no DeleteOnTermination value "
-    "for it on this instance; the plan treats it as true."
+    "for it on this instance."
 )
 STOPPED = RuleBasedCoroner.EXPLANATIONS["stopped_instance"]
 
@@ -163,11 +165,14 @@ def test_f_readme_text() -> None:
     assert (
         "If the second plan's snapshot step for that volume fails (for example "
         "because AWS already deleted the volume when the first plan terminated "
-        "its instance, or because AWS limits how often one volume can be "
-        "snapshotted), the plan stops there before it terminates anything. The "
+        "its instance, or because both plans snapshot it at the same time and "
+        "AWS limits concurrent snapshots of one volume), the plan stops there "
+        "before it terminates anything. The "
         "snapshots it already made are kept and billed, and so is the first "
         "plan's snapshot of the shared volume, which may then be the only copy "
-        "of its data. Run plans that share a volume one at a time, and run the "
+        "of its data. Rerunning the stopped plan, or running the plan from a "
+        "new scan, creates new snapshots of that instance's volumes. Run plans "
+        "that share a volume one at a time, and run the "
         "scan again after the first plan."
     ) in text
     assert (
