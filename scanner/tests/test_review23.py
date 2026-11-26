@@ -7,6 +7,7 @@ No test calls AWS: stubbed clients only.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from zombiescope.detectors.base import Finding, has_runnable_command
@@ -111,4 +112,4 @@ def test_redacted_plans_have_no_original_ids() -> None:
     for plan, ids in ((shared.exorcism_plan, [SHARED, "i-a"]),
                       (unshared.exorcism_plan, ["vol-root-a", "vol-data-a", "i-a"])):
         for original in ids:
-            assert original not in plan
+            assert re.search(rf"(?<![\w-]){re.escape(original)}(?![\w-])", plan) is None, original

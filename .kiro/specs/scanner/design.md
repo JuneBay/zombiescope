@@ -374,8 +374,6 @@ ThreadPoolExecutor(max_workers=5)
 
 ## 11. Correctness properties (Hypothesis)
 
-These properties are implemented in `tests/test_costs.py` using `hypothesis.strategies` and enforced in CI.
-
 | Property ID | Property | Strategy |
 |---|---|---|
 | P01 | `monthly_cost(size, region) >= 0` for all detectors | `st.floats(min_value=0, max_value=65536)`, `st.sampled_from(REGIONS)` |

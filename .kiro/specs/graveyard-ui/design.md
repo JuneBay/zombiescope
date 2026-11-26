@@ -703,7 +703,7 @@ test references the property by number: `// Feature: graveyard-ui, Property N: <
 ### Accessibility tests
 
 - Automated contrast check using `axe-core` via `@axe-core/react` on the landing screen and
-  graveyard scene snapshots (catches obvious WCAG 2.1 AA failures during CI).
+  graveyard scene snapshots.
 - Keyboard navigation smoke test: Tab through landing screen entry points; assert both are
   focusable and activated by Enter.
 

@@ -31,6 +31,6 @@ Not built in this version. There is no `coroner/llm_adapter.py`, no model SDK de
 2. Monthly cost math is a pure static method on each detector, covered by property tests.
 
 ## Code style
-1. Small pure functions, typed. mypy strict for the scanner and TypeScript strict for the web app are the targets; the test run checks the web app with `tsc --noEmit`. A mypy run is not part of the standard checks.
+1. Small pure functions, typed. mypy strict for the scanner and TypeScript strict for the web app are the targets. A mypy run is not part of the standard checks.
 2. Every detector is one file in `scanner/zombiescope/detectors/` with: detector id, resource type, a `detect` method, a `monthly_cost` price function and an `exorcism` script template.
 3. User-facing text in English. Keep theme words next to plain words, for example "Tombstone (unused resource)".

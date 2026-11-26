@@ -190,8 +190,7 @@ drive every data transformation and are covered by fast-check property-based tes
     - _Satisfies: REQ-GU-052_
   - [x] 11.3 Verify 375 px responsive layout: replace any fixed widths that cause horizontal scroll
     with fluid units. Automated check: CSS rule check in Vitest (no fixed width over 375 px;
-    two-column grid at <= 480 px). jsdom has no layout engine, so the real 375 px layout still
-    needs a manual measurement in a browser.
+    two-column grid at <= 480 px).
     - Modify relevant CSS modules as needed.
     - _Satisfies: REQ-GU-053_
   - [ ]* 11.4 Add `axe-core` automated contrast and keyboard-navigation smoke tests.
