@@ -557,10 +557,11 @@ class StoppedInstanceDetector(BaseDetector):
         )
         if shared_volumes:
             shared_comments += (
-                "# If this plan stops at a snapshot step, the snapshots it made "
-                "before that step are kept and billed.\n"
+                "# If this plan stops at a snapshot or wait step, the snapshots it "
+                "already made are kept.\n"
                 "# Rerunning this plan, and running the plan from a new scan, both "
-                "create new snapshots of this instance's volumes.\n"
+                "start with a new create-snapshot step for each volume of this "
+                "instance; neither reuses a snapshot from an earlier run.\n"
                 "# Before you run a plan for this instance again, run the scan "
                 "again to see whether each shared volume still exists.\n"
             )
@@ -584,7 +585,7 @@ class StoppedInstanceDetector(BaseDetector):
             step += 1
             snap_steps += (
                 f"\n# Step {step} - wait until the snapshot is complete\n"
-                f"{snapshot_wait_block(var, region)}"
+                f"{snapshot_wait_block(var, region, stopped_instance=True)}"
             )
 
         terminate_step = step + 1

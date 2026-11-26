@@ -83,19 +83,31 @@ def snapshot_create_block(var: str, volume_id: str, region: str) -> str:
     )
 
 
-def snapshot_wait_block(var: str, region: str) -> str:
+def snapshot_wait_block(var: str, region: str, *, stopped_instance: bool = False) -> str:
     """Shell lines that wait for a snapshot, repeating the 10 minute waiter.
 
     If the snapshot is still not complete after all attempts the script stops
     before any delete or terminate command runs.
     """
     attempts = " ".join(str(n) for n in range(1, SNAPSHOT_WAIT_ATTEMPTS + 1))
+    if stopped_instance:
+        comment = (
+            f"# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n"
+            f"# up to {SNAPSHOT_WAIT_ATTEMPTS} times (about 1 hour). If the script stops here, nothing\n"
+            f"# was terminated or deleted. Do not run the remaining steps by hand:\n"
+            f"# they may terminate the instance before every volume has a completed\n"
+            f"# snapshot. Run the scan again and review the plan it writes.\n"
+        )
+    else:
+        comment = (
+            f"# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n"
+            f"# up to {SNAPSHOT_WAIT_ATTEMPTS} times (about 1 hour). If the script stops here, nothing\n"
+            f"# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n"
+            f"# creating a new snapshot: wait for that snapshot to be completed, then run\n"
+            f"# the delete steps by hand.\n"
+        )
     return (
-        f"# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n"
-        f"# up to {SNAPSHOT_WAIT_ATTEMPTS} times (about 1 hour). If the script stops here, nothing\n"
-        f"# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n"
-        f"# creating a new snapshot: wait for that snapshot to be completed, then run\n"
-        f"# the delete steps by hand.\n"
+        comment +
         f"{var}_DONE=0\n"
         f"for attempt in {attempts}; do\n"
         f"  if aws ec2 wait snapshot-completed \\\n"

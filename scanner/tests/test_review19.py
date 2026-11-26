@@ -193,8 +193,9 @@ def test_readme_has_the_two_plan_sentence() -> None:
         "terminates anything. The snapshots it already made are kept and billed, "
         "and so is the first plan's snapshot of the shared volume, which may "
         "then be the only copy of its data. Rerunning the stopped plan, or "
-        "running the plan from a new scan, creates new snapshots of that "
-        "instance's volumes. Run plans that share a volume one at "
+        "running the plan from a new scan, starts again with a new "
+        "create-snapshot step for each volume of that instance; neither reuses "
+        "a snapshot from an earlier run. Run plans that share a volume one at "
         "a time, and run the scan again after the first plan."
     ) in text
     assert "so running both makes two snapshots of it" not in text

@@ -512,7 +512,13 @@ def test_snapshot_wait_is_repeated_and_blocks_delete(plan: str) -> None:
     waits = plan.count("aws ec2 wait snapshot-completed")
     assert waits == plan.count("aws ec2 create-snapshot") >= 1
     assert plan.count("for attempt in 1 2 3 4 5 6; do") == waits
-    assert "reuse" in plan.lower() and "snapshot ID printed" in plan
+    if "Stopped EC2" in plan:
+        # Twenty-second review: a stopped-instance plan says not to run the
+        # remaining steps by hand instead of telling the user to reuse an ID.
+        assert "Do not run the remaining steps by hand" in plan
+        assert "reuse the snapshot ID printed above" not in plan
+    else:
+        assert "reuse" in plan.lower() and "snapshot ID printed" in plan
     assert plan.count("exit 1") == waits
     first_destructive = min(
         plan.index(c) for c in ("aws ec2 delete-volume", "aws ec2 terminate-instances") if c in plan

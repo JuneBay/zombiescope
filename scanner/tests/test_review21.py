@@ -24,8 +24,8 @@ from .test_review17 import SHARED, _by_id, _inst, _scan, _volumes
 REPO = Path(__file__).resolve().parents[2]
 
 IF_PREFIX = "# If the snapshot step for "
-L1 = "# If this plan stops at a snapshot step, the snapshots it made before that step are kept and billed."
-L2 = "# Rerunning this plan, and running the plan from a new scan, both create new snapshots of this instance's volumes."
+L1 = "# If this plan stops at a snapshot or wait step, the snapshots it already made are kept."
+L2 = "# Rerunning this plan, and running the plan from a new scan, both start with a new create-snapshot step for each volume of this instance; neither reuses a snapshot from an earlier run."
 L3 = "# Before you run a plan for this instance again, run the scan again to see whether each shared volume still exists."
 LINES = [L1, L2, L3]
 OLD_LINE = "Run the scan again instead of rerunning this plan"
@@ -48,7 +48,7 @@ SECOND = "vol-bigshared02"
 EXTRA = "vol-extra0001"
 # 8 GiB root + 100 GiB extra, both gp3, in the test region. Cost handling is
 # unchanged, so commit 039bd25 gives the same number for this input.
-EXPECTED_SAVINGS = StoppedInstanceDetector.monthly_cost([8.0, 100.0], ["gp3", "gp3"], REGION)
+EXPECTED_SAVINGS = 8.64
 
 
 def _scan_with(
@@ -151,6 +151,7 @@ def test_d_shared_volume_without_delete_on_termination() -> None:
     [finding] = _scan([inst])
     assert finding.evidence.count(SHARED_UNSET) == 1
     assert not any("the plan treats it as true" in e for e in finding.evidence)
+    assert not any("counts its cost in the savings" in e for e in finding.evidence)
     _no_forbidden(finding)
 
 
@@ -230,8 +231,9 @@ def test_h_readme_text() -> None:
     ) in text
     assert (
         "which may then be the only copy of its data. Rerunning the stopped "
-        "plan, or running the plan from a new scan, creates new snapshots of "
-        "that instance's volumes. Run plans that share a volume one at a time, "
+        "plan, or running the plan from a new scan, starts again with a new "
+        "create-snapshot step for each volume of that instance; neither reuses "
+        "a snapshot from an earlier run. Run plans that share a volume one at a time, "
         "and run the scan again after the first plan."
     ) in text
     assert "AWS limits how often one volume can be snapshotted" not in text

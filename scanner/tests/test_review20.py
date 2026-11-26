@@ -25,8 +25,8 @@ PLAN_1 = (
     "before terminating anything."
 )
 PLAN_2 = (
-    "# If this plan stops at a snapshot step, the snapshots it made before that "
-    "step are kept and billed."
+    "# If this plan stops at a snapshot or wait step, the snapshots it already "
+    "made are kept."
 )
 OLD_PLAN = "this plan stops at its snapshot step for it"
 SNAPSHOT_SENTENCE = (
@@ -171,7 +171,8 @@ def test_f_readme_text() -> None:
         "snapshots it already made are kept and billed, and so is the first "
         "plan's snapshot of the shared volume, which may then be the only copy "
         "of its data. Rerunning the stopped plan, or running the plan from a "
-        "new scan, creates new snapshots of that instance's volumes. Run plans "
+        "new scan, starts again with a new create-snapshot step for each volume "
+        "of that instance; neither reuses a snapshot from an earlier run. Run plans "
         "that share a volume one at a time, and run the "
         "scan again after the first plan."
     ) in text
