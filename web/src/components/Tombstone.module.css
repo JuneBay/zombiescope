@@ -168,8 +168,9 @@
   font-family: monospace;
   font-size: max(0.8em, 12px);
   color: #e0e0e0;
-  /* Wrap after the hyphen ("snap-" / "demo0009"); break inside the ID only
-     when one part is still wider than the stone. */
+  /* The browser may wrap after the hyphen when a letter follows it ("snap-" /
+     "demo0009"); any part still wider than the stone is broken where it
+     reaches the edge. */
   overflow-wrap: anywhere;
   line-height: 1.2;
 }
