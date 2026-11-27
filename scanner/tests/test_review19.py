@@ -184,8 +184,8 @@ def test_readme_has_the_two_plan_sentence() -> None:
     text = (REPO / "README.md").read_text(encoding="utf-8")
     assert (
         "If two reported instances share a volume, each plan snapshots it, so "
-        "running both can make two snapshots of it; both are kept and billed "
-        "until you delete them. If the second plan's snapshot step for that "
+        "running both can make two snapshots of it; both are kept and billed. "
+        "If the second plan's snapshot step for that "
         "volume fails (for example because AWS already deleted the volume when "
         "the first plan terminated its instance, or because both plans snapshot "
         "it at the same time and AWS limits concurrent snapshots of one "

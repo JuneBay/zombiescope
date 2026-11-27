@@ -763,9 +763,10 @@ def test_readme_says_protection_stops_the_plan_and_backups_stay() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert (
         "If termination or deletion protection is on, the plan stops at the delete; "
-        "the backup snapshots it made stay and keep costing until you delete them."
+        "the backup snapshots it made stay and keep costing."
         in readme
     )
+    assert "until you delete" not in readme
 
 
 def test_readme_lists_new_permissions_and_cases() -> None:

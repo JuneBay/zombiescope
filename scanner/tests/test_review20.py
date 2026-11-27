@@ -178,7 +178,6 @@ def test_f_readme_text() -> None:
     ) in text
     assert (
         "If two reported instances share a volume, each plan snapshots it, so "
-        "running both can make two snapshots of it; both are kept and billed "
-        "until you delete them."
+        "running both can make two snapshots of it; both are kept and billed."
     ) in text
     assert "the second plan stops at its snapshot step for that volume" not in text
