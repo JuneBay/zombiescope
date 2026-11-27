@@ -651,7 +651,6 @@ that accepts untrusted external input; it is the sole entry point for all schema
 
 ### Unit tests (Vitest, example-based)
 
-- `LandingScreen` renders two entry-point buttons and the correct heading.
 - `LandingScreen` shows `parseError` text when the prop is set.
 - `SparedSection` renders the correct tagging command for an EC2 resource.
 

@@ -297,7 +297,7 @@ Each detector's `exorcism()` static method returns a multi-line string. Example 
 set -euo pipefail
 # Zombie: Unattached EBS Volume (Tombstone)
 # Estimated monthly savings: $<cost>
-# A completed snapshot is billed until you delete it.
+# A completed snapshot is billed.
 
 # Step 1 - create a final snapshot before deleting (data safety)
 SNAPSHOT_ID=$(aws ec2 create-snapshot \

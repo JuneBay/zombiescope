@@ -9,8 +9,8 @@ from zombiescope.detectors.stopped_instance import StoppedInstanceDetector
 
 REGION = "us-east-1"
 SAVINGS = "# Estimated monthly savings: "
-ONE = "# A completed snapshot is billed until you delete it."
-MANY = "# Completed snapshots are billed until you delete them."
+ONE = "# A completed snapshot is billed."
+MANY = "# Completed snapshots are billed."
 
 
 def _assert_once_after_savings(plan: str, sentence: str) -> None:

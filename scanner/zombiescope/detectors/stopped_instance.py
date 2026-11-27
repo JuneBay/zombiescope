@@ -575,7 +575,7 @@ class StoppedInstanceDetector(BaseDetector):
         keep_volume_ids = keep_volume_ids or []
         snap_steps = ""
         billed_note = (
-            "# Completed snapshots are billed until you delete them.\n"
+            "# Completed snapshots are billed.\n"
             if volume_ids
             else ""
         )
