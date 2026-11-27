@@ -331,3 +331,4 @@
 - THE SYSTEM SHALL ship a synthetic demo report at `web/public/demo/report.json` that contains at least one finding for each of the six detector types.
 - WHEN generating demo data THEN all resource IDs MUST follow the pattern `<type>-demo<4-digit-number>` (e.g. `vol-demo0001`).
 - WHEN generating demo data THEN the report MUST pass schema validation against `schema/report.schema.json`.
+- THE SYSTEM SHALL ship `scanner/tools/demo_moto_server.py`, a simulated AWS account (moto server on `127.0.0.1`, fake keys) that `zombiescope scan` can be pointed at with `AWS_ENDPOINT_URL`, and the README SHALL give the steps and the expected scan summary.

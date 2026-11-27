@@ -89,3 +89,9 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 ## Phase 9 - Price table accuracy
 
 - [x] **T26** - Implement `scanner/tools/refresh_prices.py`: a maintenance script (not part of the installed package) that downloads the regional JSON index files from the AWS Price List Bulk API (no credentials needed) for `AmazonEC2` (EBS volume storage per GiB-month by `volumeApiName`, EBS snapshot storage, NAT gateway `NatGateway-Hours` per hour), `AWSELB` (ALB/NLB/CLB `LoadBalancerUsage` hourly rate - not the LCU rate), and `AmazonVPC` (public IPv4 idle per hour); filters by explicit product attributes (`usagetype` suffix, `productFamily`, `volumeApiName`) not by guessing at values; rewrites `scanner/zombiescope/prices/*.json` with `source_url` pointing to the bulk API URL and `captured_date` = today; caches downloads under `scanner/tools/.cache/` (gitignored). Add a pytest test `tests/test_price_tables.py` with property P11 (all prices positive, all regions have all keys) and spot-check tests for known values (ALB us-east-1 = 0.0225, CLB us-east-1 = 0.025, gp3 us-east-1 = 0.08, NAT us-east-1 = 0.045). *(R21, P11)*
+
+---
+
+## Phase 10 - Try it without an AWS account
+
+- [x] **T27** - Write `scanner/tools/demo_moto_server.py`: starts a moto server on `127.0.0.1` (default port 5055) with fake keys, seeds one unattached gp3 volume, one unassociated Elastic IP and one stopped t3.large instance in each of `us-east-1` and `eu-west-1` (creation and stop times moved into the past), and runs until Ctrl+C. Add `server` to the moto extras in the dev dependencies and a README section "Try it without an AWS account". Write `tests/test_demo_moto_server.py`: runs the real CLI against the seeded server through `AWS_ENDPOINT_URL` and checks 6 findings, $57.78 and 2 regions. *(R01, R20)*

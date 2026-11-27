@@ -34,6 +34,40 @@ With the default `--redact`, resource IDs in the report are hashes, so AWS rejec
 
 Warning: a report written with `--no-redact` holds raw resource IDs and full ARNs, which include your AWS account number. Do not share or publish such a report. Only the default redacted report is free of account IDs and ARNs.
 
+### Try it without an AWS account
+
+`scanner/tools/demo_moto_server.py` runs a simulated AWS account on your computer with [moto](https://github.com/getmoto/moto) (a local server at `http://127.0.0.1:5055`). It adds one unattached volume, one unassociated Elastic IP and one stopped instance in each of `us-east-1` and `eu-west-1`. This is the scan shown in the demo video.
+
+1. Install the scanner with the dev extras (they include the moto server), from the repository root:
+
+   ```
+   pip install -e "scanner[dev]"
+   ```
+
+2. Start the simulated account and leave it running:
+
+   ```
+   python scanner/tools/demo_moto_server.py
+   ```
+
+3. In a second terminal, set fake keys and the local endpoint, then scan. PowerShell:
+
+   ```
+   $env:AWS_ACCESS_KEY_ID = "testing"; $env:AWS_SECRET_ACCESS_KEY = "testing"; $env:AWS_DEFAULT_REGION = "us-east-1"; $env:AWS_ENDPOINT_URL = "http://127.0.0.1:5055"
+   zombiescope scan --regions us-east-1,eu-west-1 --out report.json
+   ```
+
+   bash:
+
+   ```
+   export AWS_ACCESS_KEY_ID=testing AWS_SECRET_ACCESS_KEY=testing AWS_DEFAULT_REGION=us-east-1 AWS_ENDPOINT_URL=http://127.0.0.1:5055
+   zombiescope scan --regions us-east-1,eu-west-1 --out report.json
+   ```
+
+   The summary ends with `Zombies found: 6`, `Estimated monthly total: $57.78` and `Regions scanned: 2`. Open `report.json` in the web app to see the six tombstones.
+
+`AWS_ENDPOINT_URL` sends every AWS call of that terminal to the local server. Unset it (and the fake keys) before scanning a real account. Press Ctrl+C in the first terminal to stop the simulated account.
+
 ### What is checked
 
 - Unattached EBS volumes (state `available`) created at least 14 days ago.
