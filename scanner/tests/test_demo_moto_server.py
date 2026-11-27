@@ -3,10 +3,11 @@
 
 The test starts the tool's moto server on a free local port, seeds it with the
 tool's own seed(), and runs the real CLI against it through AWS_ENDPOINT_URL and
-fake keys, as README step 3 does. Unlike step 3, it also sets a fake session
-token and points AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE at the null
-device (the tool's _FAKE_ENV), so the test machine's own AWS files cannot
-affect the result.
+fake keys, as README step 3 does. Unlike step 3, it also sets the rest of the
+tool's _FAKE_ENV (a fake session token, AWS_CONFIG_FILE and
+AWS_SHARED_CREDENTIALS_FILE pointed at the null device, and
+AWS_EC2_METADATA_DISABLED=true) and removes AWS_PROFILE, so the test machine's
+own AWS settings cannot affect the result.
 """
 
 from __future__ import annotations

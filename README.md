@@ -44,13 +44,13 @@ Warning: a report written with `--no-redact` holds raw resource IDs and full ARN
    pip install -e "scanner[dev]"
    ```
 
-2. Start the simulated account and leave it running:
+2. In the same terminal (same Python environment), start the simulated account and leave it running:
 
    ```
    python scanner/tools/demo_moto_server.py
    ```
 
-3. In a second terminal, set fake keys and the local endpoint, then scan. PowerShell:
+3. In a second terminal, activate the same Python environment you installed into in step 1 (so that `zombiescope` is found), set fake keys and the local endpoint, then scan. PowerShell:
 
    ```
    $env:AWS_ACCESS_KEY_ID = "testing"; $env:AWS_SECRET_ACCESS_KEY = "testing"; $env:AWS_DEFAULT_REGION = "us-east-1"; $env:AWS_ENDPOINT_URL = "http://127.0.0.1:5055"

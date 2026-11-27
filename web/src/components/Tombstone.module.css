@@ -74,11 +74,13 @@
 }
 
 .pebble .stone {
-  width: 110px;
+  /* 120px with 0.5rem side padding fits a demo ID such as "snap-demo0009"
+     on one line at 12px monospace. */
+  width: 120px;
   height: 160px;
   min-height: 160px;
   font-size: 0.75rem;
-  padding: 0.75rem;
+  padding: 0.75rem 0.5rem;
   /* More room at the top: a one-line "AWS::EC2::EIP" otherwise touches the
      rounded top when the ID wraps to two lines. At 375 px and below the
      media block resets the padding to 0.6rem; there the demo IDs stay on one
@@ -324,7 +326,7 @@
      a shorter stone pushes the top line of the label into the rounded top. */
   .pebble .stone {
     font-size: 0.75rem;
-    padding: 0.6rem;
+    padding: 0.6rem 0.5rem;
   }
 
   .small .stone {
