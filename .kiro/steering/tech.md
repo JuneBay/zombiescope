@@ -9,7 +9,7 @@ inclusion: always
 2. Web app: TypeScript, React, Vite. Static build only, no server required to view a report. Tests with Vitest and fast-check.
 3. Report format: one versioned JSON schema (`schema/report.schema.json`) shared by scanner and web app. The scanner validates its output against it; the web app validates its input against it.
 4. Coroner (explanations): the rule-based coroner lives in `scanner/zombiescope/coroner/rule_based.py` and runs inside the scanner on the user's machine (`zombiescope scan --coroner`). It needs no AI and costs nothing. It only sees the sanitized finding fields.
-5. Hosting for the public demo: a static build (`BASE_PATH` sets the base path) that any static host can serve, for example GitHub Pages. The demo report ships with the site. A deploy workflow is Not built in this version.
+5. Hosting for the public demo: a static build (`BASE_PATH` sets the base path) that any static host can serve, for example GitHub Pages. The demo report ships with the site. A deploy workflow is not built in this version.
 6. Tests never call real AWS. Use moto to mock AWS APIs.
 7. Redaction: `--redact` (default) hashes resource IDs into `display_id`; `--no-redact` uses raw IDs. The setting is passed from the CLI through `scan_all` into every detector.
 

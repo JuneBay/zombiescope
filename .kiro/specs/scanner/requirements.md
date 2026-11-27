@@ -1,4 +1,4 @@
-# Scanner – Requirements
+# Scanner - Requirements
 
 ## Requirement IDs
 
@@ -28,7 +28,7 @@
 
 ---
 
-## R01 – CLI entry point
+## R01 - CLI entry point
 
 **US-01** As a user I want to run a single command that scans my AWS account and writes a report file, so that I can open the results in the web UI without writing any code.
 
@@ -40,7 +40,7 @@
 
 ---
 
-## R02 – Region discovery
+## R02 - Region discovery
 
 **US-02** As a user I want all enabled regions scanned by default, so that I do not miss idle resources created in a region I forgot about.
 
@@ -49,7 +49,7 @@
 
 ---
 
-## R03 – Read-only enforcement
+## R03 - Read-only enforcement
 
 **US-03** As a user I want confidence that the scanner cannot modify or delete any resource, so that I can safely run it on a production account.
 
@@ -59,7 +59,7 @@
 
 ---
 
-## R04 – Detector: unattached EBS volumes
+## R04 - Detector: unattached EBS volumes
 
 **US-04** As a user I want to find EBS volumes that are not attached to any instance, so that I can stop paying for storage nobody uses.
 
@@ -71,7 +71,7 @@
 
 ---
 
-## R05 – Detector: unassociated Elastic IPs
+## R05 - Detector: unassociated Elastic IPs
 
 **US-05** As a user I want to find Elastic IP addresses not associated with any resource, so that I can stop the per-hour idle charge.
 
@@ -83,7 +83,7 @@
 
 ---
 
-## R06 – Detector: stopped EC2 instances with EBS storage
+## R06 - Detector: stopped EC2 instances with EBS storage
 
 **US-06** As a user I want to find EC2 instances that are stopped but still holding EBS volumes, so that I can recover the storage cost.
 
@@ -96,7 +96,7 @@
 
 ---
 
-## R07 – Detector: orphaned EBS snapshots
+## R07 - Detector: orphaned EBS snapshots
 
 **US-07** As a user I want to find EBS snapshots whose source volume ID is not found and that are not referenced by an AMI, a launch template or a launch configuration, so that I can avoid paying indefinitely for stale backups.
 
@@ -113,7 +113,7 @@
 
 ---
 
-## R08 – Detector: load balancers with no healthy targets
+## R08 - Detector: load balancers with no healthy targets
 
 **US-08** As a user I want to find load balancers that have no registered or healthy targets, so that I can recover the per-hour LB charge.
 
@@ -130,7 +130,7 @@
 
 ---
 
-## R09 – Detector: NAT gateways with low traffic
+## R09 - Detector: NAT gateways with low traffic
 
 **US-09** As a user I want to find NAT gateways that have processed almost no traffic in the past 14 days, so that I can remove the per-hour idle charge.
 
@@ -186,7 +186,7 @@
 
 ---
 
-## R10 – Finding fields
+## R10 - Finding fields
 
 **US-10** As a user I want every finding to carry a consistent set of fields, so that the web app can render tombstones without special-casing each detector.
 
@@ -210,7 +210,7 @@
 
 ---
 
-## R11 – Cost estimation
+## R11 - Cost estimation
 
 **US-11** As a user I want to see an estimated monthly cost for each zombie, so that I can prioritise which ones to clean up first.
 
@@ -222,7 +222,7 @@
 
 ---
 
-## R12 – Exorcism plan
+## R12 - Exorcism plan
 
 **US-12** As a user I want a reviewable AWS CLI cleanup script for each zombie, so that I can safely clean up without having to look up the right commands.
 
@@ -234,7 +234,7 @@
 
 ---
 
-## R13 – Rule-based coroner
+## R13 - Rule-based coroner
 
 **US-13** As a user I want a plain-English explanation of why each zombie is dead and what risk I take deleting it, so that I can make an informed decision before running the cleanup script.
 
@@ -247,7 +247,7 @@
 
 ---
 
-## R14 – Report output and schema validation
+## R14 - Report output and schema validation
 
 **US-14** As a developer I want the scanner to validate its own output against the shared JSON schema before writing the file, so that the web app never receives a malformed report.
 
@@ -258,7 +258,7 @@
 
 ---
 
-## R15 – Redaction / ID sanitisation
+## R15 - Redaction / ID sanitisation
 
 **US-15** As a user I want resource IDs in the report to be hashed by default, so that I can share the report without exposing account-specific identifiers.
 
@@ -267,7 +267,7 @@
 
 ---
 
-## R16 – Scan metadata
+## R16 - Scan metadata
 
 **US-16** As a user I want the report to record when it was generated and which regions were scanned, so that I know how fresh the data is.
 
@@ -282,7 +282,7 @@
 
 ---
 
-## R17 – Error handling per region
+## R17 - Error handling per region
 
 **US-17** As a user I want a failed region to be recorded in the report rather than crashing the whole scan, so that I still get results for all healthy regions.
 
@@ -292,7 +292,7 @@
 
 ---
 
-## R18 – API throttle handling
+## R18 - API throttle handling
 
 **US-18** As a user I want the scanner to handle AWS API throttling gracefully, so that it does not fail when the account has many resources.
 
@@ -301,7 +301,7 @@
 
 ---
 
-## R19 – Credential handling
+## R19 - Credential handling
 
 **US-19** As a user I want the scanner to use my existing AWS credentials without any extra configuration, so that I do not have to copy secrets into a config file.
 
@@ -310,12 +310,12 @@
 
 ---
 
-## R21 – Price table accuracy (Bulk API source)
+## R21 - Price table accuracy (Bulk API source)
 
 **US-21** As a maintainer I want every price in the price tables to come from the AWS Price List Bulk API, so that hand-written estimates are never used and costs shown to users are accurate.
 
 - THE SYSTEM SHALL provide a generator script `scanner/tools/refresh_prices.py` that fetches the regional JSON index files from the AWS Price List Bulk API (`https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<ServiceCode>/current/<region>/index.json`) using plain HTTPS; no AWS credentials are needed.
-- WHEN the generator runs THEN THE SYSTEM SHALL download data for `AmazonEC2` (EBS volume storage per GiB-month by `volumeApiName`, EBS snapshot storage per GiB-month, NAT gateway per hour), `AWSELB` (ALB hourly `LoadBalancerUsage` rate, NLB hourly rate, CLB hourly rate — explicitly NOT the LCU-hour rate), and `AmazonVPC` (public IPv4 idle per hour).
+- WHEN the generator runs THEN THE SYSTEM SHALL download data for `AmazonEC2` (EBS volume storage per GiB-month by `volumeApiName`, EBS snapshot storage per GiB-month, NAT gateway per hour), `AWSELB` (ALB hourly `LoadBalancerUsage` rate, NLB hourly rate, CLB hourly rate - explicitly NOT the LCU-hour rate), and `AmazonVPC` (public IPv4 idle per hour).
 - WHEN filtering products from the bulk API THEN THE SYSTEM SHALL filter by explicit product attributes (`usagetype` suffix, `productFamily`, `volumeApiName`) rather than by guessing at price values.
 - WHEN the generator completes THEN THE SYSTEM SHALL rewrite the existing `scanner/zombiescope/prices/*.json` files, keeping the existing JSON structure, with `source_url` pointing to the bulk API URL used and `captured_date` set to today's ISO date.
 - THE SYSTEM SHALL cache downloaded bulk API files under `scanner/tools/.cache/` (which is gitignored) to avoid redundant downloads on re-runs.
@@ -324,7 +324,7 @@
 
 ---
 
-## R20 – Demo data
+## R20 - Demo data
 
 **US-20** As a judge or evaluator I want to try the full experience without an AWS account, so that I can evaluate the product quickly.
 

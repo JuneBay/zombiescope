@@ -166,7 +166,9 @@
   font-family: monospace;
   font-size: max(0.8em, 12px);
   color: #e0e0e0;
-  word-break: break-all;
+  /* Wrap after the hyphen ("snap-" / "demo0009"); break inside the ID only
+     when one part is still wider than the stone. */
+  overflow-wrap: anywhere;
   line-height: 1.2;
 }
 

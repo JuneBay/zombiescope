@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Finding, StoneSize, MossLevel } from '../types/report';
 import { formatEpitaph } from '../lib/epitaph';
 import { scaleStoneToCost, scaleAgeToMoss } from '../lib/costs';
@@ -8,6 +9,16 @@ interface TombstoneProps {
   finding: Finding;
   onOpen: () => void;
   onResurrect: () => void;
+}
+
+/**
+ * Splits a CloudFormation type such as "AWS::EC2::NatGateway" after each "::"
+ * and before each capital that follows a lowercase letter or digit, so a
+ * narrow stone wraps it as "AWS::EC2::" / "Nat" / "Gateway" instead of in the
+ * middle of a word. The text content is unchanged (only <wbr> is added).
+ */
+export function typeLineBreakParts(resourceType: string): string[] {
+  return resourceType.split(/(?<=::)|(?<=[a-z0-9])(?=[A-Z])/).filter((p) => p !== '');
 }
 
 export function Tombstone({ finding, onOpen, onResurrect }: TombstoneProps) {
@@ -65,7 +76,14 @@ export function Tombstone({ finding, onOpen, onResurrect }: TombstoneProps) {
         aria-label={`Tombstone for ${epitaph.resourceType} ${epitaph.displayId}`}
       >
         <span className={styles.epitaph}>
-          <span className={styles.resourceType}>{epitaph.resourceType}</span>
+          <span className={styles.resourceType}>
+            {typeLineBreakParts(epitaph.resourceType).map((part, i) => (
+              <Fragment key={i}>
+                {i > 0 && <wbr />}
+                {part}
+              </Fragment>
+            ))}
+          </span>
           <span className={styles.displayId}>{epitaph.displayId}</span>
           <span className={styles.region}>{epitaph.region}</span>
           <span className={styles.cost}>{epitaph.monthlyCost}</span>

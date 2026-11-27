@@ -27,7 +27,7 @@ Forgotten resources keep billing quietly: unattached EBS volumes, idle Elastic I
 1. Read-only by design. The scanner uses only Describe/List/Get calls. Nothing in this repository deletes, stops or modifies cloud resources.
 2. Credentials never leave the user's machine. The scanner runs locally and writes a JSON report. The web app reads that report in the browser.
 3. A built-in demo graveyard (synthetic data) lets anyone, including judges, try the full experience without an AWS account.
-4. Costs are estimates. The UI says so next to every number. A link from the UI to the price table is Not built in this version; the tables live in `scanner/zombiescope/prices/*.json` and the README describes them.
+4. Costs are estimates. The UI says so next to every number. A link from the UI to the price table is not built in this version; the tables live in `scanner/zombiescope/prices/*.json` and the README describes them.
 5. The spooky theme must help the task, not hide it: cost, age and evidence stay readable at a glance, and every themed control has a plain label.
 
 ## Not built in this version
