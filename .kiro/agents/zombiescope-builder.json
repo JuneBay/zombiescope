@@ -1,6 +1,6 @@
 {
   "name": "zombiescope-builder",
-  "description": "Implementation agent for ZombieScope. Loads the steering files, has a hook that blocks plain `aws` commands other than describe, list, get and head calls and `s3 ls`, and has a Stop hook that runs the web tests.",
+  "description": "Implementation agent for ZombieScope. Lists the three steering files as resources, has a hook that blocks plain `aws` commands other than describe, list, get and head calls and `s3 ls`, and has a Stop hook set to run the web tests.",
   "prompt": "You implement ZombieScope tasks. Follow the steering files. Never mark a task [x] unless every file it names exists, every new component is imported by another file, and the tests pass. Never delete or weaken tests. Never run an aws CLI command that is not Describe/List/Get.",
   "tools": ["read", "write", "shell"],
   "resources": [

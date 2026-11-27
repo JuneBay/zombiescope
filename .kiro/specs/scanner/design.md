@@ -1,32 +1,32 @@
-# Scanner – Design
+# Scanner - Design
 
 ## 1. Architecture overview
 
 ```
 zombiescope scan [options]
-        │
-        ▼
-   cli.py  ──── parses args, sets up logging
-        │
-        ├─── _discover_regions() (R02)
-        │       └── ec2.DescribeRegions
-        │
-        ├─── ThreadPoolExecutor (max 5 workers) (R18)
-        │       └── scan_region(region)
-        │               │
-        │               ├── EbsUnattachedDetector   (R04)
-        │               ├── ElasticIpDetector        (R05)
-        │               ├── StoppedInstanceDetector  (R06)
-        │               ├── OrphanSnapshotDetector   (R07)
-        │               ├── LoadBalancerDetector     (R08)
-        │               └── NatGatewayDetector       (R09)
-        │
-        ├─── RuleBasedCoroner (R13)  [optional, --coroner]
-        │
-        ├─── ReportBuilder (R14, R16)
-        │       └── validates against schema/report.schema.json
-        │
-        └─── writes report.json
+        |
+        v
+   cli.py  ---- parses args, sets up logging
+        |
+        |--- _discover_regions() (R02)
+        |       `-- ec2.DescribeRegions
+        |
+        |--- ThreadPoolExecutor (max 5 workers) (R18)
+        |       `-- scan_region(region)
+        |               |
+        |               |-- EbsUnattachedDetector   (R04)
+        |               |-- ElasticIpDetector        (R05)
+        |               |-- StoppedInstanceDetector  (R06)
+        |               |-- OrphanSnapshotDetector   (R07)
+        |               |-- LoadBalancerDetector     (R08)
+        |               `-- NatGatewayDetector       (R09)
+        |
+        |--- RuleBasedCoroner (R13)  [optional, --coroner]
+        |
+        |--- ReportBuilder (R14, R16)
+        |       `-- validates against schema/report.schema.json
+        |
+        `--- writes report.json
 ```
 
 The scanner is **pure Python** (no server, no daemon). Every AWS call the detectors make, and the `describe_regions` call that discovers regions, is wrapped in a retry helper (`aws_call`, `paginate_all` in `retry.py`) that handles throttling before bubbling up; creating the boto3 `Session` is not wrapped. Any exception that escapes a detector for a given region is caught at the `scan_region` boundary. A region becomes a `regions_skipped` entry ("not scanned", and none of its findings are kept) only when the region itself cannot be read: authentication failure, region opt-in required, an unreachable endpoint (connection errors and read timeouts), or every detector in the region failed (denied, throttled or any other error). Every other error, including access denied or throttling on only some detectors, drops that one detector for that region and is recorded in `meta.detectors_failed` as `{region, detector_id, reason}`; the other detectors keep running and keep their findings, and the region stays in `regions_scanned`. The viewer says "zombies of that type may be missing" for a failed check and "not scanned" for a skipped region.
@@ -242,7 +242,7 @@ Detectors are listed in `cli.py` (`DETECTORS`); `scan_region` calls each in sequ
   "regions": {
     "us-east-1": { "gp2": 0.1, "gp3": 0.08, "io1": 0.125, "io2": 0.125, "st1": 0.045, "sc1": 0.015, "snapshot": 0.05 },
     "eu-west-1": { "gp2": 0.11, "gp3": 0.088, "io1": 0.138, "io2": 0.138, "st1": 0.05, "sc1": 0.0168, "snapshot": 0.05 }
-    // …
+    // ...
   },
   "fallback_region": "us-east-1"
 }
@@ -262,7 +262,7 @@ All cost functions must satisfy:
 | Detector | Input | Formula |
 |---|---|---|
 | `ebs_unattached` | `size_gib`, `volume_type`, `region` | `price[region][volume_type] * size_gib` |
-| `elastic_ip` | `region` | `idle_per_hour[region] * 730` (EIP idle rate × hours/month) |
+| `elastic_ip` | `region` | `idle_per_hour[region] * 730` (EIP idle rate x hours/month) |
 | `stopped_instance` | `sizes_gib`, `volume_types`, `region` | sum of `ebs_cost(gib, type, region)` per volume |
 | `orphan_snapshot` | `size_gib`, `region` | `price[region]["snapshot"] * size_gib` |
 | `load_balancer` | `lb_type`, `region` | `hourly_rate[lb_type] * 730` |
@@ -361,7 +361,7 @@ The coroner receives only the `Finding` dataclass. It never receives boto3 sessi
 | Access denied on one check | `ClientError` with code `AccessDenied`/`UnauthorizedOperation` in one detector | Append `{region, detector_id, reason}` to `meta.detectors_failed`; keep the other detectors' findings |
 | Region cannot be read | `AuthFailure`, opt-in required, or every detector in it failed (denied, throttled or any other error) | Append to `regions_skipped`; continue |
 | Endpoint unreachable | `EndpointResolutionError`, `ConnectTimeoutError` | Append to `regions_skipped`; continue |
-| Throttling | `ClientError` with code `ThrottlingException`/`RequestLimitExceeded` | Retry up to 5× with exponential back-off (1 s, 2 s, 4 s, 8 s, 16 s) |
+| Throttling | `ClientError` with code `ThrottlingException`/`RequestLimitExceeded` | Retry up to 5 times with exponential back-off (1 s, 2 s, 4 s, 8 s, 16 s) |
 | Detector exception | Any unhandled exception inside `detect()` | Log warning; skip that detector for that region; do not crash |
 | Schema validation failure | `jsonschema.ValidationError` | Exit code 1; do not write file |
 
@@ -384,7 +384,7 @@ ThreadPoolExecutor(max_workers=5)
 | Property ID | Property | Strategy |
 |---|---|---|
 | P01 | `monthly_cost(size, region) >= 0` for all detectors | `st.floats(min_value=0, max_value=65536)`, `st.sampled_from(REGIONS)` |
-| P02 | Cost is monotonically non-decreasing in `size_gib`: `size_a >= size_b => cost(size_a) >= cost(size_b)` | `st.floats(min_value=0)` × 2 |
+| P02 | Cost is monotonically non-decreasing in `size_gib`: `size_a >= size_b => cost(size_a) >= cost(size_b)` | `st.floats(min_value=0, max_value=65536)` x 2 (`max_value=16384` for stopped instances) |
 | P03 | EBS rate is applied once: `monthly_cost(100, "gp3", "us-east-1")` is within 0.01 of `round(rate * 100, 2)` | One example, rate read from `prices/ebs.json` |
 | P04 | `make_display_id` is deterministic: same input returns the same output under one key | `st.text()` |
 | P05 | `make_display_id` output length is constant (prefix length + 1 + 12 chars) | `st.text()`, `st.text(min_size=1, max_size=10)` |

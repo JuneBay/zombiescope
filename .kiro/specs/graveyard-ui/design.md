@@ -19,7 +19,7 @@ Vitest + fast-check.
 | Schema validation | [Ajv](https://ajv.js.org/) v8 (JSON Schema draft-2020-12) | Shares the same schema file; validates in-browser with no server round-trip |
 | Property-based tests | [fast-check](https://fast-check.dev/) | Required by tech rules (Vitest + fast-check) |
 | Resurrect persistence | `localStorage` | Simple, browser-native, no server needed |
-| Sound effects | Web Audio API | Required by product rules (no pre-recorded audio) |
+| Sound effects | Web Audio API | Required by Requirement 19.3 (no pre-recorded audio) |
 | Routing | None (one page) | The app has a single page; `App` switches between the landing screen and the graveyard with state, so any static host works |
 | Styling | CSS Modules + CSS custom properties | Keeps theming variables in one place |
 
@@ -201,7 +201,7 @@ touching source code.
 
 **Responsibilities:**
 - Derives the distinct `region` and `resource_type` lists from `report.findings`.
-- Renders a region multi-select, a resource-type multi-select, and min/max USD inputs.
+- Renders a region checkbox group, a resource-type checkbox group, and min/max USD inputs.
 - Calls `onFiltersChange` on every change.
 - All controls meet keyboard-accessibility requirements (Tab, Enter/Space).
 
@@ -250,7 +250,7 @@ touching source code.
 
 **Responsibilities:**
 - Renders a clearly labelled toggle ("Sound (spooky tones)").
-- When enabled, plays short synthesised tones via the Web Audio API on tombstone activate (open). No tone plays on hover.
+- When enabled, plays short synthesised tones via the Web Audio API on tombstone activate (open), and once when sound is switched on. No tone plays on hover.
 - Never loads audio files.
 
 ---
@@ -352,6 +352,8 @@ export interface ParseError {
 
 ### Pure functions
 
+The reducer (`appReducer.ts`, `RESURRECT` and `UNRESURRECT`) does its own Set add and delete and does not call `resurrect`, `unresurrect` or `isResurrected`; P5 and P10 test those lib helpers, and the app's resurrect path is covered by `demo.integration.test.tsx` ("should resurrect a finding and move it to spared section").
+
 ```typescript
 /**
  * Validates `raw` against schema/report.schema.json using Ajv.
@@ -444,7 +446,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** For any array of findings and any filter state, `computeTotalCost(applyFilters(findings, filters, resurrected))` equals the value that should be displayed as the "monthly haunting cost" total - i.e., it equals the sum of `monthly_cost_usd` for every finding that survives the filter.
 
 **Generators needed:**
-- `fc.array(arbitraryFinding())` - array of valid Finding objects with arbitrary non-negative costs
+- `fc.array(arbitraryFinding(), { minLength: 1 })` - array of valid Finding objects with arbitrary non-negative costs
 - `arbitraryFilterState()` - a FilterState that may or may not match any findings
 - `arbitraryResurrectStore()` - a set of zero or more display_ids
 
@@ -473,7 +475,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** For any two non-negative integer ages a1 <= a2, `scaleAgeToMoss(a1)` is less than or equal to `scaleAgeToMoss(a2)` by enum ordinal.
 
 **Generators needed:**
-- `fc.tuple(fc.nat(), fc.nat()).map(([a, b]) => [Math.min(a,b), Math.max(a,b)])` - ordered pair (a1, a2) with a1 <= a2
+- `fc.tuple(fc.nat({ max: 10000 }), fc.nat({ max: 10000 })).map(([a, b]) => [Math.min(a,b), Math.max(a,b)])` - ordered pair (a1, a2) with a1 <= a2
 
 **Assertion:** `scaleAgeToMoss(a1) <= scaleAgeToMoss(a2)` (enum ordinal comparison).
 
@@ -486,7 +488,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** For any array of findings and any filter state, every finding returned by `applyFilters` satisfies every active predicate, and no finding that fails any predicate appears in the result.
 
 **Generators needed:**
-- `fc.array(arbitraryFinding())` - findings with varying regions, types, and costs
+- `fc.array(arbitraryFinding(), { minLength: 1 })` - findings with varying regions, types, and costs
 - `arbitraryFilterState()`
 
 **Assertion:**
@@ -584,7 +586,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 
 **Generators needed:**
 - `fc.string()` - arbitrary display_id
-- `arbitraryResurrectStore()` - an arbitrary existing store; filter to only cases where `!store.has(id)` (using `fc.filter` or by construction)
+- `arbitraryResurrectStore()` - an arbitrary existing store; the test returns early (passes) when `store.has(id)`
 
 **Assertion:** `unresurrect(id, resurrect(id, store))` deep-equals the original `store`.
 
@@ -643,7 +645,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 | `localStorage` read/write error (private mode quota) | try/catch in `App.tsx` | Resurrect state silently falls back to in-memory only; no crash. |
 
 `parseReport` is the only function
-that accepts untrusted external input; it is the sole entry point for all schema-validation errors.
+that accepts a report file; it is the sole entry point for all schema-validation errors.
 
 ---
 
@@ -651,7 +653,7 @@ that accepts untrusted external input; it is the sole entry point for all schema
 
 ### Unit tests (Vitest, example-based)
 
-- `LandingScreen` shows `parseError` text when the prop is set.
+- App shows the parser message on the landing screen for a schema-invalid file (`landing.behaviour.test.tsx`).
 - `SparedSection` renders the correct tagging command for an EC2 resource.
 
 ### Property-based tests (Vitest + fast-check, 100 iterations minimum)

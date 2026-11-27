@@ -16,7 +16,9 @@ inclusion: always
     redact.py      display-id hashing
     retry.py       throttling retry helper (used by every detector)
     cli.py         command line entry point
-  tools/           demo report generator, price refresh, schema check, simulated-account server for trying the CLI (demo_moto_server.py)
+    resources.py   loads the packaged price tables and schema
+    schema/        packaged copy of report.schema.json
+  tools/           demo report generator, demo report check (check_demo.py), price refresh, schema check, simulated-account server for trying the CLI (demo_moto_server.py)
   tests/
 /web/              React + Vite graveyard app (static)
   src/

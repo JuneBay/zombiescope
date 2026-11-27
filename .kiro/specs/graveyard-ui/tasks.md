@@ -44,7 +44,7 @@ report JSON in the browser and renders findings as tombstones in an animated gra
     - Add to `web/src/lib/epitaph.ts`; returns the four required tombstone fields as a typed object.
     - _Satisfies: REQ-GU-013_
 
-- [x] 3. Property-based tests for all pure functions
+- [x] 3. Property-based tests for properties P1-P13
   - [x] 3.1 Write shared fast-check arbitraries (`arbitraryFinding`, `arbitraryValidReport`,
     `arbitraryFilterState`, `arbitraryResurrectStore`, `arbitraryMissingFieldReport`).
     - Create `web/src/lib/__tests__/arbitraries.ts`.

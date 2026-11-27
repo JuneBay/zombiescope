@@ -136,7 +136,7 @@
 
 - WHEN scanning a region THEN THE SYSTEM SHALL call `ec2.DescribeNatGateways` with filter `state=available` to list running NAT gateways.
 - FOR EACH NAT gateway THEN THE SYSTEM SHALL call `cloudwatch.GetMetricData` for the metric `BytesOutToDestination` in the `AWS/NATGateway` namespace (https://docs.aws.amazon.com/vpc/latest/userguide/metrics-dimensions-nat-gateway.html), summed over the past 14 days.
-- WHEN `AvailabilityMode` (read with `.get`) is `regional` THEN THE SYSTEM SHALL NOT report the gateway, because the metrics of a regional NAT gateway use the `NatGatewayId` and `AvailabilityZone` dimensions together and VPC pricing charges it per Availability Zone.
+- WHEN `AvailabilityMode` (read with `.get`) is `regional` THEN THE SYSTEM SHALL NOT report the gateway, because the metrics of a regional NAT gateway use the `NatGatewayId` and `AvailabilityZone` dimensions together.
 - WHEN total bytes out over 14 days is below 1 MiB (1 048 576 bytes) THEN THE SYSTEM SHALL create a finding with evidence including: total bytes transferred, observation window in days (14), and NAT gateway state.
 - WHEN the NAT gateway has the tag `zombiescope:ignore=true` THEN THE SYSTEM SHALL skip it.
 - WHEN the NAT gateway was created less than 14 days ago (`CreateTime`) THEN THE SYSTEM SHALL skip it, because the 14-day traffic window has not been measured.
@@ -310,20 +310,6 @@
 
 ---
 
-## R21 - Price table accuracy (Bulk API source)
-
-**US-21** As a maintainer I want every price in the price tables to come from the AWS Price List Bulk API, so that hand-written estimates are never used and costs shown to users are accurate.
-
-- THE SYSTEM SHALL provide a generator script `scanner/tools/refresh_prices.py` that fetches the regional JSON index files from the AWS Price List Bulk API (`https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<ServiceCode>/current/<region>/index.json`) using plain HTTPS; no AWS credentials are needed.
-- WHEN the generator runs THEN THE SYSTEM SHALL download data for `AmazonEC2` (EBS volume storage per GiB-month by `volumeApiName`, EBS snapshot storage per GiB-month, NAT gateway per hour), `AWSELB` (ALB hourly `LoadBalancerUsage` rate, NLB hourly rate, CLB hourly rate - explicitly NOT the LCU-hour rate), and `AmazonVPC` (public IPv4 idle per hour).
-- WHEN filtering products from the bulk API THEN THE SYSTEM SHALL filter by explicit product attributes (`usagetype` suffix, `productFamily`, `volumeApiName`) rather than by guessing at price values.
-- WHEN the generator completes THEN THE SYSTEM SHALL rewrite the existing `scanner/zombiescope/prices/*.json` files, keeping the existing JSON structure, with `source_url` pointing to the bulk API URL used and `captured_date` set to today's ISO date.
-- THE SYSTEM SHALL cache downloaded bulk API files under `scanner/tools/.cache/` (which is gitignored) to avoid redundant downloads on re-runs.
-- WHEN a price entry cannot be found in the bulk API for a region THEN THE SYSTEM SHALL retain the previous value for that entry.
-- THE SYSTEM SHALL include a correctness property test: for every price table file, all price values are positive (`> 0`) and every region in the table contains every expected key.
-
----
-
 ## R20 - Demo data
 
 **US-20** As a judge or evaluator I want to try the full experience without an AWS account, so that I can evaluate the product quickly.
@@ -332,3 +318,17 @@
 - WHEN generating demo data THEN all resource IDs MUST follow the pattern `<type>-demo<4-digit-number>` (e.g. `vol-demo0001`).
 - WHEN generating demo data THEN the report MUST pass schema validation against `schema/report.schema.json`.
 - THE SYSTEM SHALL ship `scanner/tools/demo_moto_server.py`, a simulated AWS account (moto server on `127.0.0.1`, fake keys) that `zombiescope scan` can be pointed at with `AWS_ENDPOINT_URL`, and the README SHALL give the steps and the expected scan summary.
+
+---
+
+## R21 - Price table accuracy (Bulk API source)
+
+**US-21** As a maintainer I want every price in the price tables to come from the AWS Price List Bulk API, so that hand-written estimates are never used and costs shown to users are taken from the AWS public price list.
+
+- THE SYSTEM SHALL provide a generator script `scanner/tools/refresh_prices.py` that fetches the regional JSON index files from the AWS Price List Bulk API (`https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<ServiceCode>/current/<region>/index.json`) using plain HTTPS; no AWS credentials are needed.
+- WHEN the generator runs THEN THE SYSTEM SHALL download data for `AmazonEC2` (EBS volume storage per GiB-month by `volumeApiName`, EBS snapshot storage per GiB-month, NAT gateway per hour), `AWSELB` (ALB hourly `LoadBalancerUsage` rate, NLB hourly rate, CLB hourly rate - explicitly NOT the LCU-hour rate), and `AmazonVPC` (public IPv4 idle per hour).
+- WHEN filtering products from the bulk API THEN THE SYSTEM SHALL filter by explicit product attributes (`usagetype` suffix, `productFamily`, `volumeApiName`) rather than by guessing at price values.
+- WHEN the generator completes THEN THE SYSTEM SHALL rewrite the existing `scanner/zombiescope/prices/*.json` files, keeping the existing JSON structure, with `source_url` pointing to the bulk API URL used and `captured_date` set to today's ISO date.
+- THE SYSTEM SHALL cache downloaded bulk API files under `scanner/tools/.cache/` (which is gitignored) to avoid redundant downloads on re-runs.
+- WHEN a price entry cannot be found in the bulk API for a region THEN THE SYSTEM SHALL retain the previous value for that entry.
+- THE SYSTEM SHALL include a correctness property test: for every price table file, all price values are positive (`> 0`) and every region in the table contains every expected key.

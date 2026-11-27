@@ -58,7 +58,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 - [x] **T18** - Write `scanner/zombiescope/cli.py`: `argparse`-based entry point accepting `--regions`, `--out`, `--coroner`, `--redact`/`--no-redact`. Calls `_discover_regions()` or uses the explicit list (R01, R02). Calls `scan_all`, then `ReportBuilder`. Catches `NoCredentialsError` and exits with code 1 and the message from R19. *(R01, R02, R19)*
 
-- [x] **T19** - Write `tests/test_read_only.py`: statically scans all `.py` files under `scanner/zombiescope/` using `ast.parse`, finds every use of a `boto3` client (names assigned from `.client(...)`), and fails if any client method does not start with `describe_`, `list_` or `get_` (paginator/waiter factories included), or if a paginator/waiter is used for anything but `paginate`/`wait`. Self-tests cover the checker. Exempt list: `create-snapshot` referenced only inside string literals (exorcism plan templates), not as actual boto3 calls. *(R03)*
+- [x] **T19** - Write `tests/test_read_only.py`: statically scans all `.py` files under `scanner/zombiescope/` using `ast.parse`, finds every use of a `boto3` client (names assigned from `.client(...)`), and fails if any client method does not start with `describe_`, `list_` or `get_` (paginator/waiter factories included), or if a paginator/waiter is used for anything but `paginate`/`wait`. Self-tests cover the checker. Strings such as `create-snapshot` inside plan templates are not calls and are not checked. *(R03)*
 
 ---
 
@@ -94,4 +94,4 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ## Phase 10 - Try it without an AWS account
 
-- [x] **T27** - Write `scanner/tools/demo_moto_server.py`: starts a moto server on `127.0.0.1` (default port 5055) with fake keys, seeds one unattached gp3 volume, one unassociated Elastic IP and one stopped t3.large instance in each of `us-east-1` and `eu-west-1` (creation and stop times moved into the past), and runs until Ctrl+C. Add `server` to the moto extras in the dev dependencies and a README section "Try it without an AWS account". Write `tests/test_demo_moto_server.py`: runs the real CLI against the seeded server through `AWS_ENDPOINT_URL` and checks 6 findings, $57.78 and 2 regions. *(R01, R20)*
+- [x] **T27** - Write `scanner/tools/demo_moto_server.py`: starts a moto server on `127.0.0.1` (default port 5055) with fake keys, seeds one unattached gp3 volume, one unassociated Elastic IP and one stopped t3.large instance in each of `us-east-1` and `eu-west-1` (creation and stop times moved into the past), and runs until Ctrl+C. Add `server` to the moto extras in the dev dependencies and a README section "Try it without an AWS account". Write `tests/test_demo_moto_server.py`: runs the real CLI against the seeded server through `AWS_ENDPOINT_URL` and checks 6 findings, $57.78 and 2 regions. *(R01, R20)* (Added and implemented outside Kiro, commit 1cb43b2.)
