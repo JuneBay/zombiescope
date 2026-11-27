@@ -83,8 +83,8 @@
   padding: 0.75rem 0.5rem;
   /* More room at the top: a one-line "AWS::EC2::EIP" otherwise touches the
      rounded top when the ID wraps to two lines. At 375 px and below the
-     media block resets the padding to 0.6rem; there the demo IDs stay on one
-     line and no label touches the top (measured). */
+     media block resets the padding to 0.6rem 0.5rem; there the demo IDs stay
+     on one line and no label touches the top (measured). */
   padding-top: 1.25rem;
 }
 
