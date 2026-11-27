@@ -86,7 +86,7 @@ Tasks are ordered so each builds on the previous. Each task is small enough to c
 
 ---
 
-## Phase 9 - Price table accuracy
+## Phase 9 - Price table source
 
 - [x] **T26** - Implement `scanner/tools/refresh_prices.py`: a maintenance script (not part of the installed package) that downloads the regional JSON index files from the AWS Price List Bulk API (no credentials needed) for `AmazonEC2` (EBS volume storage per GiB-month by `volumeApiName`, EBS snapshot storage, NAT gateway `NatGateway-Hours` per hour), `AWSELB` (ALB/NLB/CLB `LoadBalancerUsage` hourly rate - not the LCU rate), and `AmazonVPC` (public IPv4 idle per hour); filters by explicit product attributes (`usagetype` suffix, `productFamily`, `volumeApiName`) not by guessing at values; rewrites `scanner/zombiescope/prices/*.json` with `source_url` pointing to the bulk API URL and `captured_date` = today; caches downloads under `scanner/tools/.cache/` (gitignored). Add a pytest test `tests/test_price_tables.py` with property P11 (all prices positive, all regions have all keys) and spot-check tests for known values (ALB us-east-1 = 0.0225, CLB us-east-1 = 0.025, gp3 us-east-1 = 0.08, NAT us-east-1 = 0.045). *(R21, P11)*
 

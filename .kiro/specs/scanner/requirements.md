@@ -24,7 +24,7 @@
 | R18 | API throttle handling |
 | R19 | Credential handling |
 | R20 | Demo data |
-| R21 | Price table accuracy (Bulk API source) |
+| R21 | Price table source (Bulk API) |
 
 ---
 
@@ -321,7 +321,7 @@
 
 ---
 
-## R21 - Price table accuracy (Bulk API source)
+## R21 - Price table source (Bulk API)
 
 **US-21** As a maintainer I want every price in the price tables to come from the AWS Price List Bulk API, so that hand-written estimates are never used and costs shown to users are taken from the AWS public price list.
 
