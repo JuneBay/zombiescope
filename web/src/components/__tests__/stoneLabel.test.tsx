@@ -48,6 +48,14 @@ describe('tombstone type label wraps between words', () => {
     expect(label.querySelectorAll('wbr').length).toBe(2);
   });
 
+  it('the 375 px rules do not make the stones shorter', () => {
+    const at = css.indexOf('@media (max-width: 375px)');
+    expect(at).toBeGreaterThanOrEqual(0);
+    const mobile = css.slice(at);
+    expect(mobile).toMatch(/\.pebble \.stone/);
+    expect(mobile).not.toMatch(/(?:^|[;\s{])(?:min-)?height:\s*\d+px/);
+  });
+
   it('the CSS no longer breaks the ID at any letter', () => {
     const block = /\.displayId\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(block).not.toMatch(/word-break:\s*break-all/);

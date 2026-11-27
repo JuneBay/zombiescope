@@ -62,7 +62,9 @@
 }
 
 /* Size classes: each tier has its own fixed width (Pebble < Small < Medium <
-   Large < Colossal) and a larger minimum height. Long text wraps inside. */
+   Large < Colossal) and a larger minimum height. Long text wraps inside. The
+   heights leave room for the demo labels below the rounded top (measured at
+   1920, 1280 and 375 px). */
 .pebble,
 .small,
 .medium,
@@ -73,40 +75,40 @@
 
 .pebble .stone {
   width: 110px;
-  height: 150px;
-  min-height: 150px;
-  font-size: 0.75rem;
-  padding: 0.75rem;
-}
-
-.small .stone {
-  width: 125px;
   height: 160px;
   min-height: 160px;
   font-size: 0.75rem;
   padding: 0.75rem;
 }
 
+.small .stone {
+  width: 125px;
+  height: 170px;
+  min-height: 170px;
+  font-size: 0.75rem;
+  padding: 0.75rem;
+}
+
 .medium .stone {
   width: 140px;
-  height: 175px;
-  min-height: 175px;
+  height: 185px;
+  min-height: 185px;
   font-size: 0.85rem;
   padding: 0.85rem;
 }
 
 .large .stone {
   width: 160px;
-  height: 195px;
-  min-height: 195px;
+  height: 205px;
+  min-height: 205px;
   font-size: 0.9rem;
   padding: 0.9rem;
 }
 
 .colossal .stone {
   width: 180px;
-  height: 215px;
-  min-height: 215px;
+  height: 225px;
+  min-height: 225px;
   font-size: 0.95rem;
   padding: 1rem;
 }
@@ -311,39 +313,30 @@
 }
 
 @media (max-width: 375px) {
-  /* Widths stay per tier (capped at 100% of the grid cell); heights still
-     increase by tier. */
+  /* Widths and heights stay per tier (width capped at 100% of the grid cell);
+     only the padding and font size shrink. The heights are not reduced here:
+     a shorter stone pushes the top line of the label into the rounded top. */
   .pebble .stone {
-    height: 130px;
-    min-height: 130px;
     font-size: 0.75rem;
     padding: 0.6rem;
   }
 
   .small .stone {
-    height: 140px;
-    min-height: 140px;
     font-size: 0.75rem;
     padding: 0.6rem;
   }
 
   .medium .stone {
-    height: 155px;
-    min-height: 155px;
     font-size: 0.8rem;
     padding: 0.7rem;
   }
 
   .large .stone {
-    height: 170px;
-    min-height: 170px;
     font-size: 0.85rem;
     padding: 0.8rem;
   }
 
   .colossal .stone {
-    height: 185px;
-    min-height: 185px;
     font-size: 0.9rem;
     padding: 0.9rem;
   }
