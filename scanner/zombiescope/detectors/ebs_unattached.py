@@ -281,6 +281,7 @@ class EbsUnattachedDetector(BaseDetector):
             f"set -euo pipefail\n"
             f"# Zombie: Unattached EBS Volume (Tombstone)\n"
             f"# Estimated monthly savings: ${cost:.2f}\n"
+            f"# A completed snapshot is billed until you delete it.\n"
             f"\n"
             f"# Step 1 - create a final snapshot before deleting (data safety)\n"
             f"{snapshot_create_block('SNAPSHOT_ID', display_id, region)}"

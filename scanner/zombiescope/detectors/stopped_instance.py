@@ -574,6 +574,11 @@ class StoppedInstanceDetector(BaseDetector):
         volume_ids = volume_ids or []
         keep_volume_ids = keep_volume_ids or []
         snap_steps = ""
+        billed_note = (
+            "# Completed snapshots are billed until you delete them.\n"
+            if volume_ids
+            else ""
+        )
         step = 0
         for i, vid in enumerate(volume_ids, 1):
             var = f"SNAPSHOT_ID_{i}"
@@ -614,6 +619,7 @@ class StoppedInstanceDetector(BaseDetector):
             f"set -euo pipefail\n"
             f"# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n"
             f"# Estimated monthly savings: ${cost:.2f}\n"
+            f"{billed_note}"
             f"# NOTE: an Elastic IP associated with this instance stays allocated (and\n"
             f"# billed) after the instance is terminated. The Elastic IP check reports\n"
             f"# it separately once it is unassociated.\n"
