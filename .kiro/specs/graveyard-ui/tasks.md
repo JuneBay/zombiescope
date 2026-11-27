@@ -49,15 +49,15 @@ report JSON in the browser and renders findings as tombstones in an animated gra
     `arbitraryFilterState`, `arbitraryResurrectStore`, `arbitraryMissingFieldReport`).
     - Create `web/src/lib/__tests__/arbitraries.ts`.
   - [x]* 3.2 Write property test for P1 (cost total integrity).
-    - **Property 1: computeTotalCost(applyFilters(…)) equals sum of surviving findings' costs**
+    - **Property 1: computeTotalCost(applyFilters(...)) equals sum of surviving findings' costs**
     - **Validates: Requirements 4.3**
     - File: `web/src/lib/__tests__/costs.property.test.ts`
   - [x]* 3.3 Write property test for P2 (stone size monotonicity).
-    - **Property 2: scaleStoneToCost(c1) ≤ scaleStoneToCost(c2) for c1 ≤ c2**
+    - **Property 2: scaleStoneToCost(c1) <= scaleStoneToCost(c2) for c1 <= c2**
     - **Validates: Requirements 5.1**
     - File: `web/src/lib/__tests__/costs.property.test.ts`
   - [x]* 3.4 Write property test for P3 (age effect monotonicity).
-    - **Property 3: scaleAgeToMoss(a1) ≤ scaleAgeToMoss(a2) for a1 ≤ a2**
+    - **Property 3: scaleAgeToMoss(a1) <= scaleAgeToMoss(a2) for a1 <= a2**
     - **Validates: Requirements 6.1**
     - File: `web/src/lib/__tests__/costs.property.test.ts`
   - [x]* 3.5 Write property test for P4 (filter exclusivity).
@@ -68,7 +68,7 @@ report JSON in the browser and renders findings as tombstones in an animated gra
     - **Property 5: a resurrected display_id never appears in applyFilters results**
     - **Validates: Requirements 13.3, 14.2**
     - File: `web/src/lib/__tests__/filters.property.test.ts`
-  - [x]* 3.7 Write property test for P6 (parser safety — never throws).
+  - [x]* 3.7 Write property test for P6 (parser safety - never throws).
     - **Property 6: parseReport(anything) always returns a ParseResult, never throws**
     - **Validates: Requirements 3.4, 20.5**
     - File: `web/src/lib/__tests__/parser.property.test.ts`
@@ -77,7 +77,7 @@ report JSON in the browser and renders findings as tombstones in an animated gra
     - **Validates: Requirements 3.3, 20.4**
     - File: `web/src/lib/__tests__/parser.property.test.ts`
   - [x]* 3.9 Write property test for P8 (cost non-negativity).
-    - **Property 8: computeTotalCost returns ≥ 0 for any array of non-negative costs**
+    - **Property 8: computeTotalCost returns >= 0 for any array of non-negative costs**
     - **Validates: Requirements 4.3**
     - File: `web/src/lib/__tests__/costs.property.test.ts`
   - [x]* 3.10 Write property test for P9 (filter idempotency).
@@ -101,7 +101,7 @@ report JSON in the browser and renders findings as tombstones in an animated gra
     - **Validates: Requirements 20.1, 20.2**
     - File: `web/src/lib/__tests__/parser.property.test.ts`
 
-- [x] 4. Checkpoint — Ensure all pure-function tests pass
+- [x] 4. Checkpoint - Ensure all pure-function tests pass
   - Run `vitest --run` and confirm all property tests pass. Ask the user if anything is unclear before continuing.
 
 - [x] 5. Landing screen component
@@ -124,7 +124,7 @@ report JSON in the browser and renders findings as tombstones in an animated gra
   - [x] 6.2 Implement `GraveyardScene` with night-scene background (moon, animated fog), `CostBanner`
     ("monthly haunting cost (total estimate)" + "Costs are estimates" disclaimer), and the tombstone grid.
     - Create `web/src/components/GraveyardScene.tsx`, `CostBanner.tsx`, and matching CSS modules.
-    - Derive `visibleFindings` via `applyFilters` → `sortFindings`; render one `Tombstone` per entry.
+    - Derive `visibleFindings` via `applyFilters` -> `sortFindings`; render one `Tombstone` per entry.
     - _Satisfies: REQ-GU-010, REQ-GU-011_
   - [ ]* 6.3 Write unit tests for `Tombstone` and `GraveyardScene`.
     - Tombstone: epitaph contains all four required fields; resurrect button present.
@@ -167,7 +167,7 @@ report JSON in the browser and renders findings as tombstones in an animated gra
     - Modify `web/src/App.tsx`.
     - _Satisfies: REQ-GU-040, REQ-GU-041_
   - [x] 9.2 Implement `SparedSection` component with "Spared (intentionally alive)" heading,
-    per-finding tagging command (`aws ec2 create-tags …` for EC2), and un-resurrect button.
+    per-finding tagging command (`aws ec2 create-tags ...` for EC2), and un-resurrect button.
     - Create `web/src/components/SparedSection.tsx` and `SparedSection.module.css`.
     - _Satisfies: REQ-GU-040, REQ-GU-041_
   - [ ]* 9.3 Write unit tests for `SparedSection`.
@@ -175,12 +175,12 @@ report JSON in the browser and renders findings as tombstones in an animated gra
     - File: `web/src/components/__tests__/SparedSection.test.tsx`
     - _Satisfies: REQ-GU-040_
 
-- [x] 10. Checkpoint — Ensure all component tests pass
+- [x] 10. Checkpoint - Ensure all component tests pass
   - Run `vitest --run` and confirm all unit tests pass. Ask the user if anything is unclear before continuing.
 
 - [x] 11. Accessibility pass
   - [x] 11.1 Apply WCAG 2.1 AA colour tokens in `web/src/styles/tokens.css`; verify contrast for
-    normal text (≥ 4.5:1) and large text (≥ 3:1).
+    normal text (>= 4.5:1) and large text (>= 3:1).
     - _Satisfies: REQ-GU-051_
   - [x] 11.2 Implement `MotionToggle` component and wire `motionReduced` state into fog and
     tombstone-entrance CSS animations via a `data-reduced-motion` attribute; `web/src/index.css` honours the `prefers-reduced-motion` media query; a `useMediaQuery` hook shows "(OS preference active)" in the toggle.
@@ -226,14 +226,14 @@ report JSON in the browser and renders findings as tombstones in an animated gra
     - Modify `web/package.json`; create `web/README.md`.
     - _Satisfies: REQ-GU-001_
 
-- [x] 15. Final checkpoint — Ensure all tests pass
+- [x] 15. Final checkpoint - Ensure all tests pass
   - Run `vitest --run` and confirm every test suite passes. Ask the user if questions arise.
 
 ## Notes
 
 - Sub-tasks marked `*` are optional and can be skipped for a faster MVP.
 - Each task references specific requirements for traceability.
-- Property tests (3.2–3.14) each correspond to a named property in `design.md` Correctness Properties.
+- Property tests (3.2-3.14) each correspond to a named property in `design.md` Correctness Properties.
 - Pure functions in `web/src/lib/` must have no side effects and be fully typed under `strict: true`.
 
 ## Task Dependency Graph

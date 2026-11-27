@@ -1,4 +1,4 @@
-# Design Document — Graveyard UI
+# Design Document - Graveyard UI
 
 ## Overview
 
@@ -31,18 +31,18 @@ Vitest + fast-check.
 
 ```
 App
-├── LandingScreen          (shown until a report is loaded)
-├── ReportNotices          (shown after a report is loaded)
-├── GraveyardScene         (shown after a report is loaded)
-│   ├── FilterBar
-│   ├── SortControl
-│   ├── SoundToggle
-│   ├── MotionToggle
-│   ├── CostBanner          (total haunting cost + "Costs are estimates" disclaimer)
-│   ├── SizeLegend
-│   └── Tombstone[]
-├── CoronerPanel        (modal/drawer, opened on tombstone activation)
-└── SparedSection
+|-- LandingScreen          (shown until a report is loaded)
+|-- ReportNotices          (shown after a report is loaded)
+|-- GraveyardScene         (shown after a report is loaded)
+|   |-- FilterBar
+|   |-- SortControl
+|   |-- SoundToggle
+|   |-- MotionToggle
+|   |-- CostBanner          (total haunting cost + "Costs are estimates" disclaimer)
+|   |-- SizeLegend
+|   `-- Tombstone[]
+|-- CoronerPanel        (modal/drawer, opened on tombstone activation)
+`-- SparedSection
 ```
 
 ### Data flow
@@ -94,7 +94,7 @@ flowchart TD
 ### Application state shape
 
 ```typescript
-// Root application state — held in a single useReducer at <App>
+// Root application state - held in a single useReducer at <App>
 interface AppState {
   // Phase: which screen is shown
   phase: "landing" | "graveyard";
@@ -105,7 +105,7 @@ interface AppState {
   // Error message shown on the landing screen if parsing fails
   parseError: string | null;
 
-  // Filter inputs — a null value means "not set" (no filtering on that dimension)
+  // Filter inputs - a null value means "not set" (no filtering on that dimension)
   filters: FilterState;
 
   // Sort key
@@ -174,7 +174,7 @@ touching source code.
 **Owns:** nothing (all state lives in root `AppState`)
 
 **Responsibilities:**
-- Renders the night-scene background (moon, animated fog — suppressed when `motionReduced`).
+- Renders the night-scene background (moon, animated fog - suppressed when `motionReduced`).
 - Renders `CostBanner` with the filtered total and the "Costs are estimates" disclaimer.
 - Renders FilterBar, SortControl, SoundToggle and MotionToggle.
 - Derives `visibleFindings` by calling `applyFilters` then `sortFindings`.
@@ -239,7 +239,7 @@ touching source code.
 **Responsibilities:**
 - Renders a "Spared (intentionally alive)" heading.
 - Renders a card for each resurrected finding.
-- Each card shows the display_id, resource_type, region, and the text from `getTagCommand` (`aws ec2 create-tags …` for EC2 resource types).
+- Each card shows the display_id, resource_type, region, and the text from `getTagCommand` (`aws ec2 create-tags ...` for EC2 resource types).
 - Each card provides an un-resurrect button that calls `onUnresurrect`.
 
 ---
@@ -304,9 +304,9 @@ export interface Finding {
   display_id: string;
   region: string;
   size_label: string;
-  age_days: number;                     // integer ≥ 0
+  age_days: number;                     // integer >= 0
   evidence: [string, ...string[]];      // minItems: 1
-  monthly_cost_usd: number;             // ≥ 0
+  monthly_cost_usd: number;             // >= 0
   cost_is_estimate: true;               // const true
   exorcism_plan: string;
   coroner: Coroner | null;
@@ -322,24 +322,24 @@ export interface Report {
 ### Enumerations and value types
 
 ```typescript
-// Visual size tier for tombstone rendering — ordinal order matters for P2
+// Visual size tier for tombstone rendering - ordinal order matters for P2
 export enum StoneSize {
-  Pebble = 0,   // $0–$5 / month
-  Small  = 1,   // $5–$15
-  Medium = 2,   // $15–$40
-  Large  = 3,   // $40–$100
-  Colossal = 4, // ≥ $100
+  Pebble = 0,   // $0-$5 / month
+  Small  = 1,   // $5-$15
+  Medium = 2,   // $15-$40
+  Large  = 3,   // $40-$100
+  Colossal = 4, // >= $100
 }
 
-// Weathering level — ordinal order matters for P3
+// Weathering level - ordinal order matters for P3
 export enum MossLevel {
-  Fresh     = 0,   // 0–14 days
-  Weathered = 1,   // 15–60 days
-  Mossy     = 2,   // 61–120 days
+  Fresh     = 0,   // 0-14 days
+  Weathered = 1,   // 15-60 days
+  Mossy     = 2,   // 61-120 days
   Ancient   = 3,   // > 120 days
 }
 
-// Discriminated union for parse outcomes — never throws
+// Discriminated union for parse outcomes - never throws
 export type ParseResult =
   | { ok: true;  report: Report }
   | { ok: false; error: ParseError };
@@ -367,7 +367,7 @@ export function computeTotalCost(findings: Finding[]): number;
 
 /**
  * Maps a cost to a StoneSize enum value using fixed thresholds.
- * Monotonic in cost: scaleStoneToCost(c1) ≤ scaleStoneToCost(c2) whenever c1 ≤ c2.
+ * Monotonic in cost: scaleStoneToCost(c1) <= scaleStoneToCost(c2) whenever c1 <= c2.
  * min and max are not used; the thresholds are absolute.
  */
 export function scaleStoneToCost(
@@ -378,7 +378,7 @@ export function scaleStoneToCost(
 
 /**
  * Maps age_days to a MossLevel enum value using fixed thresholds.
- * Monotonic in age: scaleAgeToMoss(a1) ≤ scaleAgeToMoss(a2) whenever a1 ≤ a2.
+ * Monotonic in age: scaleAgeToMoss(a1) <= scaleAgeToMoss(a2) whenever a1 <= a2.
  */
 export function scaleAgeToMoss(ageDays: number): MossLevel;
 
@@ -430,7 +430,7 @@ export function deserialiseStore(raw: string): ResurrectStore;
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a
-system — essentially, a formal statement about what the system should do. Properties serve as the
+system - essentially, a formal statement about what the system should do. Properties serve as the
 bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
 All properties below are implemented as fast-check property-based tests run with Vitest. Each test
@@ -441,12 +441,12 @@ runs a minimum of 100 iterations. The tag comment format is:
 
 ### Property 1: Cost total integrity
 
-**Invariant:** For any array of findings and any filter state, `computeTotalCost(applyFilters(findings, filters, resurrected))` equals the value that should be displayed as the "monthly haunting cost" total — i.e., it equals the sum of `monthly_cost_usd` for every finding that survives the filter.
+**Invariant:** For any array of findings and any filter state, `computeTotalCost(applyFilters(findings, filters, resurrected))` equals the value that should be displayed as the "monthly haunting cost" total - i.e., it equals the sum of `monthly_cost_usd` for every finding that survives the filter.
 
 **Generators needed:**
-- `fc.array(arbitraryFinding())` — array of valid Finding objects with arbitrary non-negative costs
-- `arbitraryFilterState()` — a FilterState that may or may not match any findings
-- `arbitraryResurrectStore()` — a set of zero or more display_ids
+- `fc.array(arbitraryFinding())` - array of valid Finding objects with arbitrary non-negative costs
+- `arbitraryFilterState()` - a FilterState that may or may not match any findings
+- `arbitraryResurrectStore()` - a set of zero or more display_ids
 
 **Assertion:** `computeTotalCost(applyFilters(findings, filters, resurrected))` equals the sum of `monthly_cost_usd` over the findings that pass every filter predicate and are not resurrected to within floating-point tolerance.
 
@@ -456,10 +456,10 @@ runs a minimum of 100 iterations. The tag comment format is:
 
 ### Property 2: Stone size monotonicity
 
-**Invariant:** For any two valid cost values c1 ≤ c2, `scaleStoneToCost(c1, min, max)` is less than or equal to `scaleStoneToCost(c2, min, max)` by enum ordinal.
+**Invariant:** For any two valid cost values c1 <= c2, `scaleStoneToCost(c1, min, max)` is less than or equal to `scaleStoneToCost(c2, min, max)` by enum ordinal.
 
 **Generators needed:**
-- `fc.tuple(fc.float({ min: 0, noNaN: true }), fc.float({ min: 0, noNaN: true })).map(([a, b]) => [Math.min(a,b), Math.max(a,b)])` — ordered pair (c1, c2) with c1 ≤ c2
+- `fc.tuple(fc.float({ min: 0, noNaN: true }), fc.float({ min: 0, noNaN: true })).map(([a, b]) => [Math.min(a,b), Math.max(a,b)])` - ordered pair (c1, c2) with c1 <= c2
 - `fc.float({ min: 0, noNaN: true })` for min, `fc.float({ min: 0, noNaN: true })` for max
 
 **Assertion:** `scaleStoneToCost(c1, min, max) <= scaleStoneToCost(c2, min, max)` (enum ordinal comparison).
@@ -470,10 +470,10 @@ runs a minimum of 100 iterations. The tag comment format is:
 
 ### Property 3: Age effect monotonicity
 
-**Invariant:** For any two non-negative integer ages a1 ≤ a2, `scaleAgeToMoss(a1)` is less than or equal to `scaleAgeToMoss(a2)` by enum ordinal.
+**Invariant:** For any two non-negative integer ages a1 <= a2, `scaleAgeToMoss(a1)` is less than or equal to `scaleAgeToMoss(a2)` by enum ordinal.
 
 **Generators needed:**
-- `fc.tuple(fc.nat(), fc.nat()).map(([a, b]) => [Math.min(a,b), Math.max(a,b)])` — ordered pair (a1, a2) with a1 ≤ a2
+- `fc.tuple(fc.nat(), fc.nat()).map(([a, b]) => [Math.min(a,b), Math.max(a,b)])` - ordered pair (a1, a2) with a1 <= a2
 
 **Assertion:** `scaleAgeToMoss(a1) <= scaleAgeToMoss(a2)` (enum ordinal comparison).
 
@@ -486,7 +486,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** For any array of findings and any filter state, every finding returned by `applyFilters` satisfies every active predicate, and no finding that fails any predicate appears in the result.
 
 **Generators needed:**
-- `fc.array(arbitraryFinding())` — findings with varying regions, types, and costs
+- `fc.array(arbitraryFinding())` - findings with varying regions, types, and costs
 - `arbitraryFilterState()`
 
 **Assertion:**
@@ -507,7 +507,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** A finding whose `display_id` is in the resurrect store never appears in `applyFilters` results. Un-resurrecting that id restores the finding to the results (provided it passes all other filters).
 
 **Generators needed:**
-- `fc.array(arbitraryFinding(), { minLength: 1 })` — at least one finding
+- `fc.array(arbitraryFinding(), { minLength: 1 })` - at least one finding
 - Pick one finding's `display_id` as the target
 - `arbitraryFilterState()` for step 1; a filter built from the target finding's region, type and cost for step 2
 
@@ -524,7 +524,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** `parseReport` never throws for any input, no matter how malformed. It always returns a `ParseResult` discriminated union.
 
 **Generators needed:**
-- `fc.anything()` — arbitrary JavaScript values including null, strings, numbers, nested objects, arrays, `undefined`
+- `fc.anything()` - arbitrary JavaScript values including null, strings, numbers, nested objects, arrays, `undefined`
 
 **Assertion:** Wrapping `parseReport(value)` in a try/catch never reaches the catch branch; the return value is always a `ParseResult` with `ok: true` or `ok: false`.
 
@@ -537,8 +537,8 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** Any object missing one or more of the required top-level fields (`schema_version`, `meta`, `findings`) must produce `{ ok: false }`. A valid Report object must produce `{ ok: true }`.
 
 **Generators needed:**
-- `arbitraryValidReport()` — a fully valid Report object; assertion: `parseReport(r).ok === true`
-- `arbitraryMissingFieldReport()` — an otherwise-valid Report with one or more of `schema_version`, `meta`, `findings` omitted at random; assertion: `parseReport(r).ok === false`
+- `arbitraryValidReport()` - a fully valid Report object; assertion: `parseReport(r).ok === true`
+- `arbitraryMissingFieldReport()` - an otherwise-valid Report with one or more of `schema_version`, `meta`, `findings` omitted at random; assertion: `parseReport(r).ok === false`
 - `fc.record({ ... })` with at least one field removed using `fc.oneof`
 
 **Assertion:**
@@ -555,7 +555,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** `computeTotalCost` returns a non-negative number for any array of findings that individually carry non-negative `monthly_cost_usd` values, including an empty array.
 
 **Generators needed:**
-- `fc.array(arbitraryFinding())` — findings with non-negative costs
+- `fc.array(arbitraryFinding())` - findings with non-negative costs
 
 **Assertion:** `computeTotalCost(findings) >= 0`
 
@@ -568,9 +568,9 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** Applying the same filters twice produces the same result as applying them once. `applyFilters(applyFilters(findings, f, s), f, s)` equals `applyFilters(findings, f, s)`.
 
 **Generators needed:**
-- `fc.array(arbitraryFinding())` — any findings
-- `arbitraryFilterState()` — any filter state
-- `arbitraryResurrectStore()` — any resurrect store
+- `fc.array(arbitraryFinding())` - any findings
+- `arbitraryFilterState()` - any filter state
+- `arbitraryResurrectStore()` - any resurrect store
 
 **Assertion:** The two applications have the same length and the same `display_id` order.
 
@@ -583,8 +583,8 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** For any display_id not already in the resurrect store, `unresurrect(id, resurrect(id, store))` equals the original store.
 
 **Generators needed:**
-- `fc.string()` — arbitrary display_id
-- `arbitraryResurrectStore()` — an arbitrary existing store; filter to only cases where `!store.has(id)` (using `fc.filter` or by construction)
+- `fc.string()` - arbitrary display_id
+- `arbitraryResurrectStore()` - an arbitrary existing store; filter to only cases where `!store.has(id)` (using `fc.filter` or by construction)
 
 **Assertion:** `unresurrect(id, resurrect(id, store))` deep-equals the original `store`.
 
@@ -597,7 +597,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** For any array of findings sorted by `sortFindings(findings, "cost_desc")`, the resulting sequence of `monthly_cost_usd` values is non-increasing.
 
 **Generators needed:**
-- `fc.array(arbitraryFinding())` — any findings array
+- `fc.array(arbitraryFinding())` - any findings array
 
 **Assertion:**
 - `cost_desc`: for every adjacent pair `(findings[i], findings[i+1])`, `findings[i].monthly_cost_usd >= findings[i+1].monthly_cost_usd`
@@ -612,7 +612,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** For any valid Finding, the epitaph rendered by the `formatEpitaph(finding)` pure helper contains `resource_type`, `display_id`, `region`, and the formatted monthly cost string `"$X / month (estimate)"`.
 
 **Generators needed:**
-- `arbitraryFinding()` — any valid Finding
+- `arbitraryFinding()` - any valid Finding
 
 **Assertion:** The returned object holds each of the four required fields.
 
@@ -625,7 +625,7 @@ runs a minimum of 100 iterations. The tag comment format is:
 **Invariant:** For any valid Report object, serialising it to JSON with `JSON.stringify` and then passing the result to `parseReport` produces an equivalent Report.
 
 **Generators needed:**
-- `arbitraryValidReport()` — a fully valid Report
+- `arbitraryValidReport()` - a fully valid Report
 
 **Assertion:** `parseReport(JSON.stringify(report))` returns `{ ok: true, report: equivalentReport }` where `equivalentReport` deep-equals the original.
 
@@ -637,8 +637,8 @@ runs a minimum of 100 iterations. The tag comment format is:
 
 | Error condition | Detection point | User-visible outcome |
 |---|---|---|
-| File is not valid JSON | `parseReport` — JSON.parse failure | Plain-language message: "Could not read this file: it is not valid JSON." |
-| JSON does not match schema | `parseReport` — Ajv validation | "This report is not valid: field `{failingField}` is missing or has the wrong type." |
+| File is not valid JSON | `parseReport` - JSON.parse failure | Plain-language message: "Could not read this file: it is not valid JSON." |
+| JSON does not match schema | `parseReport` - Ajv validation | "This report is not valid: field `{failingField}` is missing or has the wrong type." |
 | Demo report fetch fails (network unavailable) | `fetch` in `handleLoadDemo` | "Failed to load demo report" (or the error's own message) |
 | `localStorage` read/write error (private mode quota) | try/catch in `App.tsx` | Resurrect state silently falls back to in-memory only; no crash. |
 
@@ -656,7 +656,7 @@ that accepts untrusted external input; it is the sole entry point for all schema
 
 ### Property-based tests (Vitest + fast-check, 100 iterations minimum)
 
-Thirteen properties are listed in the Correctness Properties section above (P1–P13). Each is
+Thirteen properties are listed in the Correctness Properties section above (P1-P13). Each is
 implemented with `fc.assert(fc.property(...))` in Vitest. The tag comment on each
 test references the property by number: `// Feature: graveyard-ui, Property N: <property_text>`.
 
@@ -669,5 +669,5 @@ test references the property by number: `// Feature: graveyard-ui, Property N: <
 
 ### What is not tested here
 
-- Real AWS API calls — all AWS interactions are in the scanner, not the web app.
-- Server-side rendering — the app is static; there is no SSR.
+- Real AWS API calls - all AWS interactions are in the scanner, not the web app.
+- Server-side rendering - the app is static; there is no SSR.

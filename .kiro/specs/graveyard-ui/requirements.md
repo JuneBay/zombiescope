@@ -6,7 +6,7 @@ The Graveyard UI is a static React + TypeScript + Vite web application that read
 report (JSON) and presents each finding as a tombstone in an animated night-scene graveyard. Users
 can load the bundled demo report or drop their own report file, then explore, filter, and sort the
 findings, read per-zombie coroner reports, copy exorcism cleanup scripts, and mark resources as
-intentionally alive. The app runs entirely in the browser — no server is required and no data
+intentionally alive. The app runs entirely in the browser - no server is required and no data
 leaves the user's machine.
 
 ## Glossary
@@ -17,7 +17,7 @@ leaves the user's machine.
 - **Tombstone**: The visual representation of a Finding in the graveyard scene.
 - **Coroner**: The optional `coroner` object inside a Finding that explains cause of death, risk,
   and checks to perform before deleting.
-- **Exorcism_Plan**: The `exorcism_plan` string field of a Finding — an AWS CLI cleanup script
+- **Exorcism_Plan**: The `exorcism_plan` string field of a Finding - an AWS CLI cleanup script
   intended for review only; the App never executes it.
 - **Resurrect**: The user action of marking a Finding as intentionally alive, persisted in
   `localStorage`.
