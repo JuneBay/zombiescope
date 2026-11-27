@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Finding } from '../types/report';
 import { ResurrectStore } from '../state/appReducer';
 import { getTagCommand as getTagCommandText } from '../lib/findingText';
@@ -46,7 +47,18 @@ export function SparedSection({
               <p className={styles.tagLabel}>
                 Tag command <span className={styles.plainLabel}>(mark in AWS)</span>:
               </p>
-              <code className={styles.tagCode}>{getTagCommand(finding)}</code>
+              <code className={styles.tagCode}>
+                {/* One span per token so the command wraps only at its spaces,
+                    not after a hyphen ("vol-" / "demo0001", "--" / "region"). */}
+                {getTagCommand(finding)
+                  .split(' ')
+                  .map((token, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && ' '}
+                      <span className={styles.tagToken}>{token}</span>
+                    </Fragment>
+                  ))}
+              </code>
             </div>
 
             <button

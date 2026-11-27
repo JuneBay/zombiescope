@@ -31,7 +31,9 @@ describe('tag command has --region (review 6, item 5)', () => {
         onUnresurrect={() => {}}
       />,
     );
-    expect(screen.getByText(expected)).toBeTruthy();
+    // The command is split into one span per token; its text is unchanged.
+    const code = screen.getByText((_, el) => el?.tagName === 'CODE' && el.textContent === expected);
+    expect(code).toBeTruthy();
   });
 });
 

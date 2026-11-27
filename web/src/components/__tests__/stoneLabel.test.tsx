@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render, screen, cleanup } from '@testing-library/react';
 import { Tombstone, typeLineBreakParts } from '../Tombstone';
+import { SparedSection } from '../SparedSection';
 import styles from '../Tombstone.module.css';
 import demoReport from '../../../public/demo/report.json';
 import type { Finding } from '../../types/report';
@@ -60,5 +61,25 @@ describe('tombstone type label wraps between words', () => {
     const block = /\.displayId\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(block).not.toMatch(/word-break:\s*break-all/);
     expect(block).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+});
+
+describe('spared tag command wraps only at its spaces', () => {
+  it('renders one token span per word, text unchanged, and no break-all', () => {
+    const f = findings.find((x) => x.detector_id === 'elastic_ip');
+    expect(f).toBeDefined();
+    const { container } = render(
+      <SparedSection findings={[f!]} resurrected={new Set([f!.display_id])} onUnresurrect={() => {}} />,
+    );
+    const code = container.querySelector('code');
+    expect(code).not.toBeNull();
+    const text = code!.textContent ?? '';
+    const tokens = [...code!.querySelectorAll('span')].map((s) => s.textContent);
+    expect(tokens).toEqual(text.split(' '));
+    expect(text).toContain(`--resources ${f!.display_id} `);
+    const sparedCss = readFileSync(resolve(__dirname, '../SparedSection.module.css'), 'utf8');
+    const block = /\.tagCode\s*\{([^}]*)\}/.exec(sparedCss)?.[1] ?? '';
+    expect(block).not.toMatch(/word-break:\s*break-all/);
+    expect(/\.tagToken\s*\{([^}]*)\}/.exec(sparedCss)?.[1] ?? '').toMatch(/display:\s*inline-block/);
   });
 });
