@@ -44,7 +44,14 @@
   font-size: 1rem;
   color: #fff;
   margin: 0;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Break inside a part only when it is wider than the card. */
+.titlePart {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .region {
@@ -133,4 +140,11 @@
   .region {
     align-self: flex-start;
   }
+}
+
+/* Empty room after the last section of the page, so its cards and the
+   "Return to graveyard" button can be scrolled up from the bottom edge.
+   (A margin would not count: it is not part of the scrollable area.) */
+.pageEnd {
+  height: 16rem;
 }

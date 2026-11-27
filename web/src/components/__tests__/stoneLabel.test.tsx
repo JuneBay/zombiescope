@@ -83,3 +83,22 @@ describe('spared tag command wraps only at its spaces', () => {
     expect(/\.tagToken\s*\{([^}]*)\}/.exec(sparedCss)?.[1] ?? '').toMatch(/display:\s*inline-block/);
   });
 });
+
+describe('spared card title and page end', () => {
+  it('keeps the type and the ID as whole parts and leaves room after the section', () => {
+    const f = findings.find((x) => x.detector_id === 'elastic_ip');
+    expect(f).toBeDefined();
+    const { container } = render(
+      <SparedSection findings={[f!]} resurrected={new Set([f!.display_id])} onUnresurrect={() => {}} />,
+    );
+    const title = container.querySelector('h3');
+    expect(title?.textContent).toBe(`${f!.resource_type} - ${f!.display_id}`);
+    expect([...title!.querySelectorAll('span')].map((s) => s.textContent)).toEqual([f!.resource_type, f!.display_id]);
+    const sparedCss = readFileSync(resolve(__dirname, '../SparedSection.module.css'), 'utf8');
+    expect(/\.itemTitle\s*\{([^}]*)\}/.exec(sparedCss)?.[1] ?? '').not.toMatch(/word-break:\s*break-word/);
+    expect(/\.titlePart\s*\{([^}]*)\}/.exec(sparedCss)?.[1] ?? '').toMatch(/display:\s*inline-block/);
+    const end = container.querySelector('section + div');
+    expect(end?.getAttribute('aria-hidden')).toBe('true');
+    expect(/\.pageEnd\s*\{([^}]*)\}/.exec(sparedCss)?.[1] ?? '').toMatch(/height:\s*16rem/);
+  });
+});

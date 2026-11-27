@@ -2,8 +2,11 @@
 "Try it without an AWS account" gives the scan shown in the demo video.
 
 The test starts the tool's moto server on a free local port, seeds it with the
-tool's own seed(), and runs the real CLI against it through AWS_ENDPOINT_URL,
-as the README tells a user to do.
+tool's own seed(), and runs the real CLI against it through AWS_ENDPOINT_URL and
+fake keys, as README step 3 does. Unlike step 3, it also sets a fake session
+token and points AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE at the null
+device (the tool's _FAKE_ENV), so the test machine's own AWS files cannot
+affect the result.
 """
 
 from __future__ import annotations

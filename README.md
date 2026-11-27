@@ -66,7 +66,19 @@ Warning: a report written with `--no-redact` holds raw resource IDs and full ARN
 
    The summary ends with `Zombies found: 6`, `Estimated monthly total: $57.78` and `Regions scanned: 2`. Open `report.json` in the web app to see the six tombstones.
 
-`AWS_ENDPOINT_URL` sends every AWS call of that terminal to the local server. Unset it (and the fake keys) before scanning a real account. Press Ctrl+C in the first terminal to stop the simulated account.
+`AWS_ENDPOINT_URL` sends every AWS call of that terminal to the local server. Before scanning a real account, close that terminal or clear the four variables. PowerShell:
+
+```
+Remove-Item Env:AWS_ENDPOINT_URL, Env:AWS_ACCESS_KEY_ID, Env:AWS_SECRET_ACCESS_KEY, Env:AWS_DEFAULT_REGION
+```
+
+bash:
+
+```
+unset AWS_ENDPOINT_URL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
+```
+
+Press Ctrl+C in the first terminal to stop the simulated account.
 
 ### What is checked
 
