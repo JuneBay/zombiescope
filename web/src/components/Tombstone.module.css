@@ -79,6 +79,9 @@
   min-height: 160px;
   font-size: 0.75rem;
   padding: 0.75rem;
+  /* More room at the top: a one-line "AWS::EC2::EIP" otherwise touches the
+     rounded top when the ID wraps to two lines. */
+  padding-top: 1.25rem;
 }
 
 .small .stone {
