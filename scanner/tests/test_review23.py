@@ -19,7 +19,7 @@ from .test_review15 import _spot
 from .test_review17 import SHARED, SPOT_SENTENCE, _scan, _volumes
 from .test_review22 import REPO
 
-ALL_SHARED = "The snapshots this plan creates are kept until you delete them."
+ALL_SHARED = "The snapshots this plan creates are kept."
 OLD_ALL_SHARED = "kept and billed until you delete them"
 
 
@@ -86,6 +86,8 @@ def test_all_shared_line_does_not_say_billed() -> None:
     assert len(lines) == 1
     assert ALL_SHARED in lines[0]
     assert OLD_ALL_SHARED not in lines[0]
+    # Review 43: a deleted snapshot kept by a Recycle Bin rule is still billed.
+    assert "until you delete" not in finding.exorcism_plan
 
 
 def test_spot_with_shared_volume_has_none_of_these_texts() -> None:

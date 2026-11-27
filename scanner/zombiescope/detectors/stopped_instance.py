@@ -569,7 +569,7 @@ class StoppedInstanceDetector(BaseDetector):
             shared_comments += (
                 "# Every volume of this instance is also attached to another instance, "
                 "so terminating it may not lower the bill. The snapshots this plan "
-                "creates are kept until you delete them.\n"
+                "creates are kept.\n"
             )
         volume_ids = volume_ids or []
         keep_volume_ids = keep_volume_ids or []
