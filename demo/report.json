@@ -1,0 +1,523 @@
+{
+  "schema_version": "1.1.0",
+  "meta": {
+    "scanned_at": "2026-11-26T10:18:44+00:00",
+    "scanner_version": "0.1.0",
+    "regions_scanned": [
+      "ap-northeast-2",
+      "eu-west-1",
+      "sa-east-1",
+      "us-east-1",
+      "us-west-2"
+    ],
+    "regions_skipped": [],
+    "coroner_enabled": true,
+    "redacted": false
+  },
+  "findings": [
+    {
+      "detector_id": "ebs_unattached",
+      "resource_type": "AWS::EC2::Volume",
+      "display_id": "vol-demo0001",
+      "region": "us-east-1",
+      "size_label": "500 GiB",
+      "age_days": 143,
+      "evidence": [
+        "Volume state: available (not attached to any instance)",
+        "Volume type: gp3",
+        "Size: 500 GiB",
+        "Age: 143 days since creation"
+      ],
+      "monthly_cost_usd": 40.0,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $40.00\n# A completed snapshot is billed.\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0001 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region us-east-1 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID\" \\\n    --region us-east-1 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0001 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This EBS volume was created 143 days ago and is not attached to any instance. It is storing 500 GiB of data but serving no instance, yet AWS charges you for the unused storage every month. AWS does not report when it was detached.",
+        "risk": "Deleting this volume destroys its data if no snapshot has been taken. A deleted volume cannot be restored unless a Recycle Bin retention rule matches it. While it is in the Recycle Bin it is billed at the same rate, so the savings start when the retention period ends. Verify the data is no longer needed before proceeding.",
+        "check_first": [
+          "Confirm the volume is not needed for archival or compliance.",
+          "Check if a recent snapshot exists as a backup.",
+          "Verify no instance references this volume in tags or metadata."
+        ]
+      }
+    },
+    {
+      "detector_id": "ebs_unattached",
+      "resource_type": "AWS::EC2::Volume",
+      "display_id": "vol-demo0002",
+      "region": "eu-west-1",
+      "size_label": "200 GiB",
+      "age_days": 87,
+      "evidence": [
+        "Volume state: available (not attached to any instance)",
+        "Volume type: io1",
+        "Size: 200 GiB",
+        "Age: 87 days since creation",
+        "Note: provisioned IOPS/throughput charges are not included"
+      ],
+      "monthly_cost_usd": 27.6,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $27.60\n# A completed snapshot is billed.\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0002 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region eu-west-1 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID\" \\\n    --region eu-west-1 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0002 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This EBS volume was created 87 days ago and is not attached to any instance. It is storing 200 GiB of data but serving no instance, yet AWS charges you for the unused storage every month. AWS does not report when it was detached.",
+        "risk": "Deleting this volume destroys its data if no snapshot has been taken. A deleted volume cannot be restored unless a Recycle Bin retention rule matches it. While it is in the Recycle Bin it is billed at the same rate, so the savings start when the retention period ends. Verify the data is no longer needed before proceeding.",
+        "check_first": [
+          "Confirm the volume is not needed for archival or compliance.",
+          "Check if a recent snapshot exists as a backup.",
+          "Verify no instance references this volume in tags or metadata."
+        ]
+      }
+    },
+    {
+      "detector_id": "ebs_unattached",
+      "resource_type": "AWS::EC2::Volume",
+      "display_id": "vol-demo0003",
+      "region": "ap-northeast-2",
+      "size_label": "50 GiB",
+      "age_days": 45,
+      "evidence": [
+        "Volume state: available (not attached to any instance)",
+        "Volume type: gp2",
+        "Size: 50 GiB",
+        "Age: 45 days since creation"
+      ],
+      "monthly_cost_usd": 5.7,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $5.70\n# A completed snapshot is billed.\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0003 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region ap-northeast-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID\" \\\n    --region ap-northeast-2 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0003 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This EBS volume was created 45 days ago and is not attached to any instance. It is storing 50 GiB of data but serving no instance, yet AWS charges you for the unused storage every month. AWS does not report when it was detached.",
+        "risk": "Deleting this volume destroys its data if no snapshot has been taken. A deleted volume cannot be restored unless a Recycle Bin retention rule matches it. While it is in the Recycle Bin it is billed at the same rate, so the savings start when the retention period ends. Verify the data is no longer needed before proceeding.",
+        "check_first": [
+          "Confirm the volume is not needed for archival or compliance.",
+          "Check if a recent snapshot exists as a backup.",
+          "Verify no instance references this volume in tags or metadata."
+        ]
+      }
+    },
+    {
+      "detector_id": "elastic_ip",
+      "resource_type": "AWS::EC2::EIP",
+      "display_id": "eip-demo0004",
+      "region": "us-east-1",
+      "size_label": "N/A",
+      "age_days": 0,
+      "evidence": [
+        "Elastic IP not associated with any resource",
+        "Allocation ID: eip-demo0004",
+        "Public IP: 203.0.113.4",
+        "Domain: vpc",
+        "Idle charge: $0.0050/hour"
+      ],
+      "monthly_cost_usd": 3.65,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unassociated Elastic IP (Tombstone)\n# Estimated monthly savings: $3.65\n# No data-loss risk: Elastic IPs hold no data.\n# WARNING: a released address goes back to the pool. AWS says you might be able\n# to recover it, but not if it was allocated to another account or recovery\n# would exceed your Elastic IP quota. Check that nothing allowlists or points\n# DNS at it.\n\n# Release the unassociated Elastic IP\naws ec2 release-address \\\n  --allocation-id eip-demo0004 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This Elastic IP address is not associated with any instance or network interface. AWS charges an hourly fee for every public IPv4 address, including idle ones. AWS does not report how long it has been idle.",
+        "risk": "Releasing an EIP is low-risk: no data is stored or lost. A released address goes back to the pool. AWS says you might be able to recover it, but not if it was allocated to another account or recovery would exceed your Elastic IP quota.",
+        "check_first": [
+          "Verify the IP is no longer used by any DNS records or external services.",
+          "Confirm no application depends on this specific IP address.",
+          "Check if this EIP is reserved for compliance or audit reasons."
+        ]
+      }
+    },
+    {
+      "detector_id": "elastic_ip",
+      "resource_type": "AWS::EC2::EIP",
+      "display_id": "eip-demo0005",
+      "region": "eu-west-1",
+      "size_label": "N/A",
+      "age_days": 0,
+      "evidence": [
+        "Elastic IP not associated with any resource",
+        "Allocation ID: eip-demo0005",
+        "Public IP: 203.0.113.5",
+        "Domain: vpc",
+        "Idle charge: $0.0050/hour"
+      ],
+      "monthly_cost_usd": 3.65,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unassociated Elastic IP (Tombstone)\n# Estimated monthly savings: $3.65\n# No data-loss risk: Elastic IPs hold no data.\n# WARNING: a released address goes back to the pool. AWS says you might be able\n# to recover it, but not if it was allocated to another account or recovery\n# would exceed your Elastic IP quota. Check that nothing allowlists or points\n# DNS at it.\n\n# Release the unassociated Elastic IP\naws ec2 release-address \\\n  --allocation-id eip-demo0005 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This Elastic IP address is not associated with any instance or network interface. AWS charges an hourly fee for every public IPv4 address, including idle ones. AWS does not report how long it has been idle.",
+        "risk": "Releasing an EIP is low-risk: no data is stored or lost. A released address goes back to the pool. AWS says you might be able to recover it, but not if it was allocated to another account or recovery would exceed your Elastic IP quota.",
+        "check_first": [
+          "Verify the IP is no longer used by any DNS records or external services.",
+          "Confirm no application depends on this specific IP address.",
+          "Check if this EIP is reserved for compliance or audit reasons."
+        ]
+      }
+    },
+    {
+      "detector_id": "stopped_instance",
+      "resource_type": "AWS::EC2::Instance",
+      "display_id": "i-demo0006",
+      "region": "us-west-2",
+      "size_label": "300 GiB",
+      "age_days": 75,
+      "evidence": [
+        "Instance state: stopped",
+        "Attached EBS volumes: 2",
+        "Total attached storage: 300 GiB",
+        "Age: 75 days since stopped",
+        "Volumes kept by AWS after termination (DeleteOnTermination=false): 1"
+      ],
+      "monthly_cost_usd": 24.0,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n# Estimated monthly savings: $24.00\n# Completed snapshots are billed.\n# NOTE: an Elastic IP associated with this instance stays allocated (and\n# billed) after the instance is terminated. The Elastic IP check reports\n# it separately once it is unassociated.\n\n# Step 1 - snapshot volume before terminating\nSNAPSHOT_ID_1=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0020 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region us-west-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID_1\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was terminated or deleted. Do not run the remaining steps by hand:\n# they may terminate the instance before every volume has a completed\n# snapshot. Run the scan again and review the plan it writes.\nSNAPSHOT_ID_1_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID_1\" \\\n    --region us-west-2 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_1_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_1_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID_1 is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - snapshot volume before terminating\nSNAPSHOT_ID_2=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0021 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region us-west-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID_2\"\n\n# Step 4 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was terminated or deleted. Do not run the remaining steps by hand:\n# they may terminate the instance before every volume has a completed\n# snapshot. Run the scan again and review the plan it writes.\nSNAPSHOT_ID_2_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID_2\" \\\n    --region us-west-2 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_2_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_2_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID_2 is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 5 - terminate the instance (all snapshots are complete)\naws ec2 terminate-instances \\\n  --instance-ids i-demo0006 \\\n  --region us-west-2 \\\n  --no-cli-pager\n\n# Step 6 - wait until the instance is terminated\naws ec2 wait instance-terminated \\\n  --instance-ids i-demo0006 \\\n  --region us-west-2 \\\n  --no-cli-pager\n\n# Step 7 - delete a volume with DeleteOnTermination=false (AWS keeps it; its snapshot is complete above)\naws ec2 delete-volume \\\n  --volume-id vol-demo0021 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This EC2 instance has been stopped for 75 days, yet the 300 GiB of attached EBS storage is still reserved and charged monthly. A stopped instance with data but no traffic is a common zombie.",
+        "risk": "Terminating a stopped instance destroys the EBS volumes marked DeleteOnTermination=true. Volumes marked DeleteOnTermination=false are kept by AWS and keep costing money, so the plan deletes them after their snapshot is complete. The plan snapshots every attached volume first, so no data is lost, but you cannot restart the instance afterward. The plan does not keep the instance's configuration (AMI, launch settings, instance type, network and IAM settings); only the volume snapshots are kept.",
+        "check_first": [
+          "Verify this instance is no longer part of your active infrastructure.",
+          "Review CloudWatch metrics to confirm no recent activity.",
+          "Check auto-scaling groups or launch templates for references."
+        ]
+      }
+    },
+    {
+      "detector_id": "stopped_instance",
+      "resource_type": "AWS::EC2::Instance",
+      "display_id": "i-demo0007",
+      "region": "ap-northeast-2",
+      "size_label": "100 GiB",
+      "age_days": 30,
+      "evidence": [
+        "Instance state: stopped",
+        "Attached EBS volumes: 1",
+        "Total attached storage: 100 GiB",
+        "Age: 30 days since stopped"
+      ],
+      "monthly_cost_usd": 11.4,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Stopped EC2 Instance with EBS Storage (Tombstone)\n# Estimated monthly savings: $11.40\n# Completed snapshots are billed.\n# NOTE: an Elastic IP associated with this instance stays allocated (and\n# billed) after the instance is terminated. The Elastic IP check reports\n# it separately once it is unassociated.\n\n# Step 1 - snapshot volume before terminating\nSNAPSHOT_ID_1=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0022 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region ap-northeast-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID_1\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was terminated or deleted. Do not run the remaining steps by hand:\n# they may terminate the instance before every volume has a completed\n# snapshot. Run the scan again and review the plan it writes.\nSNAPSHOT_ID_1_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID_1\" \\\n    --region ap-northeast-2 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_1_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_1_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID_1 is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - terminate the instance (all snapshots are complete)\naws ec2 terminate-instances \\\n  --instance-ids i-demo0007 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This EC2 instance has been stopped for 30 days, yet the 100 GiB of attached EBS storage is still reserved and charged monthly. A stopped instance with data but no traffic is a common zombie.",
+        "risk": "Terminating a stopped instance destroys the EBS volumes marked DeleteOnTermination=true. Volumes marked DeleteOnTermination=false are kept by AWS and keep costing money, so the plan deletes them after their snapshot is complete. The plan snapshots every attached volume first, so no data is lost, but you cannot restart the instance afterward. The plan does not keep the instance's configuration (AMI, launch settings, instance type, network and IAM settings); only the volume snapshots are kept.",
+        "check_first": [
+          "Verify this instance is no longer part of your active infrastructure.",
+          "Review CloudWatch metrics to confirm no recent activity.",
+          "Check auto-scaling groups or launch templates for references."
+        ]
+      }
+    },
+    {
+      "detector_id": "orphan_snapshot",
+      "resource_type": "AWS::EC2::Snapshot",
+      "display_id": "snap-demo0008",
+      "region": "us-east-1",
+      "size_label": "150 GiB",
+      "age_days": 180,
+      "evidence": [
+        "Snapshot age: 180 days",
+        "Size: 150 GiB",
+        "Source volume: vol-demo0031 not found (this snapshot may be a copy; copies have an arbitrary volume ID)",
+        "Not referenced by any AMI, launch template or launch configuration",
+        "Note: estimate uses the full source volume size; AWS bills only the blocks stored, so the real cost may be lower"
+      ],
+      "monthly_cost_usd": 7.5,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $7.50\n# Note: the snapshot IS the backup - no prior snapshot step is needed.\n# The source volume ID was not found, but a copy of a snapshot (for example a\n# cross-region or cross-account disaster-recovery copy) has an arbitrary volume\n# ID. Check that this snapshot is not a copy you keep on purpose.\n# The scan checked AMIs, launch templates and launch configurations; check\n# for any other use before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0008 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This EBS snapshot is over 180 days old, its source volume ID is not found, and it is not referenced by any AMI, launch template or launch configuration. Snapshot copies (for example cross-region or cross-account disaster-recovery copies) carry an arbitrary volume ID, so this may be a copy kept on purpose. AWS charges you monthly for snapshot storage.",
+        "risk": "A deleted snapshot cannot be restored unless a Recycle Bin retention rule matches it. While it is in the Recycle Bin it is billed at the same rate, so the savings start when the retention period ends. The source volume ID is not found and no AMI, launch template or launch configuration references this snapshot, but it may be a copy (for example a disaster-recovery copy) with an arbitrary volume ID. Do not delete it unless you are sure it is not a copy you keep on purpose and you no longer need the data or have another backup of it.",
+        "check_first": [
+          "Check that the snapshot is not a copy you keep on purpose (for example a cross-region or cross-account disaster-recovery copy).",
+          "Verify you have an alternative backup of this data.",
+          "Check if any non-standard tooling (custom backup scripts) might reference it.",
+          "Confirm the snapshot is older than your organization's retention policy."
+        ]
+      }
+    },
+    {
+      "detector_id": "orphan_snapshot",
+      "resource_type": "AWS::EC2::Snapshot",
+      "display_id": "snap-demo0009",
+      "region": "eu-west-1",
+      "size_label": "8 GiB",
+      "age_days": 95,
+      "evidence": [
+        "Snapshot age: 95 days",
+        "Size: 8 GiB",
+        "Source volume: vol-demo0032 not found (this snapshot may be a copy; copies have an arbitrary volume ID)",
+        "Not referenced by any AMI, launch template or launch configuration",
+        "Note: estimate uses the full source volume size; AWS bills only the blocks stored, so the real cost may be lower"
+      ],
+      "monthly_cost_usd": 0.4,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $0.40\n# Note: the snapshot IS the backup - no prior snapshot step is needed.\n# The source volume ID was not found, but a copy of a snapshot (for example a\n# cross-region or cross-account disaster-recovery copy) has an arbitrary volume\n# ID. Check that this snapshot is not a copy you keep on purpose.\n# The scan checked AMIs, launch templates and launch configurations; check\n# for any other use before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0009 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This EBS snapshot is over 95 days old, its source volume ID is not found, and it is not referenced by any AMI, launch template or launch configuration. Snapshot copies (for example cross-region or cross-account disaster-recovery copies) carry an arbitrary volume ID, so this may be a copy kept on purpose. AWS charges you monthly for snapshot storage.",
+        "risk": "A deleted snapshot cannot be restored unless a Recycle Bin retention rule matches it. While it is in the Recycle Bin it is billed at the same rate, so the savings start when the retention period ends. The source volume ID is not found and no AMI, launch template or launch configuration references this snapshot, but it may be a copy (for example a disaster-recovery copy) with an arbitrary volume ID. Do not delete it unless you are sure it is not a copy you keep on purpose and you no longer need the data or have another backup of it.",
+        "check_first": [
+          "Check that the snapshot is not a copy you keep on purpose (for example a cross-region or cross-account disaster-recovery copy).",
+          "Verify you have an alternative backup of this data.",
+          "Check if any non-standard tooling (custom backup scripts) might reference it.",
+          "Confirm the snapshot is older than your organization's retention policy."
+        ]
+      }
+    },
+    {
+      "detector_id": "load_balancer",
+      "resource_type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "display_id": "alb-demo0010",
+      "region": "us-east-1",
+      "size_label": "N/A",
+      "age_days": 0,
+      "evidence": [
+        "Load balancer type: ALB",
+        "Target groups: 0",
+        "Registered targets: 0",
+        "Load balancer state: active"
+      ],
+      "monthly_cost_usd": 16.43,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data.\n# Not checked: Spot Fleet LoadBalancersConfig, target groups managed from\n# Kubernetes, or any other owner that can scale to zero.\n# AWS refuses to delete a load balancer with deletion protection on, or a\n# Network Load Balancer in use by another service (for example a VPC\n# endpoint service).\n# It has no registered targets (or only draining/unused ones),\n# no redirect or fixed-response listener actions, and none of\n# its target groups belongs to an Auto Scaling group or ECS\n# service found by the scan. DNS names, listeners and rules\n# are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0010 \\\n  --region us-east-1 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
+        "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
+        "check_first": [
+          "Verify no auto-scaling group or external service is attached.",
+          "Check if any DNS records point to this load balancer.",
+          "Confirm the target groups have no registered targets on purpose, or only draining ones."
+        ]
+      }
+    },
+    {
+      "detector_id": "load_balancer",
+      "resource_type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "display_id": "nlb-demo0011",
+      "region": "eu-west-1",
+      "size_label": "N/A",
+      "age_days": 0,
+      "evidence": [
+        "Load balancer type: NLB",
+        "Target groups: 2",
+        "Registered targets: 2 (draining 2)",
+        "Load balancer state: active"
+      ],
+      "monthly_cost_usd": 18.4,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $18.40\n# No data-loss risk: load balancers hold no data.\n# Not checked: Spot Fleet LoadBalancersConfig, target groups managed from\n# Kubernetes, or any other owner that can scale to zero.\n# AWS refuses to delete a load balancer with deletion protection on, or a\n# Network Load Balancer in use by another service (for example a VPC\n# endpoint service).\n# It has no registered targets (or only draining/unused ones),\n# no redirect or fixed-response listener actions, and none of\n# its target groups belongs to an Auto Scaling group or ECS\n# service found by the scan. DNS names, listeners and rules\n# are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn nlb-demo0011 \\\n  --region eu-west-1 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
+        "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
+        "check_first": [
+          "Verify no auto-scaling group or external service is attached.",
+          "Check if any DNS records point to this load balancer.",
+          "Confirm the target groups have no registered targets on purpose, or only draining ones."
+        ]
+      }
+    },
+    {
+      "detector_id": "load_balancer",
+      "resource_type": "AWS::ElasticLoadBalancing::LoadBalancer",
+      "display_id": "clb-demo0012",
+      "region": "us-west-2",
+      "size_label": "N/A",
+      "age_days": 0,
+      "evidence": [
+        "Load balancer type: CLB (Classic)",
+        "Registered instances: 0",
+        "Healthy instances (InService): 0"
+      ],
+      "monthly_cost_usd": 18.25,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $18.25\n# No data-loss risk: load balancers hold no data.\n# Not checked: Spot Fleet LoadBalancersConfig, or any other owner that\n# can scale to zero.\n# It has no registered instances and is not attached to an\n# Auto Scaling group or ECS service found by the scan. DNS\n# names and listeners are lost when it is deleted.\n\n# Delete the idle load balancer\naws elb delete-load-balancer \\\n  --load-balancer-name clb-demo0012 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This Classic load balancer has no registered instances, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic. AWS does not report how long it has been without instances.",
+        "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
+        "check_first": [
+          "Verify no auto-scaling group or external service is attached.",
+          "Check if any DNS records point to this load balancer.",
+          "Confirm it has no registered instances on purpose."
+        ]
+      }
+    },
+    {
+      "detector_id": "nat_gateway",
+      "resource_type": "AWS::EC2::NatGateway",
+      "display_id": "nat-demo0013",
+      "region": "us-east-1",
+      "size_label": "N/A",
+      "age_days": 0,
+      "evidence": [
+        "NAT gateway state: available",
+        "Bytes out to destination (past 14 days): 524,288",
+        "Threshold for zombie classification: 1,048,576 bytes (1 MiB)",
+        "Observation window: 14 days"
+      ],
+      "monthly_cost_usd": 32.85,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: NAT Gateway with Low Traffic (Tombstone)\n# Estimated monthly savings: $32.85\n# No data-loss risk: NAT gateways hold no persistent data.\n# WARNING: route table entries that point at this NAT gateway are left\n# without a target (blackhole) once it is deleted; update those routes.\n# The low-traffic test looks only at BytesOutToDestination\n# (bytes sent out through the NAT gateway to the destination), under 1 MiB in the last 14 days.\n\n# Step 1 - delete the low-traffic NAT gateway\naws ec2 delete-nat-gateway \\\n  --nat-gateway-id nat-demo0013 \\\n  --region us-east-1 \\\n  --no-cli-pager\n\n# Step 2 - wait until the NAT gateway is deleted\naws ec2 wait nat-gateway-deleted \\\n  --nat-gateway-ids nat-demo0013 \\\n  --region us-east-1 \\\n  --no-cli-pager\n\n# Step 3 (optional) - release the Elastic IP of this NAT gateway.\n# Deleting the NAT gateway does NOT release its address; it stays\n# allocated and keeps billing as an idle Elastic IP.\n# Allocation ID(s): eipalloc-demo0013\n# WARNING: a released address goes back to the pool. AWS says you might\n# be able to recover it, but not if it was allocated to another account\n# or recovery would exceed your Elastic IP quota.\n# Do not uncomment it if anything allowlists it.\n# aws ec2 release-address \\\n#   --allocation-id eipalloc-demo0013 \\\n#   --region us-east-1 \\\n#   --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This NAT Gateway processed virtually no outbound traffic during the observation window shown in the evidence, but it is still charged hourly. Less than 1 MiB was sent out through it to destinations in the last 14 days (BytesOutToDestination); check whether anything still routes through it. AWS does not report how long it has been idle.",
+        "risk": "Deleting a NAT Gateway is low-risk from a data perspective: it does not store data. However, any instance relying on this NAT for outbound access will lose connectivity.",
+        "check_first": [
+          "Verify no subnets are configured to use this NAT Gateway in their routes.",
+          "Check for auto-scaling groups that might create instances expecting this NAT.",
+          "Review logs to confirm there is no active outbound traffic."
+        ]
+      }
+    },
+    {
+      "detector_id": "nat_gateway",
+      "resource_type": "AWS::EC2::NatGateway",
+      "display_id": "nat-demo0014",
+      "region": "ap-northeast-2",
+      "size_label": "N/A",
+      "age_days": 0,
+      "evidence": [
+        "NAT gateway state: available",
+        "Bytes out to destination (past 14 days): 204,800",
+        "Threshold for zombie classification: 1,048,576 bytes (1 MiB)",
+        "Observation window: 14 days"
+      ],
+      "monthly_cost_usd": 43.07,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: NAT Gateway with Low Traffic (Tombstone)\n# Estimated monthly savings: $43.07\n# No data-loss risk: NAT gateways hold no persistent data.\n# WARNING: route table entries that point at this NAT gateway are left\n# without a target (blackhole) once it is deleted; update those routes.\n# The low-traffic test looks only at BytesOutToDestination\n# (bytes sent out through the NAT gateway to the destination), under 1 MiB in the last 14 days.\n\n# Step 1 - delete the low-traffic NAT gateway\naws ec2 delete-nat-gateway \\\n  --nat-gateway-id nat-demo0014 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n\n# Step 2 - wait until the NAT gateway is deleted\naws ec2 wait nat-gateway-deleted \\\n  --nat-gateway-ids nat-demo0014 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n\n# Step 3 (optional) - release the Elastic IP of this NAT gateway.\n# Deleting the NAT gateway does NOT release its address; it stays\n# allocated and keeps billing as an idle Elastic IP.\n# Allocation ID(s): eipalloc-demo0014\n# WARNING: a released address goes back to the pool. AWS says you might\n# be able to recover it, but not if it was allocated to another account\n# or recovery would exceed your Elastic IP quota.\n# Do not uncomment it if anything allowlists it.\n# aws ec2 release-address \\\n#   --allocation-id eipalloc-demo0014 \\\n#   --region ap-northeast-2 \\\n#   --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This NAT Gateway processed virtually no outbound traffic during the observation window shown in the evidence, but it is still charged hourly. Less than 1 MiB was sent out through it to destinations in the last 14 days (BytesOutToDestination); check whether anything still routes through it. AWS does not report how long it has been idle.",
+        "risk": "Deleting a NAT Gateway is low-risk from a data perspective: it does not store data. However, any instance relying on this NAT for outbound access will lose connectivity.",
+        "check_first": [
+          "Verify no subnets are configured to use this NAT Gateway in their routes.",
+          "Check for auto-scaling groups that might create instances expecting this NAT.",
+          "Review logs to confirm there is no active outbound traffic."
+        ]
+      }
+    },
+    {
+      "detector_id": "ebs_unattached",
+      "resource_type": "AWS::EC2::Volume",
+      "display_id": "vol-demo0015",
+      "region": "us-west-2",
+      "size_label": "1000 GiB",
+      "age_days": 200,
+      "evidence": [
+        "Volume state: available (not attached to any instance)",
+        "Volume type: st1",
+        "Size: 1000 GiB",
+        "Age: 200 days since creation"
+      ],
+      "monthly_cost_usd": 45.0,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $45.00\n# A completed snapshot is billed.\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0015 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region us-west-2 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID\" \\\n    --region us-west-2 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0015 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This EBS volume was created 200 days ago and is not attached to any instance. It is storing 1000 GiB of data but serving no instance, yet AWS charges you for the unused storage every month. AWS does not report when it was detached.",
+        "risk": "Deleting this volume destroys its data if no snapshot has been taken. A deleted volume cannot be restored unless a Recycle Bin retention rule matches it. While it is in the Recycle Bin it is billed at the same rate, so the savings start when the retention period ends. Verify the data is no longer needed before proceeding.",
+        "check_first": [
+          "Confirm the volume is not needed for archival or compliance.",
+          "Check if a recent snapshot exists as a backup.",
+          "Verify no instance references this volume in tags or metadata."
+        ]
+      }
+    },
+    {
+      "detector_id": "elastic_ip",
+      "resource_type": "AWS::EC2::EIP",
+      "display_id": "eip-demo0016",
+      "region": "us-west-2",
+      "size_label": "N/A",
+      "age_days": 0,
+      "evidence": [
+        "Elastic IP not associated with any resource",
+        "Allocation ID: eip-demo0016",
+        "Public IP: 203.0.113.16",
+        "Domain: vpc",
+        "Idle charge: $0.0050/hour"
+      ],
+      "monthly_cost_usd": 3.65,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unassociated Elastic IP (Tombstone)\n# Estimated monthly savings: $3.65\n# No data-loss risk: Elastic IPs hold no data.\n# WARNING: a released address goes back to the pool. AWS says you might be able\n# to recover it, but not if it was allocated to another account or recovery\n# would exceed your Elastic IP quota. Check that nothing allowlists or points\n# DNS at it.\n\n# Release the unassociated Elastic IP\naws ec2 release-address \\\n  --allocation-id eip-demo0016 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This Elastic IP address is not associated with any instance or network interface. AWS charges an hourly fee for every public IPv4 address, including idle ones. AWS does not report how long it has been idle.",
+        "risk": "Releasing an EIP is low-risk: no data is stored or lost. A released address goes back to the pool. AWS says you might be able to recover it, but not if it was allocated to another account or recovery would exceed your Elastic IP quota.",
+        "check_first": [
+          "Verify the IP is no longer used by any DNS records or external services.",
+          "Confirm no application depends on this specific IP address.",
+          "Check if this EIP is reserved for compliance or audit reasons."
+        ]
+      }
+    },
+    {
+      "detector_id": "orphan_snapshot",
+      "resource_type": "AWS::EC2::Snapshot",
+      "display_id": "snap-demo0017",
+      "region": "us-west-2",
+      "size_label": "250 GiB",
+      "age_days": 110,
+      "evidence": [
+        "Snapshot age: 110 days",
+        "Size: 250 GiB",
+        "Source volume: vol-demo0033 not found (this snapshot may be a copy; copies have an arbitrary volume ID)",
+        "Not referenced by any AMI, launch template or launch configuration",
+        "Note: estimate uses the full source volume size; AWS bills only the blocks stored, so the real cost may be lower"
+      ],
+      "monthly_cost_usd": 12.5,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Orphaned EBS Snapshot (Tombstone)\n# Estimated monthly savings: $12.50\n# Note: the snapshot IS the backup - no prior snapshot step is needed.\n# The source volume ID was not found, but a copy of a snapshot (for example a\n# cross-region or cross-account disaster-recovery copy) has an arbitrary volume\n# ID. Check that this snapshot is not a copy you keep on purpose.\n# The scan checked AMIs, launch templates and launch configurations; check\n# for any other use before deleting.\n\n# Delete the orphaned snapshot\naws ec2 delete-snapshot \\\n  --snapshot-id snap-demo0017 \\\n  --region us-west-2 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This EBS snapshot is over 110 days old, its source volume ID is not found, and it is not referenced by any AMI, launch template or launch configuration. Snapshot copies (for example cross-region or cross-account disaster-recovery copies) carry an arbitrary volume ID, so this may be a copy kept on purpose. AWS charges you monthly for snapshot storage.",
+        "risk": "A deleted snapshot cannot be restored unless a Recycle Bin retention rule matches it. While it is in the Recycle Bin it is billed at the same rate, so the savings start when the retention period ends. The source volume ID is not found and no AMI, launch template or launch configuration references this snapshot, but it may be a copy (for example a disaster-recovery copy) with an arbitrary volume ID. Do not delete it unless you are sure it is not a copy you keep on purpose and you no longer need the data or have another backup of it.",
+        "check_first": [
+          "Check that the snapshot is not a copy you keep on purpose (for example a cross-region or cross-account disaster-recovery copy).",
+          "Verify you have an alternative backup of this data.",
+          "Check if any non-standard tooling (custom backup scripts) might reference it.",
+          "Confirm the snapshot is older than your organization's retention policy."
+        ]
+      }
+    },
+    {
+      "detector_id": "load_balancer",
+      "resource_type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "display_id": "alb-demo0018",
+      "region": "ap-northeast-2",
+      "size_label": "N/A",
+      "age_days": 0,
+      "evidence": [
+        "Load balancer type: ALB",
+        "Target groups: 1",
+        "Registered targets: 0",
+        "Load balancer state: active"
+      ],
+      "monthly_cost_usd": 16.43,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Load Balancer with No Registered Targets (Tombstone)\n# Estimated monthly savings: $16.43\n# No data-loss risk: load balancers hold no data.\n# Not checked: Spot Fleet LoadBalancersConfig, target groups managed from\n# Kubernetes, or any other owner that can scale to zero.\n# AWS refuses to delete a load balancer with deletion protection on, or a\n# Network Load Balancer in use by another service (for example a VPC\n# endpoint service).\n# It has no registered targets (or only draining/unused ones),\n# no redirect or fixed-response listener actions, and none of\n# its target groups belongs to an Auto Scaling group or ECS\n# service found by the scan. DNS names, listeners and rules\n# are lost when it is deleted.\n\n# Delete the idle load balancer\naws elbv2 delete-load-balancer \\\n  --load-balancer-arn alb-demo0018 \\\n  --region ap-northeast-2 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This load balancer has no registered targets, or only draining or unused ones, so it is not serving traffic. AWS charges for the load balancer itself every hour, regardless of traffic or targets. AWS does not report how long it has been without targets.",
+        "risk": "Deleting a load balancer is low-risk if it has no active targets. However, verify no external traffic is still routed to its DNS name before deletion.",
+        "check_first": [
+          "Verify no auto-scaling group or external service is attached.",
+          "Check if any DNS records point to this load balancer.",
+          "Confirm the target groups have no registered targets on purpose, or only draining ones."
+        ]
+      }
+    },
+    {
+      "detector_id": "ebs_unattached",
+      "resource_type": "AWS::EC2::Volume",
+      "display_id": "vol-demo0019",
+      "region": "sa-east-1",
+      "size_label": "75 GiB",
+      "age_days": 60,
+      "evidence": [
+        "Volume state: available (not attached to any instance)",
+        "Volume type: gp3",
+        "Size: 75 GiB",
+        "Age: 60 days since creation"
+      ],
+      "monthly_cost_usd": 11.4,
+      "cost_is_estimate": true,
+      "exorcism_plan": "# REVIEW BEFORE RUNNING\nset -euo pipefail\n# Zombie: Unattached EBS Volume (Tombstone)\n# Estimated monthly savings: $11.40\n# A completed snapshot is billed.\n\n# Step 1 - create a final snapshot before deleting (data safety)\nSNAPSHOT_ID=$(aws ec2 create-snapshot \\\n  --volume-id vol-demo0019 \\\n  --description \"ZombieScope pre-delete backup\" \\\n  --tag-specifications 'ResourceType=snapshot,Tags=[{Key=zombiescope:backup,Value=true}]' \\\n  --region sa-east-1 \\\n  --no-cli-pager \\\n  --query SnapshotId --output text)\necho \"Snapshot ID: $SNAPSHOT_ID\"\n\n# Step 2 - wait until the snapshot is complete\n# The AWS CLI waiter gives up after about 10 minutes, so it is repeated\n# up to 6 times (about 1 hour). If the script stops here, nothing\n# was deleted. On a rerun, reuse the snapshot ID printed above instead of\n# creating a new snapshot: wait for that snapshot to be completed, then run\n# the delete steps by hand.\nSNAPSHOT_ID_DONE=0\nfor attempt in 1 2 3 4 5 6; do\n  if aws ec2 wait snapshot-completed \\\n    --snapshot-ids \"$SNAPSHOT_ID\" \\\n    --region sa-east-1 \\\n    --no-cli-pager; then\n    SNAPSHOT_ID_DONE=1\n    break\n  fi\ndone\nif [ \"${SNAPSHOT_ID_DONE}\" -ne 1 ]; then\n  echo \"Snapshot $SNAPSHOT_ID is not complete. Nothing was deleted.\" >&2\n  exit 1\nfi\n\n# Step 3 - delete the volume\naws ec2 delete-volume \\\n  --volume-id vol-demo0019 \\\n  --region sa-east-1 \\\n  --no-cli-pager\n",
+      "coroner": {
+        "cause_of_death": "This EBS volume was created 60 days ago and is not attached to any instance. It is storing 75 GiB of data but serving no instance, yet AWS charges you for the unused storage every month. AWS does not report when it was detached.",
+        "risk": "Deleting this volume destroys its data if no snapshot has been taken. A deleted volume cannot be restored unless a Recycle Bin retention rule matches it. While it is in the Recycle Bin it is billed at the same rate, so the savings start when the retention period ends. Verify the data is no longer needed before proceeding.",
+        "check_first": [
+          "Confirm the volume is not needed for archival or compliance.",
+          "Check if a recent snapshot exists as a backup.",
+          "Verify no instance references this volume in tags or metadata."
+        ]
+      }
+    }
+  ]
+}
