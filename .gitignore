@@ -1,0 +1,30 @@
+# internal working files (not part of the submission)
+_driver/
+*.jsonl
+
+# price-refresh download cache
+scanner/tools/.cache/
+!scanner/tools/.cache/.gitkeep
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.hypothesis/
+
+# node
+node_modules/
+dist/
+scanner/build/
+
+# local
+.env
+*.local
+report.json
+!web/public/demo/report.json
+*.egg-info/
+
+# drafts for the Devpost page and video (internal until final)
+_drafts/

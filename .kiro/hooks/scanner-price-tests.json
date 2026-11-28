@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "scanner-price-tests",
+      "description": "Run the scanner price and cost tests when a price table is saved.",
+      "trigger": "PostFileSave",
+      "matcher": "scanner[\\\\/]zombiescope[\\\\/]prices[\\\\/].*\\.json$",
+      "action": { "type": "command", "command": "python -m pytest scanner/tests/test_price_tables.py scanner/tests/test_costs.py -q -p no:cacheprovider" },
+      "timeout": 180
+    }
+  ]
+}
